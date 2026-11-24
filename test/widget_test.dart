@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:solomate_flutter/app/solo_app.dart';
+import 'package:solomate_flutter/core/theme/solo_palette.dart';
+
+void main() {
+  testWidgets('renders the SoloMate root application', (tester) async {
+    await tester.pumpWidget(const SoloApp());
+
+    expect(find.text('SoloMate'), findsOneWidget);
+    expect(find.text('Welcome to SoloMate'), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('activates the centralized SoloMate theme', (tester) async {
+    await tester.pumpWidget(const SoloApp());
+
+    final context = tester.element(find.byType(Scaffold));
+
+    final theme = Theme.of(context);
+
+    expect(theme.useMaterial3, isTrue);
+    expect(theme.brightness, Brightness.light);
+    expect(theme.colorScheme.primary, SoloPalette.forest);
+    expect(theme.scaffoldBackgroundColor, SoloPalette.cream);
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+
+    expect(app.debugShowCheckedModeBanner, isFalse);
+  });
+
+  testWidgets('does not expose unsupported actions', (tester) async {
+    await tester.pumpWidget(const SoloApp());
+
+    expect(find.text('Sign-in is not available yet.'), findsOneWidget);
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(ElevatedButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
+
+    expect(find.text('Flutter Demo Home Page'), findsNothing);
+  });
+
+  testWidgets('renders on a narrow mobile viewport', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 480);
+
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const SoloApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('SoloMate'), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
