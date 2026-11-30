@@ -52,6 +52,16 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/authentication/
+    - assets/branding/logo/
+    - assets/onboarding/
+    - assets/fonts/OFL-DancingScript.txt
+
+  fonts:
+    - family: SoloMateDancingScript
+      fonts:
+        - asset: assets/fonts/solomate_onboarding.ttf
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
