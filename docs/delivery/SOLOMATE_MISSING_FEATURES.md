@@ -6,8 +6,8 @@ Date: 2026-12-01.
 
 | Item | Why | What unblocks it |
 |---|---|---|
-| Live Google Routes / Places | No Google Maps key is configured for the backend (`%USERPROFILE%\.solomate\google-maps-key.txt` absent). Route estimates return 503 and trips cannot be saved | A billing-enabled key with Routes API (and Places if used) enabled |
-| Google Maps in Flutter (Android / iOS / web) | The SDK wiring is in place but needs a key with the Maps SDK for Android, Maps SDK for iOS and Maps JavaScript API enabled. A backend Routes key is not automatically valid for these | Platform-restricted key supplied through `GOOGLE_MAPS_API_KEY` |
+| Live Google Routes | **Resolved 2026-12-01**: key supplied, route estimate and trip save verified (see the Google Maps report) | n/a |
+| Google Maps on Android / iOS | Web verified. Native needs per-platform keys (Maps SDK for Android / iOS) and a device or emulator | Platform-restricted keys and a device |
 | Push notifications | No FCM credentials | FCM project credentials |
 | Public email delivery | Resend needs a verified sender domain; the Gmail SMTP path is a local-testing route only | A verified domain |
 
@@ -15,6 +15,7 @@ Date: 2026-12-01.
 
 | Item | Detail |
 |---|---|
+| Route totals on saved trips | The backend stores no distance or duration with a saved trip; the app shows none until a route is calculated |
 | Admin management of destinations and attractions | The backend exposes the catalogue read-only (`AttractionsController`: GET only). No admin create/update endpoint exists. Not added because the approved contracts do not authorise it; needs Project Lead approval |
 | Flutter real-time chat | The backend has `ChatHub` at `/hubs/chat` but the Flutter app has no SignalR client and polls instead |
 | Profile photo upload | No storage endpoint for traveler photos; avatars are coloured initials |

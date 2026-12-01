@@ -1,45 +1,46 @@
 # SoloMate Google Maps Verification
 
-Status: **NOT VERIFIED LIVE. Blocked by a missing key.**
+Status: **Verified live for Routes, Places (direct), and the Flutter web Google map. Android and iOS not verified.**
 
-## Approved map usages found
+Date: 2026-12-01. One key (project owner supplied, stored in `%USERPROFILE%\.solomate\google-maps-key.txt`,
+never in the repository) was used for both the backend and the Flutter web build.
 
-| Where | Needs |
+## Approved map usages
+
+| Where | Status |
 |---|---|
-| Trip wizard: order step and route review | Map with the chosen places; driving route from the backend Routes adapter |
-| Trip detail and full-screen Trip Map View | Same, from stored stops |
-| Destination page | Single-place map |
+| Trip detail map and full-screen Trip Map View | **Verified live** (Google map, markers, route line, route card) |
+| Trip wizard: order step and route review | Same widget; route data verified at the API; the wizard screens themselves were not driven through the UI |
+| Destination page | Same widget; not re-checked with Google (was checked with the OpenStreetMap fallback) |
 | HelpMe location display | Not built: no endpoint returns a helper or requester location |
 
-## What is implemented
+## Live results
 
-- Backend: the existing Google Routes and Places adapters (`Services/TripPlanning/GoogleMaps`), enabled only
-  by configuration. 34 adapter tests pass against a scripted handler.
-- Flutter: `TripMap` renders a **Google map** (google_maps_flutter) when `GOOGLE_MAPS_API_KEY` is supplied at build
-  time, with numbered, day-coloured markers and a route polyline. A dashed line means a straight outline, never a
-  driving route.
-- Web loads the Maps JavaScript API from the same build-time key (`core/config/google_maps_loader_web.dart`).
-- Android reads the Gradle property `GOOGLE_MAPS_API_KEY` into the manifest; iOS reads the `GOOGLE_MAPS_API_KEY`
-  build setting through `Info.plist` (`GMSApiKey`). No key is stored in the repository.
-- **Without a key** the app shows an OpenStreetMap view whose attribution says "Google Maps key not configured". It is a
-  real map, not Google Maps, and it is labelled as such.
+| Check | How | Result |
+|---|---|---|
+| Google Routes `computeRoutes` Colombo to Kandy | direct call with the key | 200, 147,960 m, 12,933 s |
+| Google Places `searchText` | direct call with the key | 200, returned Sri Dalada Maligawa with coordinates |
+| Backend route estimate, Kandy origin, 2 stops, 1 day | `POST /api/v1/trips/route-estimates` | 200, `source: GoogleRoutes`, `routeStatus: Available`, 13,838 m, 2,536 s, polyline present, itinerary `Complete`, warnings: durations are estimates, no live traffic, opening hours unverified |
+| Backend route estimate, Colombo origin, same stops, 1-2 days | same endpoint | 422 `itineraryStatus: Conflict`. Real legs came back (116,306 m / 6,334 m / 145,146 m). The backend refuses an itinerary that does not fit the day ("Next-day routing requires an approved overnight location"). This is the contract working, not a Google failure |
+| Save trip | `POST /api/v1/trips` | 201; appears in `GET /api/v1/trips`; detail returns 2 stops |
+| Start and finish trip | app UI, then API read-back | Saved, InProgress, Completed; API confirms `Completed` |
+| Flutter web map | browser, 390 px | Google map renders ("Google" logo, "Map data ©2026 Google"), two markers, route line; full-screen view lists Day 1 stops |
+
+## Observations and limits
+
+- A saved trip stores **no route totals** (`totalDistanceMeters` and duration are null in the trip detail). The app now shows
+  those chips only when the server has them. Showing totals for saved trips would need either the backend to persist
+  them or the app to call the estimate again (a billable Routes call per view). Product decision needed.
+- Saved-trip views draw a straight outline between stops, because a saved trip has no polyline. The code asks for a dashed
+  line for outlines; in the web view the line looked solid, and I did not confirm why. Treat it as an outline, not a driving route.
+- Distances and durations are shown only from API responses. The attraction list distance is Haversine and the API labels it so.
+- The pins on web appeared in the default red; the per-day colour requested in code was not visible. Not investigated further.
+- The key was used for both server and browser. For production use separate keys, restrict the browser key by HTTP referrer,
+  and restrict the server key by IP.
 
 ## Not verified
 
-- A Google map rendering on web, Android or iOS.
-- A real Routes response (distance and duration) for a trip.
-- Any Places call.
-- Quota, error and unavailable-service behaviour against the live service.
-
-Compile checks only: the web release build compiles with and without a key.
-
-## What is needed
-
-1. A billing-enabled key for the backend with the Routes API (and Places API if used) enabled, placed in
-   `%USERPROFILE%\.solomate\google-maps-key.txt` for local runs.
-2. A client key with Maps JavaScript API, Maps SDK for Android and Maps SDK for iOS enabled, restricted per platform.
-   A backend key is not automatically valid for these.
-3. Then re-run the trip journey and record the result here.
-
-Distances and durations must only be shown from the API response and labelled accordingly. Haversine
-distance in the attraction list is labelled as such by the backend (`distanceMethod: Haversine`).
+- Google map on Android and iOS (no device, emulator or platform keys were used).
+- Places via the backend adapter (the backend only enables Routes locally; Places was exercised directly with the key).
+- Quota, billing-failure and offline behaviour against the live service.
+- The trip wizard screens with Google (route review map) through the UI.

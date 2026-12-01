@@ -15,7 +15,7 @@ Nothing below is marked E2E unless a person-visible journey was actually run end
 |---|---|---|---|---|---|
 | Authentication (register, login, OTP, forgot/reset, refresh, logout) | yes | yes (61 + 38) | yes | yes | Email via Gmail SMTP configured locally; Resend limited to account owner without a verified domain |
 | Change password (`POST /api/auth/change-password`) | yes | yes | yes | yes | PR #31; other sessions revoked, current kept |
-| Trip Planning | yes | yes (32 + 28 + 5) | read paths | read paths | Route estimate and trip save need a Google Routes key: **Blocked** |
+| Trip Planning | yes | yes (32 + 28 + 5) | yes: estimate, save, list, detail, start, complete | yes | Verified with a live Google Routes key. Wizard screens not driven through the UI |
 | Home / Profile / Settings | yes | partial | yes | yes | Preferences and profile verified through the app |
 | Connect Me | yes | runtime tests need SQL | yes | yes | Requests send/cancel verified through the app and API |
 | HelpMe | yes | SQL tests need SQL | yes | yes | Helping mode toggle verified; full assignment journey not rerun this pass |
@@ -23,7 +23,7 @@ Nothing below is marked E2E unless a person-visible journey was actually run end
 | System Administration | yes | `Administration.Tests` could not create its isolated database here | not rerun | not rerun | See the test report |
 | Service Provider | yes | yes (49 asset checks) | not rerun | not rerun | |
 | Health and Swagger | yes | yes (19) | yes | n/a | |
-| Google Maps adapters | yes | yes (34, scripted handler) | no | no | Live run: **Blocked** (no key) |
+| Google Maps adapters | yes | yes (34, scripted handler) | yes (Routes via backend, Places direct) | n/a | Backend Places adapter not enabled locally |
 
 ## Flutter
 
@@ -33,11 +33,11 @@ Nothing below is marked E2E unless a person-visible journey was actually run end
 | Home | yes | yes | yes, desktop and 390 px | Heart saves persist |
 | Explore / destination | yes | partial | yes | Destination page shows a map |
 | Profile and settings | yes | partial | yes | Theme, Helping Mode, Notifications, Change Password |
-| Trip Planning | yes | partial | list, wizard step 1 | Wizard map, trip detail and save not verified (need a routing key) |
+| Trip Planning | yes | partial | list, wizard step 1, trip detail, Map View, start, finish | Wizard map and review screens not driven through the UI |
 | Connect Me | yes | partial | yes | Send-request journey verified end to end against the backend |
 | HelpMe | yes | partial | active-request view | Searching and cancel screens not exercised live |
 | Notifications | yes | yes | bell and unread dot | Push: **Blocked** |
-| Maps | Google SDK wired, OSM fallback | fallback only | OSM fallback | Google path not verified: **Blocked** |
+| Maps | Google SDK wired, OSM fallback | fallback only | Google map renders on web | Android / iOS not verified |
 
 ## Angular
 

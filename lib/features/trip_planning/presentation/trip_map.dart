@@ -54,8 +54,11 @@ final class TripMap extends StatelessWidget {
     this.interactive = true,
     this.onStopTap,
     this.controller,
+    this.mapPadding = EdgeInsets.zero,
   });
 
+  /// Space the Google map keeps clear (for example under a bottom sheet).
+  final EdgeInsets mapPadding;
   final List<MapStop> stops;
   final String? encodedPolyline;
   final double height;
@@ -75,6 +78,7 @@ final class TripMap extends StatelessWidget {
             interactive: interactive,
             onStopTap: onStopTap,
             controller: controller,
+            padding: mapPadding,
           )
         : _OsmTripMap(
             stops: stops,
@@ -268,6 +272,7 @@ final class _GoogleTripMap extends StatefulWidget {
     required this.interactive,
     required this.onStopTap,
     required this.controller,
+    required this.padding,
   });
 
   final List<MapStop> stops;
@@ -276,6 +281,7 @@ final class _GoogleTripMap extends StatefulWidget {
   final bool interactive;
   final ValueChanged<MapStop>? onStopTap;
   final TripMapController? controller;
+  final EdgeInsets padding;
 
   @override
   State<_GoogleTripMap> createState() => _GoogleTripMapState();
@@ -379,6 +385,7 @@ final class _GoogleTripMapState extends State<_GoogleTripMap> {
                       : const [],
                 ),
             },
+            padding: widget.padding,
             zoomControlsEnabled: widget.interactive,
             scrollGesturesEnabled: widget.interactive,
             zoomGesturesEnabled: widget.interactive,
@@ -431,6 +438,9 @@ final class TripMapScreen extends StatelessWidget {
               encodedPolyline: encodedPolyline,
               height: double.infinity,
               controller: controller,
+              mapPadding: EdgeInsets.only(
+                bottom: MediaQuery.sizeOf(context).height * 0.34,
+              ),
               onStopTap: (stop) =>
                   controller.move(stop.latitude, stop.longitude),
             ),

@@ -35,7 +35,12 @@ final class TripStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(SoloRadius.pill),
       ),
       child: Text(
-        status.isEmpty ? 'Unknown' : status,
+        status.isEmpty
+            ? 'Unknown'
+            : status.replaceAllMapped(
+                RegExp(r'(?<=[a-z])(?=[A-Z])'),
+                (_) => ' ',
+              ),
         style: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
@@ -217,24 +222,30 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                       Text(
                         '${trip.districtName} - ${formatDay(trip.startDate)} to ${formatDay(trip.endDate)}',
                       ),
-                      Text(
-                        '${trip.startName} to ${trip.destinationName}'.trim(),
-                      ),
+                      if (trip.startName.trim().isNotEmpty ||
+                          trip.destinationName.trim().isNotEmpty)
+                        Text(
+                          '${trip.startName} to ${trip.destinationName}'.trim(),
+                        ),
                       const SizedBox(height: SoloSpacing.sm),
                       Wrap(
                         spacing: SoloSpacing.sm,
                         children: [
                           Chip(label: Text('${trip.totalStops} stops')),
-                          Chip(
-                            label: Text(
-                              formatDistance(trip.totalDistanceMeters),
+                          // Route totals are shown only when the server has them; a saved
+                          // trip carries none until a route is calculated.
+                          if (trip.totalDistanceMeters != null)
+                            Chip(
+                              label: Text(
+                                formatDistance(trip.totalDistanceMeters),
+                              ),
                             ),
-                          ),
-                          Chip(
-                            label: Text(
-                              formatDuration(trip.totalTravelDurationSeconds),
+                          if (trip.totalTravelDurationSeconds != null)
+                            Chip(
+                              label: Text(
+                                formatDuration(trip.totalTravelDurationSeconds),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       for (final warning in trip.warnings)
@@ -290,31 +301,29 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
           child: Stack(
             children: [
               TripMap(stops: stops, height: 170, interactive: false),
-              Positioned.fill(
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    key: const Key('trip_open_map'),
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TripMapScreen(
-                          title: trip.title,
-                          stops: stops,
-                          summary:
-                              '${formatDistance(trip.totalDistanceMeters)} - ${formatDuration(trip.totalTravelDurationSeconds)}',
-                        ),
+              // A real button above the map: a platform-view map swallows taps
+              // on anything underneath it.
+              Positioned(
+                right: 10,
+                top: 10,
+                child: ActionChip(
+                  key: const Key('trip_open_map'),
+                  avatar: const Icon(Icons.open_in_full, size: 16),
+                  label: const Text('Map view'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TripMapScreen(
+                        title: trip.title,
+                        stops: stops,
+                        summary: [
+                          if (trip.totalDistanceMeters != null)
+                            formatDistance(trip.totalDistanceMeters),
+                          if (trip.totalTravelDurationSeconds != null)
+                            formatDuration(trip.totalTravelDurationSeconds),
+                        ].join(' - '),
                       ),
                     ),
                   ),
-                ),
-              ),
-              const Positioned(
-                right: 10,
-                top: 10,
-                child: Chip(
-                  avatar: Icon(Icons.open_in_full, size: 16),
-                  label: Text('Map view'),
                 ),
               ),
             ],

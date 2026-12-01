@@ -724,21 +724,21 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           height: 200,
           interactive: false,
         ),
-        Positioned.fill(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const Key('wizard_open_map'),
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TripMapScreen(
-                    title: 'Trip map',
-                    stops: stops,
-                    encodedPolyline: estimate.encodedPolyline,
-                    summary:
-                        '${formatDistance(estimate.distanceMeters)} - ${formatDuration(estimate.durationSeconds)}',
-                  ),
+        Positioned(
+          right: 10,
+          top: 10,
+          child: ActionChip(
+            key: const Key('wizard_open_map'),
+            avatar: const Icon(Icons.open_in_full, size: 16),
+            label: const Text('Map view'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TripMapScreen(
+                  title: 'Trip map',
+                  stops: stops,
+                  encodedPolyline: estimate.encodedPolyline,
+                  summary:
+                      '${formatDistance(estimate.distanceMeters)} - ${formatDuration(estimate.durationSeconds)}',
                 ),
               ),
             ),

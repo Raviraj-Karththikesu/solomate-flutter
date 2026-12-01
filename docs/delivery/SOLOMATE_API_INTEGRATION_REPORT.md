@@ -17,10 +17,13 @@ HTTP request returned the expected status and the persisted result was read back
 | Preferences (theme) | `GET/PUT /api/v1/me/settings/preferences` | persisted | PUT returns 200 and reads back; sign-in restore **not conclusively verified** |
 | Helping mode | `GET/PUT /api/v1/helpers/helping-mode` | toggle persisted | pass; one 409 seen once and not reproduced |
 | Connect Me request | `POST /api/v1/connect-me/requests`, `.../{id}/cancel` | pending then cancelled | pass |
+| Route estimate | `POST /api/v1/trips/route-estimates` | Google route with polyline | pass: 13,838 m, 2,536 s, itinerary Complete (a Colombo-origin one-day plan correctly returns 422 Conflict) |
+| Save / list / detail trip | `POST/GET /api/v1/trips`, `GET /api/v1/trips/{id}` | 201, listed, 2 stops | pass |
+| Start / finish trip | trip lifecycle endpoints via the app | InProgress then Completed | pass (API read-back: Completed) |
 | Notifications unread count | `GET /api/v1/me/notifications?filter=unread` | bell dot | pass |
 
 Not verified in this pass: HelpMe create/accept/arrive/complete through the UI, Admin and Provider API
-journeys, SignalR chat, notification device registration and delivery, trip create (needs a Routes key).
+journeys, SignalR chat, notification device registration and delivery, trip wizard screens driven through the UI.
 
 ## Google Maps
 
