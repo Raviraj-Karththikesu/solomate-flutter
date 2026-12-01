@@ -19,6 +19,8 @@ final class SoloNavigationBar extends StatelessWidget {
   final Set<String> availableRoutes;
   final ValueChanged<String> onNavigate;
 
+  // Order and labels follow the approved Home design: Home, Explore,
+  // Connect Me, Trip Planning, Help Me. Profile is reached from Home.
   static const _destinations = [
     (
       route: SoloRoutes.home,
@@ -27,28 +29,28 @@ final class SoloNavigationBar extends StatelessWidget {
       selectedIcon: Icons.home,
     ),
     (
-      route: SoloRoutes.tripPlanning,
-      label: 'Trips',
-      icon: Icons.map_outlined,
-      selectedIcon: Icons.map,
+      route: SoloRoutes.explore,
+      label: 'Explore',
+      icon: Icons.explore_outlined,
+      selectedIcon: Icons.explore,
     ),
     (
       route: SoloRoutes.connectMe,
       label: 'Connect Me',
-      icon: Icons.send_outlined,
-      selectedIcon: Icons.send,
+      icon: Icons.groups_outlined,
+      selectedIcon: Icons.groups,
+    ),
+    (
+      route: SoloRoutes.tripPlanning,
+      label: 'Trip Planning',
+      icon: Icons.event_note_outlined,
+      selectedIcon: Icons.event_note,
     ),
     (
       route: SoloRoutes.helpMe,
-      label: 'HelpMe',
-      icon: Icons.volunteer_activism_outlined,
-      selectedIcon: Icons.volunteer_activism,
-    ),
-    (
-      route: SoloRoutes.profileSettings,
-      label: 'Profile',
-      icon: Icons.person_outline,
-      selectedIcon: Icons.person,
+      label: 'Help Me',
+      icon: Icons.health_and_safety_outlined,
+      selectedIcon: Icons.health_and_safety,
     ),
   ];
 
@@ -67,9 +69,9 @@ final class SoloNavigationBar extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    return NavigationBar(
+    final bar = NavigationBar(
       selectedIndex: selectedIndex,
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       destinations: [
         for (final item in destinations)
           NavigationDestination(
@@ -89,6 +91,37 @@ final class SoloNavigationBar extends StatelessWidget {
           onNavigate(target);
         }
       },
+    );
+
+    // Floating rounded bar with a lime pill behind the selected item (Home design).
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: Material(
+          color:
+              theme.navigationBarTheme.backgroundColor ??
+              theme.colorScheme.surface,
+          elevation: 6,
+          shadowColor: Colors.black26,
+          borderRadius: BorderRadius.circular(30),
+          clipBehavior: Clip.antiAlias,
+          child: NavigationBarTheme(
+            data: theme.navigationBarTheme.copyWith(
+              backgroundColor: Colors.transparent,
+              indicatorColor: dark
+                  ? null
+                  : const Color(0xFFC9EC74).withValues(alpha: .7),
+              indicatorShape: const StadiumBorder(),
+              height: 68,
+            ),
+            child: bar,
+          ),
+        ),
+      ),
     );
   }
 }

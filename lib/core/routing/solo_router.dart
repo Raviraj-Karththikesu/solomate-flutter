@@ -7,6 +7,7 @@ abstract final class SoloRoutes {
   static const root = '/';
   static const login = '/login';
   static const home = '/home';
+  static const explore = '/explore';
   static const tripPlanning = '/trip-planning';
   static const connectMe = '/connect-me';
   static const helpMe = '/help-me';
@@ -15,6 +16,7 @@ abstract final class SoloRoutes {
 
   static const protectedRoutes = <String, String>{
     home: 'Home',
+    explore: 'Explore',
     tripPlanning: 'Trip Planning',
     connectMe: 'Connect Me',
     helpMe: 'HelpMe',

@@ -55,6 +55,7 @@ flutter:
   assets:
     - assets/authentication/
     - assets/branding/logo/
+    - assets/images/home/
     - assets/onboarding/
     - assets/fonts/OFL-DancingScript.txt
 

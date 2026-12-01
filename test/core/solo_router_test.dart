@@ -113,7 +113,7 @@ void main() {
 
   testWidgets('all protected routes reject anonymous access', (tester) async {
     await withRouter(tester, (session) async {
-      expect(SoloRoutes.protectedRoutes.length, 6);
+      expect(SoloRoutes.protectedRoutes.length, 7);
 
       for (final path in SoloRoutes.protectedRoutes.keys) {
         await open(tester, path);
