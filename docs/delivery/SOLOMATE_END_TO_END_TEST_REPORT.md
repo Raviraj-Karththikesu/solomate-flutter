@@ -32,7 +32,7 @@ HelpMe SQL 113/113 against the previous develop; they were not repeated here.
 Flutter web, desktop width and 390 px width, test traveler account:
 
 - Sign in, Home render, heart save (persisted across sign-out), Explore, destination page with map.
-- Trip Planning: wizard step 1; a trip saved against live Google Routes appears in My Trips; trip detail shows a Google map; full-screen Map View; Start trip and Finish trip, confirmed by API read-back.
+- Trip Planning: the full five-step wizard against live Google Routes (name, district, dates, start/finish, places, order with map, route with Google route and map, review, save, "Trip saved"); a saved trip appears in My Trips; trip detail shows a Google map; full-screen Map View; Start trip and Finish trip, confirmed by API read-back.
 - Connect Me discover, traveler profile, send request (confirmation, sent dialog, request reached the backend), cancel.
 - HelpMe with an existing active request (progress view).
 - Profile: create profile, stats, dark theme, Helping Mode on and off, Change Password row.
@@ -42,5 +42,6 @@ Findings fixed during these runs are in `SOLOMATE_FIX_EVIDENCE.md`.
 ## Open
 
 - Theme restore at sign-in was not conclusively verified (see API report).
-- The wizard order and route-review screens were not driven through the UI (the trip was created through the API with a real estimate).
+- Not driven: drag to reorder stops, remove a stop, edit an existing trip, cancel a trip, interest filtering in the wizard.
+- Four test trips remain on the local test account (a delete of them was not permitted in this session).
 - Google maps on Android and iOS.

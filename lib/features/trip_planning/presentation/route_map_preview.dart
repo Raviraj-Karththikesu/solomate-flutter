@@ -24,7 +24,9 @@ List<(double, double)> decodePolyline(String encoded) {
       shift += 5;
     } while (byte >= 0x20);
 
-    return (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+    // Not ~(result >> 1): dart2js returns an unsigned 32-bit value for ~, which
+    // turned every negative delta into ~4.29 billion on web.
+    return (result & 1) != 0 ? -(result >> 1) - 1 : result >> 1;
   }
 
   while (index < encoded.length) {

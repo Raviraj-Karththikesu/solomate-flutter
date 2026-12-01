@@ -7,7 +7,7 @@ Date: 2026-12-01. This is a status report, not a completion claim.
 - Sign in, Home, Explore, saved places, destination page with a map (OpenStreetMap fallback).
 - Profile create, stats, theme, Helping Mode, Notifications switch, Change Password (API journey).
 - Connect Me discover, profile and send/cancel request.
-- Trip save, trip detail with a Google map, Map View, start and finish, with live Google Routes.
+- Trip Planning end to end with live Google Routes: five-step wizard, Google maps with the real route, save, list, detail, Map View, start and finish.
 - Change-password endpoint end to end at API level.
 - Angular admin and provider portals: 844 unit tests and a production build.
 

@@ -290,17 +290,20 @@ final class _GoogleTripMap extends StatefulWidget {
 final class _GoogleTripMapState extends State<_GoogleTripMap> {
   g.GoogleMapController? _map;
 
+  /// Bounds of the whole route when there is one, otherwise of the stops.
   g.LatLngBounds _bounds() {
-    var south = widget.stops.first.latitude;
+    final route = TripMap.routeOf(widget.encodedPolyline);
+    final points = route ?? [for (final stop in widget.stops) stop.point];
+    var south = points.first.latitude;
     var north = south;
-    var west = widget.stops.first.longitude;
+    var west = points.first.longitude;
     var east = west;
 
-    for (final stop in widget.stops) {
-      if (stop.latitude < south) south = stop.latitude;
-      if (stop.latitude > north) north = stop.latitude;
-      if (stop.longitude < west) west = stop.longitude;
-      if (stop.longitude > east) east = stop.longitude;
+    for (final point in points) {
+      if (point.latitude < south) south = point.latitude;
+      if (point.latitude > north) north = point.latitude;
+      if (point.longitude < west) west = point.longitude;
+      if (point.longitude > east) east = point.longitude;
     }
 
     return g.LatLngBounds(

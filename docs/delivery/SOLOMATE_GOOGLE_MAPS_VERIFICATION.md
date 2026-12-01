@@ -10,7 +10,7 @@ never in the repository) was used for both the backend and the Flutter web build
 | Where | Status |
 |---|---|
 | Trip detail map and full-screen Trip Map View | **Verified live** (Google map, markers, route line, route card) |
-| Trip wizard: order step and route review | Same widget; route data verified at the API; the wizard screens themselves were not driven through the UI |
+| Trip wizard: order step and route review | **Verified live** (order step map; route review shows the real driving route, 7.7 km, 30 min) |
 | Destination page | Same widget; not re-checked with Google (was checked with the OpenStreetMap fallback) |
 | HelpMe location display | Not built: no endpoint returns a helper or requester location |
 
@@ -38,9 +38,14 @@ never in the repository) was used for both the backend and the Flutter web build
 - The key was used for both server and browser. For production use separate keys, restrict the browser key by HTTP referrer,
   and restrict the server key by IP.
 
+## Wizard journey (browser, 390 px, live Google Routes)
+
+Name, district Kandy, dates 9 Dec (1 day), Kandy city to Kandy city, two places, order step (Google map, duration change 60 to 45 min), route step (Google route 7.7 km / 30 min, Google map with the real route, full-screen Map View), review (times 08:07 to 10:48, honest warnings that opening hours are unverified, "Saving creates your plan only. It is not a booking"), save, "Trip saved" screen.
+
+Two bugs were found on the way and fixed (see the fix evidence): the web polyline decoder turned negative steps into about 4.29 billion (route line shot off the map), and the app could not read the create response (no confirmation after saving).
+
 ## Not verified
 
 - Google map on Android and iOS (no device, emulator or platform keys were used).
 - Places via the backend adapter (the backend only enables Routes locally; Places was exercised directly with the key).
 - Quota, billing-failure and offline behaviour against the live service.
-- The trip wizard screens with Google (route review map) through the UI.
