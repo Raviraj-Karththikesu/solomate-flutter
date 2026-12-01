@@ -2,7 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
 import '../../../shared/api/uuid.dart';
-import '../../trip_planning/domain/trip_models.dart';
+import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 
 /// HelpMe over the shared protected [ApiClient]. Every mutation carries a fresh
@@ -43,13 +43,14 @@ final class HelpMeApiRepository {
     ),
   );
 
-  /// Creates a request. [place] is the traveler's manually chosen location; it
-  /// is sent only with their explicit consent.
+  /// Creates a request. [location] is a real GPS reading or a place the traveler
+  /// picked; it is sent only with their explicit consent, and the capture time is
+  /// the reading's own.
   Future<HelpRequest> create({
     required String categoryCode,
     required String urgency,
     required String details,
-    required TripAnchor place,
+    required HelpLocation location,
     required bool shareLocation,
   }) async {
     return _request(
@@ -61,10 +62,10 @@ final class HelpMeApiRepository {
             'categoryCode': categoryCode,
             'urgency': urgency,
             'details': details.trim(),
-            'locationLabel': place.name,
-            'latitude': place.latitude,
-            'longitude': place.longitude,
-            'locationCapturedAt': DateTime.now().toUtc().toIso8601String(),
+            'locationLabel': location.label,
+            'latitude': location.latitude,
+            'longitude': location.longitude,
+            'locationCapturedAt': location.capturedAt.toIso8601String(),
             'locationSharingConsent': shareLocation,
             'idempotencyKey': newUuid(),
           },
@@ -179,7 +180,7 @@ final class HelpMeApiRepository {
   Future<HelperAvailability> setAvailability(
     HelperAvailability current, {
     required bool isAvailable,
-    required TripAnchor place,
+    required HelpLocation location,
     required bool shareLocation,
   }) async {
     return _availability(
@@ -189,9 +190,9 @@ final class HelpMeApiRepository {
           const ['v1', 'helpers', 'availability'],
           body: {
             'isAvailable': isAvailable,
-            'latitude': place.latitude,
-            'longitude': place.longitude,
-            'locationCapturedAt': DateTime.now().toUtc().toIso8601String(),
+            'latitude': location.latitude,
+            'longitude': location.longitude,
+            'locationCapturedAt': location.capturedAt.toIso8601String(),
             'locationSharingConsent': shareLocation,
             'expectedVersion': current.version,
             'idempotencyKey': newUuid(),

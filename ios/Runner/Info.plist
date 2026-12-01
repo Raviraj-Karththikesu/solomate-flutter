@@ -16,6 +16,8 @@
 	<string>6.0</string>
 	<key>GMSApiKey</key>
 	<string>$(GOOGLE_MAPS_API_KEY)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SoloMate uses your location once, when you ask, to place a HelpMe request or to show you as available to help.</string>
 	<key>CFBundleName</key>
 	<string>solomate_flutter</string>
 	<key>CFBundlePackageType</key>

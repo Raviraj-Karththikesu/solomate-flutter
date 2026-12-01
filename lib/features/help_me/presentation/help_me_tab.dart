@@ -11,9 +11,11 @@ import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../trip_planning/domain/trip_models.dart';
+import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
+import 'widgets/help_location_picker.dart';
 
 String _explain(Object error) {
   final failure = failureOf(error);
@@ -317,7 +319,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
   final _details = TextEditingController();
   late String _category = widget.categories.categories.first;
   late String _urgency = widget.categories.urgencies.first;
-  TripAnchor _place = TripAnchor.all.first;
+  HelpLocation? _location;
   bool _consent = false;
   bool _busy = false;
   String? _error;
@@ -335,6 +337,10 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
       setState(
         () => _error = 'Describe what you need in 10 to 500 characters.',
       );
+      return;
+    }
+    if (_location == null) {
+      setState(() => _error = 'Choose where you are first.');
       return;
     }
     if (!_consent) {
@@ -355,7 +361,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
         categoryCode: _category,
         urgency: _urgency,
         details: text,
-        place: _place,
+        location: _location!,
         shareLocation: _consent,
       );
       _details.clear();
@@ -450,18 +456,8 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
                 'I am lost near the fort and need directions to the station.',
           ),
         ),
-        DropdownButtonFormField<TripAnchor>(
-          initialValue: _place,
-          decoration: const InputDecoration(
-            labelText: 'Where are you?',
-            helperText: 'Choose the nearest place. Helpers see only an approximate area.',
-          ),
-          items: [
-            for (final anchor in TripAnchor.all)
-              DropdownMenuItem(value: anchor, child: Text(anchor.name)),
-          ],
-          onChanged: (value) => setState(() => _place = value ?? _place),
-        ),
+        const SizedBox(height: SoloSpacing.sm),
+        HelpLocationPicker(onChanged: (value) => _location = value),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -727,7 +723,7 @@ final class _HelperViewState extends State<_HelperView>
   late final Loadable<HelpCategories> _categories = Loadable(
     widget.repository.categories,
   );
-  TripAnchor _place = TripAnchor.all.first;
+  HelpLocation? _location;
   bool _consent = false;
   bool _busy = false;
   Timer? _poll;
@@ -861,14 +857,10 @@ final class _HelperViewState extends State<_HelperView>
                   ? 'You are available${available.hasUsableLocation ? '' : ' (share your location again to keep receiving offers)'}.'
                   : 'You are not available. Offers need your availability and a recent approximate location.',
             ),
-            DropdownButtonFormField<TripAnchor>(
-              initialValue: _place,
-              decoration: const InputDecoration(labelText: 'Where are you?'),
-              items: [
-                for (final anchor in TripAnchor.all)
-                  DropdownMenuItem(value: anchor, child: Text(anchor.name)),
-              ],
-              onChanged: (value) => setState(() => _place = value ?? _place),
+            const SizedBox(height: SoloSpacing.sm),
+            HelpLocationPicker(
+              helperNote: 'Requesters never see where you are.',
+              onChanged: (value) => _location = value,
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -887,12 +879,12 @@ final class _HelperViewState extends State<_HelperView>
                       ? 'Update location'
                       : 'Go available',
                   isLoading: _busy,
-                  onPressed: _consent
+                  onPressed: _consent && _location != null
                       ? () => _do(
                           () => widget.repository.setAvailability(
                             available,
                             isAvailable: true,
-                            place: _place,
+                            location: _location!,
                             shareLocation: true,
                           ),
                         )
@@ -908,7 +900,8 @@ final class _HelperViewState extends State<_HelperView>
                             () => widget.repository.setAvailability(
                               available,
                               isAvailable: false,
-                              place: _place,
+                              location: _location ??
+                                  HelpLocation.chosen(TripAnchor.all.first),
                               shareLocation: false,
                             ),
                           ),
