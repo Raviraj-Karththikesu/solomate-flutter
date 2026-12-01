@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/google_logo.dart';
 
+import '../../application/use_cases/login_use_case.dart';
 import '../view_models/login_view_model.dart';
 
 // Feature-only visual implementation. No shared theme, routes, assets,
@@ -12,11 +13,19 @@ class LoginScreen extends StatefulWidget {
     this.viewModel,
     this.onForgotPassword,
     this.onRegister,
+    this.onSignedIn,
+    this.loginUseCase,
   });
 
   final LoginViewModel? viewModel;
   final VoidCallback? onForgotPassword;
   final VoidCallback? onRegister;
+
+  /// Called after the session store accepted a live traveler session.
+  final VoidCallback? onSignedIn;
+
+  /// Used when [viewModel] is not supplied; null keeps sign-in disconnected.
+  final LoginUseCase? loginUseCase;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -35,7 +44,8 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
-    _viewModel = widget.viewModel ?? LoginViewModel();
+    _viewModel =
+        widget.viewModel ?? LoginViewModel(loginUseCase: widget.loginUseCase);
   }
 
   @override
@@ -47,13 +57,16 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit() async {
     final status = await _viewModel.submit();
     if (!mounted) return;
+    if (status == LoginSubmissionStatus.success) {
+      widget.onSignedIn?.call();
+      return;
+    }
     if (status == LoginSubmissionStatus.failure ||
         status == LoginSubmissionStatus.unavailable) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(_viewModel.message ?? 'Unable to sign in.')),
       );
     }
-    // Session creation and navigation require approved live integration.
   }
 
   InputDecoration _fieldDecoration({
