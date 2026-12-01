@@ -252,7 +252,7 @@ final class ConnectMeApiRepository {
       await _api.request(
         ApiMethod.get,
         [..._base, 'chat', 'connections', connectionId, 'messages'],
-        query: {'Limit': '100', 'AfterSequence': ?afterSequence?.toString()},
+        query: {'Limit': '50', 'AfterSequence': ?afterSequence?.toString()},
       ),
     );
 

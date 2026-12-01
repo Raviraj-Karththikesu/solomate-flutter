@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/solo_palette.dart';
@@ -35,9 +37,19 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
   );
   _InboxFilter _filter = _InboxFilter.all;
   String _search = '';
+  Timer? _refresh;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && _active.hasData && !_active.isLoading) _active.load();
+    });
+  }
 
   @override
   void dispose() {
+    _refresh?.cancel();
     _active.dispose();
     _archived.dispose();
     super.dispose();

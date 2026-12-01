@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/solo_palette.dart';
@@ -331,12 +333,23 @@ final class _RequestsViewState extends State<_RequestsView>
     widget.repository.requests,
   );
   String? _busyId;
+  Timer? _refresh;
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    // New requests arrive while the tab is open; there is no push client yet.
+    _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !_requests.isLoading) _requests.load();
+    });
+  }
+
+  @override
   void dispose() {
+    _refresh?.cancel();
     _requests.dispose();
     super.dispose();
   }
