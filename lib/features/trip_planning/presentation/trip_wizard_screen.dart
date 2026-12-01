@@ -6,7 +6,7 @@ import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
-import 'route_map_preview.dart';
+import 'trip_map.dart';
 import 'trip_draft.dart';
 import 'trip_saved_screen.dart';
 
@@ -533,11 +533,30 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       padding: const EdgeInsets.all(SoloDimensions.screenPadding),
       itemCount: draft.stops.length,
       onReorderItem: draft.moveStop,
-      header: const Padding(
-        padding: EdgeInsets.only(bottom: SoloSpacing.sm),
-        child: Text(
-          'Drag to change the order. Your order is kept exactly as you set it.',
-        ),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TripMap(
+            key: ValueKey('order-map-${draft.stops.map((s) => s.attraction.attractionId).join(',')}'),
+            stops: [
+              for (final stop in draft.stops)
+                if (stop.attraction.latitude != null &&
+                    stop.attraction.longitude != null)
+                  MapStop(
+                    label: stop.attraction.name,
+                    latitude: stop.attraction.latitude!,
+                    longitude: stop.attraction.longitude!,
+                  ),
+            ],
+            height: 200,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: SoloSpacing.sm),
+            child: Text(
+              'Drag to change the order. Your order is kept exactly as you set it.',
+            ),
+          ),
+        ],
       ),
       itemBuilder: (context, index) {
         final stop = draft.stops[index];
@@ -661,7 +680,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           ],
         ),
         const SizedBox(height: SoloSpacing.md),
-        RouteMapPreview(encodedPolyline: estimate.encodedPolyline),
+        _routeMap(context, estimate),
         const SizedBox(height: SoloSpacing.md),
         for (final day in estimate.days) _dayCard(context, day),
         for (final warning in estimate.warnings) _notice(context, warning),
@@ -670,6 +689,61 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             'Calculated ${formatClock(estimate.calculatedAt)} - estimates only, not a booking.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+      ],
+    );
+  }
+
+  Widget _routeMap(BuildContext context, RouteEstimate estimate) {
+    final stops = <MapStop>[];
+    for (final day in estimate.days) {
+      for (final stop in day.stops) {
+        final match = _draft.stops
+            .where((d) => d.attraction.attractionId == stop.attractionId)
+            .firstOrNull;
+        final lat = match?.attraction.latitude;
+        final lng = match?.attraction.longitude;
+        if (lat != null && lng != null) {
+          stops.add(
+            MapStop(
+              label: stop.attractionName,
+              latitude: lat,
+              longitude: lng,
+              day: day.dayNumber,
+            ),
+          );
+        }
+      }
+    }
+    if (stops.isEmpty) return const SizedBox.shrink();
+
+    return Stack(
+      children: [
+        TripMap(
+          stops: stops,
+          encodedPolyline: estimate.encodedPolyline,
+          height: 200,
+          interactive: false,
+        ),
+        Positioned(
+          right: 10,
+          top: 10,
+          child: ActionChip(
+            key: const Key('wizard_open_map'),
+            avatar: const Icon(Icons.open_in_full, size: 16),
+            label: const Text('Map view'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TripMapScreen(
+                  title: 'Trip map',
+                  stops: stops,
+                  encodedPolyline: estimate.encodedPolyline,
+                  summary:
+                      '${formatDistance(estimate.distanceMeters)} - ${formatDuration(estimate.durationSeconds)}',
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }

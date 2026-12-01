@@ -114,13 +114,17 @@ final class TripPlanningApiRepository {
     return _estimate(Json.map(body));
   }
 
+  /// The server answers a create with the new id and row version only, so the
+  /// saved trip is read back to show exactly what it stored.
   Future<TripDetails> create(TripSavePlan plan) async {
-    final body = await _api.request(ApiMethod.post, const [
-      'v1',
-      'trips',
-    ], body: plan.toJson());
+    final body = Json.map(
+      await _api.request(ApiMethod.post, const [
+        'v1',
+        'trips',
+      ], body: plan.toJson()),
+    );
 
-    return _details(Json.map(body));
+    return trip(Json.string(body, 'tripId'));
   }
 
   Future<void> update(

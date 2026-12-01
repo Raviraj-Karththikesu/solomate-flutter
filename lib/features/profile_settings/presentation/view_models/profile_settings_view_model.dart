@@ -40,7 +40,8 @@ final class ProfileSettingsViewModel extends ChangeNotifier {
     } on ApiFailure catch (failure) {
       if (_disposed || current != _generation) return;
       _profile = null;
-      _failure = failure;
+      // A missing profile is a state, not an error to show in the editor.
+      _failure = failure.statusCode == 404 ? null : failure;
       _status = failure.statusCode == 404
           ? ProfileScreenStatus.missing
           : ProfileScreenStatus.failed;

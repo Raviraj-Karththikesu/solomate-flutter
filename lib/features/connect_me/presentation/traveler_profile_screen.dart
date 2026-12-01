@@ -9,6 +9,7 @@ import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import 'chat_screen.dart';
+import 'connect_widgets.dart';
 
 /// CM-J01 to CM-J02, CM-J07, CM-J13: a traveler's approved profile, the match
 /// score, sending a request, and block / report.
@@ -76,20 +77,15 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
   }
 
   Future<void> _send(TravelerProfile profile) async {
-    if (!await _confirm(
-      'Send a connection request?',
-      '${profile.fullName} can accept or decline. You can chat only after they accept.',
-      'Send request',
-    )) {
-      return;
-    }
+    if (!await showSendRequestDialog(context, profile.fullName)) return;
 
     setState(() => _busy = true);
     try {
       await widget.repository.sendRequest(profile.userId);
       if (!mounted) return;
-      _toast('Request sent to ${profile.fullName}.');
       await _profile.load();
+      if (!mounted) return;
+      await showRequestSentDialog(context, profile.fullName);
     } on Object catch (error) {
       if (mounted) _toast(_explain(failureOf(error)));
     }
@@ -249,30 +245,70 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
   }
 
   Widget _body(BuildContext context, TravelerProfile profile) {
-    final initial = profile.fullName.isEmpty
-        ? '?'
-        : profile.fullName.substring(0, 1).toUpperCase();
+    final flag = flagFor(profile.country);
 
     return ListView(
       padding: const EdgeInsets.all(SoloDimensions.screenPadding),
       children: [
-        Center(
-          child: CircleAvatar(
-            radius: 44,
-            backgroundColor: SoloPalette.sage,
-            foregroundColor: SoloPalette.forest,
-            child: Text(initial, style: const TextStyle(fontSize: 32)),
+        SizedBox(
+          height: 190,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 130,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'assets/images/home/home_hero.jpg',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    excludeFromSemantics: true,
+                    errorBuilder: (context, error, stack) =>
+                        const ColoredBox(color: Color(0xFF073F2C)),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: TravelerAvatar(name: profile.fullName, radius: 46),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: SoloSpacing.md),
-        Text(
-          profile.fullName,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
+        const SizedBox(height: SoloSpacing.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                profile.fullName,
+                key: const Key('traveler_name'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (profile.emailVerified) ...[
+              const SizedBox(width: 6),
+              const Icon(Icons.verified, color: Colors.blue, size: 22),
+            ],
+          ],
         ),
         if (profile.country != null)
           Text(
-            profile.country!,
+            '$flag ${profile.country!}  |  Solo Traveler'.trim(),
             textAlign: TextAlign.center,
             style: const TextStyle(color: SoloPalette.mutedText),
           ),
@@ -295,6 +331,11 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
         ),
         if (profile.bio != null && profile.bio!.trim().isNotEmpty) ...[
           const SizedBox(height: SoloSpacing.md),
+          Text(
+            'About ${profile.fullName.split(' ').first}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: SoloSpacing.xs),
           Text(profile.bio!),
         ],
         const SizedBox(height: SoloSpacing.md),
@@ -333,7 +374,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
         return const SoloButton(label: 'Request pending', onPressed: null);
       default:
         return SoloButton(
-          label: 'Send request',
+          label: 'Send Connection Request',
           isLoading: _busy,
           onPressed: () => _send(profile),
         );

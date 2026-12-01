@@ -15,6 +15,7 @@ import 'solo_shell.dart';
 import '../core/auth/solo_session_scope.dart';
 import '../core/routing/solo_router.dart';
 import '../core/theme/solo_theme.dart';
+import '../core/theme/theme_controller.dart';
 
 class SoloApp extends StatefulWidget {
   const SoloApp({super.key});
@@ -37,9 +38,11 @@ final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
 
 class _SoloAppState extends State<SoloApp> {
   final SoloServices _services = _createServices();
+  final ThemeController _theme = ThemeController();
 
   @override
   void dispose() {
+    _theme.dispose();
     _services.dispose();
     super.dispose();
   }
@@ -50,23 +53,31 @@ class _SoloAppState extends State<SoloApp> {
       services: _services,
       child: SoloSessionScope(
         session: _services.session,
-        child: MaterialApp(
-          title: 'SoloMate',
-          debugShowCheckedModeBanner: false,
-          theme: SoloTheme.light,
-          themeMode: ThemeMode.light,
-          initialRoute: SoloRoutes.root,
-          home: const _SoloMateLaunchScreen(),
-          onGenerateRoute: SoloRouter(
-            _services.session,
-            featureBuilders: {
-              for (final route in SoloRoutes.protectedRoutes.keys)
-                route: (context) => SoloShell(
-                  initialRoute: route,
-                  onSignOut: () => _signOut(context),
-                ),
-            },
-          ).onGenerateRoute,
+        child: ListenableBuilder(
+          listenable: _theme,
+          builder: (context, _) => MaterialApp(
+            title: 'SoloMate',
+            debugShowCheckedModeBanner: false,
+            theme: SoloTheme.light,
+            darkTheme: SoloTheme.dark,
+            themeMode: _theme.mode,
+            initialRoute: SoloRoutes.root,
+            home: const _SoloMateLaunchScreen(),
+            onGenerateRoute: SoloRouter(
+              _services.session,
+              featureBuilders: {
+                for (final route in SoloRoutes.protectedRoutes.keys)
+                  route: (context) => SoloShell(
+                    initialRoute: route,
+                    themeController: _theme,
+                    onSignOut: () {
+                      _theme.setMode(ThemeMode.system);
+                      _signOut(context);
+                    },
+                  ),
+              },
+            ).onGenerateRoute,
+          ),
         ),
       ),
     );

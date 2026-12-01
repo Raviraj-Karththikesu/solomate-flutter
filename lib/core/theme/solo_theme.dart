@@ -159,4 +159,102 @@ abstract final class SoloTheme {
       ),
     );
   }
+
+  /// Dark appearance for the Profile theme selector (PROF-J05). Surfaces and text
+  /// come from the colour scheme so screens built on theme defaults stay legible.
+  static ThemeData get dark {
+    const background = Color(0xFF0E1814);
+    const surface = Color(0xFF16231D);
+    const outline = Color(0xFF2B3C33);
+    const text = Color(0xFFE7F0EA);
+
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: SoloPalette.emerald,
+          brightness: Brightness.dark,
+        ).copyWith(
+          primary: SoloPalette.lime,
+          onPrimary: SoloPalette.darkForest,
+          primaryContainer: const Color(0xFF1F3A2B),
+          onPrimaryContainer: text,
+          secondary: SoloPalette.emerald,
+          surface: surface,
+          onSurface: text,
+          onSurfaceVariant: const Color(0xFFB4C4BA),
+          outline: const Color(0xFF7D9086),
+          outlineVariant: outline,
+        );
+
+    final base = light;
+
+    return base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: background,
+      textTheme: ThemeData(
+        brightness: Brightness.dark,
+        useMaterial3: true,
+      ).textTheme.apply(bodyColor: text, displayColor: text),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: background,
+        foregroundColor: text,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SoloRadius.lg),
+          side: const BorderSide(color: outline),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: SoloPalette.lime,
+          foregroundColor: SoloPalette.darkForest,
+          minimumSize: const Size(
+            SoloDimensions.minimumTouchTarget,
+            SoloDimensions.buttonHeight,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SoloRadius.md),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: SoloPalette.lime,
+          side: const BorderSide(color: SoloPalette.lime),
+          minimumSize: const Size(
+            SoloDimensions.minimumTouchTarget,
+            SoloDimensions.buttonHeight,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SoloRadius.md),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: SoloPalette.lime),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        fillColor: surface,
+        hintStyle: const TextStyle(color: Color(0xFF8FA297)),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: outline,
+        thickness: 1,
+        space: 1,
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: surface,
+        indicatorColor: Color(0xFF2F5B3F),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
+    );
+  }
 }

@@ -8,6 +8,7 @@ import '../../../shared/widgets/loadable_view.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
+import 'trip_map.dart';
 import 'trip_wizard_screen.dart';
 
 /// Colours for a trip status chip.
@@ -34,7 +35,12 @@ final class TripStatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(SoloRadius.pill),
       ),
       child: Text(
-        status.isEmpty ? 'Unknown' : status,
+        status.isEmpty
+            ? 'Unknown'
+            : status.replaceAllMapped(
+                RegExp(r'(?<=[a-z])(?=[A-Z])'),
+                (_) => ' ',
+              ),
         style: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
@@ -66,6 +72,45 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
     () => widget.repository.trip(widget.tripId),
   );
   bool _busy = false;
+  Future<List<MapStop>>? _mapStops;
+  String? _mapKey;
+
+  /// Stop coordinates come from the attraction catalogue (saved stops carry none).
+  Future<List<MapStop>> _stopsFor(TripDetails trip) {
+    final key = '${trip.tripId}:${trip.rowVersion}';
+    if (_mapKey == key && _mapStops != null) return _mapStops!;
+    _mapKey = key;
+
+    return _mapStops = () async {
+      final places = await widget.repository.searchAttractions(
+        districtId: trip.districtId,
+        origin: TripAnchor.nearest(trip.startLatitude, trip.startLongitude),
+        radiusKm: 500,
+      );
+      final byId = {for (final place in places) place.attractionId: place};
+      final stops = <MapStop>[];
+
+      for (final day in trip.days) {
+        for (final stop in day.stops) {
+          final place = byId[stop.attractionId];
+          final lat = place?.latitude;
+          final lng = place?.longitude;
+          if (lat != null && lng != null) {
+            stops.add(
+              MapStop(
+                label: stop.attractionName,
+                latitude: lat,
+                longitude: lng,
+                day: day.dayNumber,
+              ),
+            );
+          }
+        }
+      }
+
+      return stops;
+    }();
+  }
 
   @override
   void dispose() {
@@ -177,24 +222,30 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                       Text(
                         '${trip.districtName} - ${formatDay(trip.startDate)} to ${formatDay(trip.endDate)}',
                       ),
-                      Text(
-                        '${trip.startName} to ${trip.destinationName}'.trim(),
-                      ),
+                      if (trip.startName.trim().isNotEmpty ||
+                          trip.destinationName.trim().isNotEmpty)
+                        Text(
+                          '${trip.startName} to ${trip.destinationName}'.trim(),
+                        ),
                       const SizedBox(height: SoloSpacing.sm),
                       Wrap(
                         spacing: SoloSpacing.sm,
                         children: [
                           Chip(label: Text('${trip.totalStops} stops')),
-                          Chip(
-                            label: Text(
-                              formatDistance(trip.totalDistanceMeters),
+                          // Route totals are shown only when the server has them; a saved
+                          // trip carries none until a route is calculated.
+                          if (trip.totalDistanceMeters != null)
+                            Chip(
+                              label: Text(
+                                formatDistance(trip.totalDistanceMeters),
+                              ),
                             ),
-                          ),
-                          Chip(
-                            label: Text(
-                              formatDuration(trip.totalTravelDurationSeconds),
+                          if (trip.totalTravelDurationSeconds != null)
+                            Chip(
+                              label: Text(
+                                formatDuration(trip.totalTravelDurationSeconds),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                       for (final warning in trip.warnings)
@@ -208,6 +259,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                     ],
                   ),
                 ),
+                _mapCard(context, trip),
                 if (trip.days.length > 1)
                   TabBar(
                     isScrollable: true,
@@ -229,6 +281,55 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
         ),
         _actions(context, trip),
       ],
+    );
+  }
+
+  Widget _mapCard(BuildContext context, TripDetails trip) {
+    return FutureBuilder<List<MapStop>>(
+      future: _stopsFor(trip),
+      builder: (context, snapshot) {
+        final stops = snapshot.data;
+        if (stops == null || stops.isEmpty) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SoloDimensions.screenPadding,
+            0,
+            SoloDimensions.screenPadding,
+            SoloSpacing.sm,
+          ),
+          child: Stack(
+            children: [
+              TripMap(stops: stops, height: 170, interactive: false),
+              // A real button above the map: a platform-view map swallows taps
+              // on anything underneath it.
+              Positioned(
+                right: 10,
+                top: 10,
+                child: ActionChip(
+                  key: const Key('trip_open_map'),
+                  avatar: const Icon(Icons.open_in_full, size: 16),
+                  label: const Text('Map view'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => TripMapScreen(
+                        title: trip.title,
+                        stops: stops,
+                        summary: [
+                          if (trip.totalDistanceMeters != null)
+                            formatDistance(trip.totalDistanceMeters),
+                          if (trip.totalTravelDurationSeconds != null)
+                            formatDuration(trip.totalTravelDurationSeconds),
+                        ].join(' - '),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
