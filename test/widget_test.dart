@@ -8,8 +8,17 @@ void main() {
   testWidgets('renders the SoloMate root application', (tester) async {
     await tester.pumpWidget(const SoloApp());
 
-    expect(find.text('SoloMate'), findsOneWidget);
-    expect(find.text('Welcome to SoloMate'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/branding/logo/solomate_logo.png',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Getting SoloMate ready...'), findsOneWidget);
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -34,7 +43,7 @@ void main() {
   testWidgets('does not expose unsupported actions', (tester) async {
     await tester.pumpWidget(const SoloApp());
 
-    expect(find.text('Sign-in is not available yet.'), findsOneWidget);
+    expect(find.text('Getting SoloMate ready...'), findsOneWidget);
 
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
@@ -53,10 +62,30 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const SoloApp());
-    await tester.pumpAndSettle();
 
-    expect(find.text('SoloMate'), findsOneWidget);
-    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.text('Getting SoloMate ready...'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    // Logo asset verification.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/branding/logo/solomate_logo.png',
+      ),
+      findsOneWidget,
+    );
+
+    // Advance Splash without waiting for infinite animation.
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+      find.text('Explore Places\nby Your Interests', findRichText: true),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

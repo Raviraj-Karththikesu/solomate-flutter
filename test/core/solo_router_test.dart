@@ -87,7 +87,7 @@ void main() {
 
     expect(scope.notifier, isNotNull);
     expect(scope.notifier!.isAuthenticated, isFalse);
-    expect(find.text('Welcome to SoloMate'), findsOneWidget);
+    expect(find.text('Getting SoloMate ready...'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

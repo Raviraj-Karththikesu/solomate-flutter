@@ -205,7 +205,7 @@ void main() {
 
     expect(services.session.isAuthenticated, isFalse);
 
-    expect(find.text('Welcome to SoloMate'), findsOneWidget);
+    expect(find.text('Getting SoloMate ready...'), findsOneWidget);
 
     await tester.pumpWidget(const SoloApp());
 
