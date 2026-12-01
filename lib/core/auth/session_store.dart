@@ -39,6 +39,36 @@ final class SessionStore extends ChangeNotifier {
   // Feature widgets must not read or store this token.
   String? accessTokenForRequest() => _currentGrant?.accessToken;
 
+  // Reserved for the authentication adapter (refresh rotation and logout).
+  String? refreshTokenForRotation() => _currentGrant?.refreshToken;
+
+  DateTime? get accessTokenExpiresAt => _currentGrant?.accessTokenExpiresAt;
+
+  /// Replaces the current grant with a rotated one for the same traveler
+  /// without ending the session (the generation is unchanged, so open
+  /// protected routes stay authorized). Only the authentication adapter may
+  /// call this, after validating the refresh response.
+  bool rotateAuthentication(SessionGrant next) {
+    final current = _currentGrant;
+
+    if (current == null ||
+        _pendingAttempt != null ||
+        next.identity.userId != current.identity.userId ||
+        next.identity.role != current.identity.role ||
+        next.refreshToken == current.refreshToken ||
+        !next.isUsableAt(_clock())) {
+      return false;
+    }
+
+    _grant = next;
+
+    _scheduleExpiry();
+
+    notifyListeners();
+
+    return true;
+  }
+
   int beginAuthentication() {
     if (_disposed) {
       throw StateError('Session store is disposed.');

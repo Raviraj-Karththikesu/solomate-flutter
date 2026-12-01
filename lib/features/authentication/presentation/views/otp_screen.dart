@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,6 +15,7 @@ class OtpScreen extends StatefulWidget {
     this.onVerify,
     this.onResend,
     this.destination,
+    this.resendAvailableAt,
   });
 
   final OtpViewModel? viewModel;
@@ -29,6 +32,10 @@ class OtpScreen extends StatefulWidget {
 
   /// Where the code was sent (masked), shown when known.
   final String? destination;
+
+  /// When the server next accepts a resend. Read on open and after every
+  /// successful resend, so callers return the latest challenge's value.
+  final DateTime? Function()? resendAvailableAt;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -50,10 +57,35 @@ class _OtpScreenState extends State<OtpScreen> {
     super.initState();
     _ownsModel = widget.viewModel == null;
     _model = widget.viewModel ?? OtpViewModel();
+    _startCooldown();
+  }
+
+  Timer? _cooldownTimer;
+  int _cooldownSeconds = 0;
+
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    final availableAt = widget.resendAvailableAt?.call();
+    int remaining() => availableAt == null
+        ? 0
+        : (availableAt.difference(DateTime.now().toUtc()).inMilliseconds / 1000)
+              .ceil()
+              .clamp(0, 3600);
+    _cooldownSeconds = remaining();
+    if (_cooldownSeconds == 0) return;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _cooldownSeconds = remaining());
+      if (_cooldownSeconds == 0) timer.cancel();
+    });
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     for (final controller in _digits) {
       controller.dispose();
     }
@@ -87,11 +119,18 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Future<void> _resend() async {
     final resend = widget.onResend;
-    if (resend == null || _busy) return;
+    if (resend == null || _busy || _cooldownSeconds > 0) return;
     setState(() => _busy = true);
     final error = await resend();
     if (!mounted) return;
     setState(() => _busy = false);
+    if (error == null) {
+      for (final digit in _digits) {
+        digit.clear();
+      }
+      _model.updateCode('');
+      _startCooldown();
+    }
     _showMessage(error ?? 'A new code has been sent.');
   }
 
@@ -345,15 +384,19 @@ class _OtpScreenState extends State<OtpScreen> {
                           if (widget.onResend != null)
                             TextButton.icon(
                               key: const Key('otp_resend'),
-                              onPressed: _busy ? null : _resend,
+                              onPressed: _busy || _cooldownSeconds > 0
+                                  ? null
+                                  : _resend,
                               icon: const Icon(
                                 Icons.schedule_outlined,
                                 size: 18,
                                 color: _green,
                               ),
-                              label: const Text(
-                                'Resend OTP',
-                                style: TextStyle(
+                              label: Text(
+                                _cooldownSeconds > 0
+                                    ? 'Resend OTP in ${_cooldownSeconds}s'
+                                    : 'Resend OTP',
+                                style: const TextStyle(
                                   color: _green,
                                   fontWeight: FontWeight.w700,
                                 ),

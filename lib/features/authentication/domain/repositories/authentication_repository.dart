@@ -22,6 +22,12 @@ abstract interface class AuthenticationRepository {
 
   Future<AuthFlowResult<OtpChallenge>> resendOtp({required String challengeId});
 
+  /// Re-requests a verification code by email for an account that registered
+  /// but never verified. The response looks the same for unknown emails.
+  Future<AuthFlowResult<OtpChallenge>> resendVerification({
+    required String email,
+  });
+
   /// Starts password recovery. The response is identical whether or not the
   /// account exists.
   Future<AuthFlowResult<OtpChallenge>> forgotPassword({required String email});
@@ -31,6 +37,13 @@ abstract interface class AuthenticationRepository {
     required String challengeId,
     required String code,
   });
+
+  /// Rotates the current session's tokens. Returns false (and ends the
+  /// session when the server rejects it) if the session cannot be renewed.
+  Future<bool> refreshSession();
+
+  /// Ends the session locally and revokes it on the server (best effort).
+  Future<void> logout();
 
   Future<AuthFlowResult<void>> resetPassword({
     required String resetToken,

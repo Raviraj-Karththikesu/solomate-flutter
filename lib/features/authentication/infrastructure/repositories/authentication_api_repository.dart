@@ -100,6 +100,74 @@ final class AuthenticationApiRepository implements AuthenticationRepository {
   }
 
   @override
+  Future<bool> refreshSession() async {
+    final refreshToken = _session.refreshTokenForRotation();
+    if (refreshToken == null) {
+      return false;
+    }
+    final generation = _session.generation;
+
+    final Object? body;
+    try {
+      body = await _api.request(
+        ApiMethod.post,
+        const ['auth', 'refresh'],
+        body: {'refreshToken': refreshToken},
+      );
+    } on ApiFailure catch (failure) {
+      // A rejected token cannot be retried safely; transient errors keep the
+      // session until it expires.
+      if (failure.kind == ApiErrorKind.unauthorized &&
+          _session.generation == generation) {
+        _session.clear();
+      }
+      return false;
+    }
+
+    final grant = parseGrant(body);
+    if (grant == null ||
+        _session.generation != generation ||
+        !_session.rotateAuthentication(grant)) {
+      if (_session.generation == generation) {
+        _session.clear();
+      }
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  Future<void> logout() async {
+    final accessToken = _session.accessTokenForRequest();
+    final refreshToken = _session.refreshTokenForRotation();
+    _session.clear();
+    if (accessToken == null || refreshToken == null) {
+      return;
+    }
+    try {
+      await _api.request(
+        ApiMethod.post,
+        const ['auth', 'logout'],
+        body: {'refreshToken': refreshToken},
+        bearerToken: accessToken,
+      );
+    } on ApiFailure {
+      // Signed out locally either way; the server session expires on its own.
+    }
+  }
+
+  @override
+  Future<AuthFlowResult<OtpChallenge>> resendVerification({
+    required String email,
+  }) {
+    return _challenge(
+      const ['auth', 'resend-verification'],
+      {'email': email},
+      invalid: 'Enter the email address you registered with.',
+    );
+  }
+
+  @override
   Future<AuthFlowResult<OtpChallenge>> forgotPassword({required String email}) {
     return _challenge(
       const ['auth', 'forgot-password'],

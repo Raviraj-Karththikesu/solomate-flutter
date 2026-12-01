@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/config/api_config.dart';
+import '../features/authentication/application/session_keep_alive.dart';
 import '../features/authentication/application/use_cases/login_use_case.dart';
 import '../features/authentication/domain/entities/auth_flow_models.dart';
 import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
@@ -37,9 +38,25 @@ final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
 
 class _SoloAppState extends State<SoloApp> {
   final SoloServices _services = _createServices();
+  SessionKeepAlive? _keepAlive;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_apiConfigured) {
+      _keepAlive = SessionKeepAlive(
+        session: _services.session,
+        repository: AuthenticationApiRepository(
+          publicApi: _services.publicApi,
+          session: _services.session,
+        ),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _keepAlive?.dispose();
     _services.dispose();
     super.dispose();
   }
@@ -106,8 +123,70 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // Email-verification OTP screen, used after registration and when an
+  // unverified account tries to log in.
+  Route<void> verifyEmailRoute(_AuthFlowState flow) {
+    return MaterialPageRoute<void>(
+      builder: (otpContext) {
+        return OtpScreen(
+          destination: flow.challenge?.destinationMasked,
+          resendAvailableAt: () => flow.challenge?.resendAvailableAt,
+          onBack: () {
+            Navigator.of(otpContext).pop();
+          },
+          onVerify: repository == null
+              ? null
+              : (code) async {
+                  final result = await repository.verifyEmail(
+                    challengeId: flow.challenge!.challengeId,
+                    code: code,
+                  );
+                  return result.message;
+                },
+          onResend: repository == null
+              ? null
+              : () async {
+                  final result = await repository.resendOtp(
+                    challengeId: flow.challenge!.challengeId,
+                  );
+                  if (result.value != null) {
+                    flow.challenge = result.value;
+                  }
+                  return result.message;
+                },
+          onPreviewContinue: () {
+            if (repository == null) {
+              Navigator.of(otpContext).popUntil((route) => route.isFirst);
+              return;
+            }
+            backToLogin(otpContext, 'Email verified. You can now log in.');
+          },
+        );
+      },
+    );
+  }
+
   return LoginScreen(
     loginUseCase: repository == null ? null : LoginUseCase(repository),
+    onVerificationRequired: repository == null
+        ? null
+        : (email) async {
+            final flow = _AuthFlowState();
+            final result = await repository.resendVerification(email: email);
+            if (!loginContext.mounted) return;
+            if (result.value == null) {
+              ScaffoldMessenger.of(loginContext)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(result.message ?? 'Please try again.'),
+                  ),
+                );
+              return;
+            }
+            flow.challenge = result.value;
+            Navigator.of(loginContext).push(verifyEmailRoute(flow));
+          },
     onSignedIn: () {
       Navigator.of(loginContext)
           .pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
@@ -138,6 +217,19 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                         onBack: () {
                           Navigator.of(otpContext).pop();
                         },
+                        resendAvailableAt: () =>
+                            flow.challenge?.resendAvailableAt,
+                        onResend: repository == null
+                            ? null
+                            : () async {
+                                final result = await repository.resendOtp(
+                                  challengeId: flow.challenge!.challengeId,
+                                );
+                                if (result.value != null) {
+                                  flow.challenge = result.value;
+                                }
+                                return result.message;
+                              },
                         onVerify: repository == null
                             ? null
                             : (code) async {
@@ -222,49 +314,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                       return result.message;
                     },
               onRegistrationValidated: () {
-                Navigator.of(registerContext).push(
-                  MaterialPageRoute<void>(
-                    builder: (otpContext) {
-                      return OtpScreen(
-                        destination: flow.challenge?.destinationMasked,
-                        onBack: () {
-                          Navigator.of(otpContext).pop();
-                        },
-                        onVerify: repository == null
-                            ? null
-                            : (code) async {
-                                final result = await repository.verifyEmail(
-                                  challengeId: flow.challenge!.challengeId,
-                                  code: code,
-                                );
-                                return result.message;
-                              },
-                        onResend: repository == null
-                            ? null
-                            : () async {
-                                final result = await repository.resendOtp(
-                                  challengeId: flow.challenge!.challengeId,
-                                );
-                                if (result.value != null) {
-                                  flow.challenge = result.value;
-                                }
-                                return result.message;
-                              },
-                        onPreviewContinue: () {
-                          if (repository == null) {
-                            Navigator.of(otpContext)
-                                .popUntil((route) => route.isFirst);
-                            return;
-                          }
-                          backToLogin(
-                            otpContext,
-                            'Email verified. You can now log in.',
-                          );
-                        },
-                      );
-                    },
-                  ),
-                );
+                Navigator.of(registerContext).push(verifyEmailRoute(flow));
               },
             );
           },
@@ -292,9 +342,18 @@ class _SignedInHome extends StatelessWidget {
           TextButton(
             key: const Key('home_sign_out'),
             onPressed: () {
-              session.clear();
-              Navigator.of(context)
-                  .pushNamedAndRemoveUntil(SoloRoutes.root, (_) => false);
+              final navigator = Navigator.of(context);
+              if (_apiConfigured) {
+                // Clears locally at once and revokes the session on the server.
+                final services = SoloServicesScope.of(context);
+                AuthenticationApiRepository(
+                  publicApi: services.publicApi,
+                  session: services.session,
+                ).logout();
+              } else {
+                session.clear();
+              }
+              navigator.pushNamedAndRemoveUntil(SoloRoutes.root, (_) => false);
             },
             child: const Text('Sign out'),
           ),
