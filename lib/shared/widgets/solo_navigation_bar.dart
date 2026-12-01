@@ -116,6 +116,9 @@ final class SoloNavigationBar extends StatelessWidget {
                   ? null
                   : const Color(0xFFC9EC74).withValues(alpha: .7),
               indicatorShape: const StadiumBorder(),
+              labelTextStyle: WidgetStatePropertyAll(
+                theme.textTheme.labelSmall?.copyWith(fontSize: 11, height: 1.1),
+              ),
               height: 68,
             ),
             child: bar,

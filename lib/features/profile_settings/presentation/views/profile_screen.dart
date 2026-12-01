@@ -347,7 +347,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                     child: Text(
                       profile.displayName,
                       key: const Key('profile_name'),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 20,
@@ -494,42 +494,45 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
+            const Row(
               children: [
-                const Icon(Icons.wb_sunny_outlined),
-                const SizedBox(width: 12),
-                const Text('Theme'),
-                const Spacer(),
-                ListenableBuilder(
-                  listenable: widget.theme,
-                  builder: (context, _) => SegmentedButton<ThemeMode>(
-                    key: const Key('theme_selector'),
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text('Light'),
-                        icon: Icon(Icons.light_mode_outlined, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text('Dark'),
-                        icon: Icon(Icons.dark_mode_outlined, size: 16),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        label: Text('Auto'),
-                        icon: Icon(Icons.devices_outlined, size: 16),
-                      ),
-                    ],
-                    selected: {widget.theme.mode},
-                    onSelectionChanged: (set) => _setTheme(set.first),
-                  ),
-                ),
+                Icon(Icons.wb_sunny_outlined),
+                SizedBox(width: 12),
+                Text('Theme'),
               ],
+            ),
+            const SizedBox(height: 8),
+            ListenableBuilder(
+              listenable: widget.theme,
+              builder: (context, _) => SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  key: const Key('theme_selector'),
+                  showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Text('Light'),
+                      icon: Icon(Icons.light_mode_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Text('Dark'),
+                      icon: Icon(Icons.dark_mode_outlined, size: 16),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('Auto'),
+                      icon: Icon(Icons.devices_outlined, size: 16),
+                    ),
+                  ],
+                  selected: {widget.theme.mode},
+                  onSelectionChanged: (set) => _setTheme(set.first),
+                ),
+              ),
             ),
           ],
         ),
