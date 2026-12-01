@@ -1,0 +1,342 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/errors/api_failure.dart';
+import '../../../core/theme/solo_palette.dart';
+import '../../../core/theme/solo_tokens.dart';
+import '../../../shared/state/loadable.dart';
+import '../../../shared/widgets/loadable_view.dart';
+import '../../../shared/widgets/solo_feedback_widgets.dart';
+import '../domain/connect_models.dart';
+import '../infrastructure/connect_me_api_repository.dart';
+import 'chat_screen.dart';
+
+/// CM-J01 to CM-J02, CM-J07, CM-J13: a traveler's approved profile, the match
+/// score, sending a request, and block / report.
+final class TravelerProfileScreen extends StatefulWidget {
+  const TravelerProfileScreen({
+    super.key,
+    required this.travelerId,
+    required this.repository,
+    required this.myUserId,
+  });
+
+  final String travelerId;
+  final ConnectMeApiRepository repository;
+  final String myUserId;
+
+  @override
+  State<TravelerProfileScreen> createState() => _TravelerProfileScreenState();
+}
+
+final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
+  late final Loadable<TravelerProfile> _profile = Loadable(
+    () => widget.repository.traveler(widget.travelerId),
+  );
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _profile.dispose();
+    super.dispose();
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _explain(ApiFailure failure) => switch (failure.kind) {
+    ApiErrorKind.conflict => 'A request already exists, or you cannot connect with this traveler right now.',
+    ApiErrorKind.forbidden => 'This is not allowed for this traveler.',
+    ApiErrorKind.notFound => 'This traveler is no longer available.',
+    _ => failure.userMessage,
+  };
+
+  Future<bool> _confirm(String title, String body, String action) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+
+    return confirmed == true;
+  }
+
+  Future<void> _send(TravelerProfile profile) async {
+    if (!await _confirm(
+      'Send a connection request?',
+      '${profile.fullName} can accept or decline. You can chat only after they accept.',
+      'Send request',
+    )) {
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await widget.repository.sendRequest(profile.userId);
+      if (!mounted) return;
+      _toast('Request sent to ${profile.fullName}.');
+      await _profile.load();
+    } on Object catch (error) {
+      if (mounted) _toast(_explain(failureOf(error)));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _openChat(TravelerProfile profile) async {
+    setState(() => _busy = true);
+
+    try {
+      final connections = await widget.repository.connections();
+      final match = connections
+          .where((item) => item.travelerId == profile.userId)
+          .firstOrNull;
+      if (!mounted) return;
+
+      if (match == null) {
+        _toast('No active connection with ${profile.fullName} yet.');
+      } else {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ChatScreen(
+              connectionId: match.connectionId,
+              travelerId: profile.userId,
+              title: profile.fullName,
+              repository: widget.repository,
+              myUserId: widget.myUserId,
+            ),
+          ),
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) _toast(_explain(failureOf(error)));
+    }
+
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _block(TravelerProfile profile) async {
+    if (!await _confirm(
+      'Block ${profile.fullName}?',
+      'You will no longer see each other, and neither of you can send requests or messages.',
+      'Block',
+    )) {
+      return;
+    }
+
+    try {
+      await widget.repository.block(profile.userId);
+      if (!mounted) return;
+      _toast('${profile.fullName} is blocked.');
+      Navigator.of(context).pop(true);
+    } on Object catch (error) {
+      if (mounted) _toast(_explain(failureOf(error)));
+    }
+  }
+
+  Future<void> _report(TravelerProfile profile) async {
+    var category = reportCategories.first;
+    final details = TextEditingController();
+
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text('Report ${profile.fullName}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                decoration: const InputDecoration(labelText: 'Reason'),
+                items: [
+                  for (final item in reportCategories)
+                    DropdownMenuItem(value: item, child: Text(item)),
+                ],
+                onChanged: (value) =>
+                    setLocal(() => category = value ?? category),
+              ),
+              const SizedBox(height: SoloSpacing.sm),
+              TextField(
+                controller: details,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'What happened? (optional)',
+                ),
+              ),
+              const Text(
+                'Reporting does not block this traveler. Reviewers see only this case.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Submit report'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final text = details.text;
+    details.dispose();
+    if (send != true || !mounted) return;
+
+    try {
+      await widget.repository.report(
+        travelerId: profile.userId,
+        category: category,
+        description: text,
+      );
+      if (mounted) _toast('Report submitted. Thank you.');
+    } on Object catch (error) {
+      if (mounted) _toast(_explain(failureOf(error)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _profile,
+      builder: (context, _) {
+        final profile = _profile.data;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Traveler'),
+            actions: [
+              if (profile != null)
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  onSelected: (value) =>
+                      value == 'block' ? _block(profile) : _report(profile),
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'block', child: Text('Block')),
+                    PopupMenuItem(value: 'report', child: Text('Report')),
+                  ],
+                ),
+            ],
+          ),
+          body: SafeArea(
+            child: LoadableView<TravelerProfile>(
+              source: _profile,
+              builder: (context, profile) => _body(context, profile),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _body(BuildContext context, TravelerProfile profile) {
+    final initial = profile.fullName.isEmpty
+        ? '?'
+        : profile.fullName.substring(0, 1).toUpperCase();
+
+    return ListView(
+      padding: const EdgeInsets.all(SoloDimensions.screenPadding),
+      children: [
+        Center(
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: SoloPalette.sage,
+            foregroundColor: SoloPalette.forest,
+            child: Text(initial, style: const TextStyle(fontSize: 32)),
+          ),
+        ),
+        const SizedBox(height: SoloSpacing.md),
+        Text(
+          profile.fullName,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        if (profile.country != null)
+          Text(
+            profile.country!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: SoloPalette.mutedText),
+          ),
+        const SizedBox(height: SoloSpacing.sm),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: SoloSpacing.sm,
+          children: [
+            if (profile.matchPercentage != null)
+              Chip(
+                avatar: const Icon(Icons.favorite, size: 16),
+                label: Text('${profile.matchPercentage}% interest match'),
+              ),
+            if (profile.emailVerified)
+              const Chip(
+                avatar: Icon(Icons.mark_email_read_outlined, size: 16),
+                label: Text('Email verified'),
+              ),
+          ],
+        ),
+        if (profile.bio != null && profile.bio!.trim().isNotEmpty) ...[
+          const SizedBox(height: SoloSpacing.md),
+          Text(profile.bio!),
+        ],
+        const SizedBox(height: SoloSpacing.md),
+        Text('Interests', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: SoloSpacing.xs),
+        if (profile.interests.isEmpty)
+          const Text('No interests shared yet.')
+        else
+          Wrap(
+            spacing: SoloSpacing.sm,
+            children: [
+              for (final interest in profile.interests)
+                Chip(label: Text(interest)),
+            ],
+          ),
+        const SizedBox(height: SoloSpacing.sm),
+        const Text(
+          'Email verified only means the email address was confirmed. It is not proof of identity or safety.',
+          style: TextStyle(fontSize: 12, color: SoloPalette.mutedText),
+        ),
+        const SizedBox(height: SoloSpacing.lg),
+        _action(profile),
+      ],
+    );
+  }
+
+  Widget _action(TravelerProfile profile) {
+    switch (profile.connectionStatus) {
+      case 'Active':
+        return SoloButton(
+          label: 'Open chat',
+          isLoading: _busy,
+          onPressed: () => _openChat(profile),
+        );
+      case 'Pending':
+        return const SoloButton(label: 'Request pending', onPressed: null);
+      default:
+        return SoloButton(
+          label: 'Send request',
+          isLoading: _busy,
+          onPressed: () => _send(profile),
+        );
+    }
+  }
+}

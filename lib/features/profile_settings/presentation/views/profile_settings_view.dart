@@ -19,11 +19,19 @@ final class ProfileSettingsView extends StatefulWidget {
     required this.viewModel,
     this.isPreview = false,
     this.collectionsViewModel,
+    this.extraSettings = const [],
+    this.appBarActions = const [],
   });
 
   final ProfileSettingsViewModel viewModel;
   final bool isPreview;
   final ProfileCollectionsViewModel? collectionsViewModel;
+
+  /// Extra rows appended to the Settings section by the application shell.
+  final List<Widget> extraSettings;
+
+  /// Actions for the app bar (for example sign out), set by the shell.
+  final List<Widget> appBarActions;
 
   @override
   State<ProfileSettingsView> createState() => _ProfileSettingsViewState();
@@ -42,7 +50,10 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile')),
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        actions: widget.appBarActions,
+      ),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: vm,
@@ -257,6 +268,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
           subtitle: Text('Additional controls require approved integration'),
         ),
       ),
+      ...widget.extraSettings,
     ],
   );
 
