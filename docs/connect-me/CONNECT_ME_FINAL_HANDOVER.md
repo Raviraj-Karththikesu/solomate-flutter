@@ -42,3 +42,8 @@ it passed against a fresh Release build in a separate folder.
 3. Free disk space so the Android build and emulator run can be completed; provide a trusted certificate path for the emulator.
 4. Provide Connect Me reference screenshots or the Prasanna Flutter branch if exact visual matching is required.
 5. FCM credentials for push.
+
+## Commits and pull requests
+
+- Flutter: `e93051a` on `feat/raviraj-connectme-signalr` — https://github.com/Raviraj-Karththikesu/solomate-flutter/pull/9 (Draft, base develop; stacked on #6, #7, #8)
+- Backend (test-only): `a24b345` on `feat/raviraj-connectme-tests` — https://github.com/Raviraj-Karththikesu/solomate-backend/pull/32 (Draft, base develop; stacked on #31)
