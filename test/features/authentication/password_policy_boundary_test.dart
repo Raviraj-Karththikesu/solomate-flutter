@@ -3,10 +3,11 @@ import 'package:solomate_flutter/features/authentication/presentation/view_model
 import 'package:solomate_flutter/features/authentication/presentation/view_models/reset_password_view_model.dart';
 
 void main() {
-  // Mirrors the backend password policy: 15 to 128 characters.
+  // Mirrors the backend password policy: 8 to 128 characters.
   const cases = <int, bool>{
     0: false,
-    14: false,
+    7: false,
+    8: true,
     15: true,
     64: true,
     128: true,

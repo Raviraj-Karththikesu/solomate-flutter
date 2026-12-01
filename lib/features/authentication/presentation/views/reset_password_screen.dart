@@ -445,7 +445,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                       child: Column(
                                         children: [
                                           _requirement(
-                                            '15-128 characters',
+                                            '8-128 characters',
                                             _model.hasValidLength,
                                           ),
                                           _requirement(

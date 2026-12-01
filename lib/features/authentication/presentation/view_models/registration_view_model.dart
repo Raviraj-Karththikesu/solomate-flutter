@@ -84,8 +84,8 @@ class RegistrationViewModel extends ChangeNotifier {
   String? get passwordError {
     if (!showErrors) return null;
     // Mirrors the backend policy (AuthSecurityPolicy / PasswordPolicyService).
-    if (password.runes.length < 15 || password.runes.length > 128) {
-      return 'Password must be 15-128 characters';
+    if (password.runes.length < 8 || password.runes.length > 128) {
+      return 'Password must be 8-128 characters';
     }
     return null;
   }

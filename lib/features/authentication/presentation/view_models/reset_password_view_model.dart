@@ -6,7 +6,7 @@ enum PasswordStrength { empty, weak, fair, good, strong }
 
 class ResetPasswordViewModel extends ChangeNotifier {
   // Mirrors the backend policy (AuthSecurityPolicy / PasswordPolicyService).
-  static const int minPasswordLength = 15;
+  static const int minPasswordLength = 8;
   static const int maxPasswordLength = 128;
 
   String get password => _password;
