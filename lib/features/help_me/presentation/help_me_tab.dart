@@ -13,6 +13,7 @@ import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../trip_planning/domain/trip_models.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
+import 'help_me_widgets.dart';
 
 String _explain(Object error) {
   final failure = failureOf(error);
@@ -127,6 +128,9 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
   late final Loadable<HelpCategories> _categories = Loadable(
     widget.repository.categories,
   );
+  late final Loadable<List<Map<String, Object?>>> _emergency = Loadable(
+    () => widget.repository.emergencyDirectory('LK'),
+  );
   Timer? _poll;
 
   @override
@@ -136,6 +140,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
   void initState() {
     super.initState();
     _categories.load();
+    _emergency.load();
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       final active = _active;
       if (active != null && mounted) _requests.load();
@@ -147,6 +152,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
     _poll?.cancel();
     _requests.dispose();
     _categories.dispose();
+    _emergency.dispose();
     super.dispose();
   }
 
@@ -168,8 +174,48 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(SoloDimensions.screenPadding),
           children: [
+            ListenableBuilder(
+              listenable: _emergency,
+              builder: (context, _) {
+                if (_emergency.isLoading && !_emergency.hasData) {
+                  return const SizedBox.shrink();
+                }
+
+                return EmergencyGrid(contacts: _emergency.data ?? const []);
+              },
+            ),
+            const SizedBox(height: SoloSpacing.md),
             _disclaimer(),
             const SizedBox(height: SoloSpacing.md),
+            if (active == null && past.isNotEmpty) ...[
+              if (past.first.status == HelpStatus.cancelled)
+                const OutcomeBanner(
+                  key: Key('help_cancelled_banner'),
+                  title: 'Request Cancelled',
+                  message:
+                      'Your help request has been cancelled. You can ask again any time.',
+                  icon: Icons.close,
+                  color: Color(0xFFB3261E),
+                ),
+              if (past.first.status == HelpStatus.completed)
+                const OutcomeBanner(
+                  key: Key('help_completed_banner'),
+                  title: 'Help Request Completed!',
+                  message:
+                      'Your help request has been completed. Thank you for using SoloMate HelpMe.',
+                ),
+              if (past.first.status == HelpStatus.unfulfilled ||
+                  past.first.status == HelpStatus.expired)
+                OutcomeBanner(
+                  key: const Key('help_unfulfilled_banner'),
+                  title: HelpStatus.label(past.first.status),
+                  message:
+                      'Nobody was able to help this time. You can try again.',
+                  icon: Icons.info_outline,
+                  color: SoloPalette.warning,
+                ),
+              const SizedBox(height: SoloSpacing.md),
+            ],
             if (active != null)
               _ActiveRequestCard(
                 request: active,
@@ -326,8 +372,53 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Ask for help', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: SoloSpacing.sm),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            height: 90,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  'assets/images/home/home_explore_banner.jpg',
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  errorBuilder: (context, error, stack) =>
+                      const ColoredBox(color: Color(0xFF159447)),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xCC073F2C), Color(0x00073F2C)],
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Need a Helping Hand?',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                        ),
+                      ),
+                      Text(
+                        'Tell SoloMate users nearby what you need.',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: SoloSpacing.md),
         DropdownButtonFormField<String>(
           initialValue: _category,
           decoration: const InputDecoration(labelText: 'What kind of help?'),
@@ -391,7 +482,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
         SizedBox(
           width: double.infinity,
           child: SoloButton(
-            label: 'Find nearby helpers',
+            label: 'Find Nearby Helper',
             isLoading: _busy,
             onPressed: _submit,
           ),
@@ -458,6 +549,25 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _cancel() async {
+    final reason = await showCancelSheet(context);
+    if (reason == null || !mounted) return;
+
+    setState(() => _busy = true);
+
+    try {
+      await widget.repository.cancel(widget.request, reason: reason);
+      await widget.onChanged();
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_explain(error))));
+      }
+    }
+
+    if (mounted) setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final request = widget.request;
@@ -465,36 +575,76 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
     final searching = HelpStatus.isSearching(request.status);
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(SoloSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (searching)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  const Icon(
-                    Icons.volunteer_activism,
-                    color: SoloPalette.emerald,
+            if (searching)
+              SearchingPanel(status: request.status)
+            else ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F3E7),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle, color: Color(0xFF159447)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            request.status == HelpStatus.arrived
+                                ? 'Helper Arrived!'
+                                : 'Helper Matched!',
+                            key: const Key('help_matched_title'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                            ),
+                          ),
+                          Text(HelpStatus.label(request.status)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (assignment != null) ...[
+                const SizedBox(height: SoloSpacing.sm),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const CircleAvatar(
+                    backgroundColor: SoloPalette.sage,
+                    foregroundColor: SoloPalette.forest,
+                    child: Icon(Icons.person),
                   ),
-                const SizedBox(width: SoloSpacing.sm),
-                Expanded(
-                  child: Text(
-                    HelpStatus.label(request.status),
-                    style: Theme.of(context).textTheme.titleMedium,
+                  title: Text(
+                    assignment.helperName.isEmpty
+                        ? 'Your helper'
+                        : assignment.helperName,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
+                  subtitle: Text('SoloMate Helper - ${assignment.statusLabel}'),
                 ),
               ],
-            ),
-            const SizedBox(height: SoloSpacing.sm),
+              const SizedBox(height: SoloSpacing.sm),
+              const Text(
+                'Request Progress',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: SoloSpacing.sm),
+              RequestProgress(status: request.status),
+            ],
+            const SizedBox(height: SoloSpacing.md),
             Text(
               '${categoryLabel(request.categoryCode)} - ${categoryLabel(request.urgency)}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             Text(request.details),
             if (request.locationLabel != null)
@@ -502,60 +652,40 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                 'Near ${request.locationLabel}',
                 style: const TextStyle(color: SoloPalette.mutedText),
               ),
-            if (searching)
-              const Padding(
-                padding: EdgeInsets.only(top: SoloSpacing.sm),
-                child: Text(
-                  'We are asking eligible nearby travelers. This request expires automatically if nobody accepts.',
-                  style: TextStyle(fontSize: 12),
+            if (request.status == HelpStatus.arrived) ...[
+              const SizedBox(height: SoloSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F3E7),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Text(
+                  "What's Next? Confirm that you have received the help and complete the request.",
                 ),
               ),
-            if (assignment != null) ...[
-              const Divider(height: SoloSpacing.lg),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const CircleAvatar(
-                  backgroundColor: SoloPalette.sage,
-                  foregroundColor: SoloPalette.forest,
-                  child: Icon(Icons.person),
+              const SizedBox(height: SoloSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: SoloButton(
+                  label: 'Mark as Completed',
+                  isLoading: _busy,
+                  onPressed: () => _run(
+                    'Complete this request?',
+                    'Confirm that you received the help.',
+                    () => widget.repository.complete(request),
+                  ),
                 ),
-                title: Text(
-                  assignment.helperName.isEmpty
-                      ? 'Your helper'
-                      : assignment.helperName,
-                ),
-                subtitle: Text(assignment.statusLabel),
               ),
             ],
             const SizedBox(height: SoloSpacing.sm),
-            Wrap(
-              spacing: SoloSpacing.sm,
-              children: [
-                if (request.status == HelpStatus.arrived)
-                  SoloButton(
-                    label: 'Mark as completed',
-                    isLoading: _busy,
-                    onPressed: () => _run(
-                      'Complete this request?',
-                      'Confirm that you received the help.',
-                      () => widget.repository.complete(request),
-                    ),
-                  ),
-                SoloButton(
-                  label: 'Cancel request',
-                  secondary: true,
-                  onPressed: _busy
-                      ? null
-                      : () => _run(
-                          'Cancel this request?',
-                          'Helpers will no longer see it. Cancelling does not guarantee a helper is told right away.',
-                          () => widget.repository.cancel(
-                            request,
-                            reason: 'Cancelled by requester',
-                          ),
-                        ),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: SoloButton(
+                label: searching ? 'Cancel Request' : 'Need to cancel?',
+                secondary: true,
+                onPressed: _busy ? null : _cancel,
+              ),
             ),
           ],
         ),
@@ -1032,7 +1162,7 @@ final class _FeedbackCardState extends State<_FeedbackCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'How did it go?',
+              'Rate Your Helper',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             Row(
@@ -1058,7 +1188,7 @@ final class _FeedbackCardState extends State<_FeedbackCard> {
             if (_error != null)
               Text(_error!, style: const TextStyle(color: SoloPalette.danger)),
             SoloButton(
-              label: 'Send feedback',
+              label: 'Submit Feedback',
               isLoading: _busy,
               onPressed: _submit,
             ),
