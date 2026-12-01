@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/solo_hero_app_bar.dart';
+import 'connect_widgets.dart';
 
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -80,6 +81,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
     with AutomaticKeepAliveClientMixin {
   String _search = '';
   bool _verifiedOnly = false;
+  String _chip = 'all';
   late final Loadable<TravelerPage> _page = Loadable(_fetch);
   late final Loadable<DiscoveryPreferences> _prefs = Loadable(
     widget.repository.discoveryPreferences,
@@ -207,14 +209,37 @@ final class _DiscoverViewState extends State<_DiscoverView>
             onSubmitted: (_) => _page.load(),
           ),
         ),
-        SwitchListTile(
-          dense: true,
-          title: const Text('Email-verified travelers only'),
-          value: _verifiedOnly,
-          onChanged: (value) {
-            setState(() => _verifiedOnly = value);
-            _page.load();
-          },
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: SoloDimensions.screenPadding,
+              vertical: 6,
+            ),
+            children: [
+              for (final entry in const [
+                ('All Travelers', 'all'),
+                ('Trip Match', 'match'),
+                ('Verified', 'verified'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    key: Key('discover_chip_${entry.$2}'),
+                    label: Text(entry.$1),
+                    selected: _chip == entry.$2,
+                    onSelected: (_) {
+                      setState(() {
+                        _chip = entry.$2;
+                        _verifiedOnly = entry.$2 == 'verified';
+                      });
+                      _page.load();
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
         Expanded(
           child: LoadableView<TravelerPage>(
@@ -223,14 +248,45 @@ final class _DiscoverViewState extends State<_DiscoverView>
             isEmpty: (page) => page.travelers.isEmpty,
             emptyTitle: 'No travelers found',
             emptyMessage: 'Travelers appear here when they turn discovery on. Try a different search.',
-            builder: (context, page) => ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(SoloDimensions.screenPadding),
-              itemCount: page.travelers.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: SoloSpacing.sm),
-              itemBuilder: (context, index) => _card(page.travelers[index]),
-            ),
+            builder: (context, page) {
+              final shown = _chip == 'match'
+                  ? ([
+                      for (final t in page.travelers)
+                        if ((t.matchPercentage ?? 0) > 0) t,
+                    ]..sort(
+                      (a, b) => (b.matchPercentage ?? 0).compareTo(
+                        a.matchPercentage ?? 0,
+                      ),
+                    ))
+                  : page.travelers;
+
+              if (shown.isEmpty) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'No travelers with shared interests yet. Add interests in your profile to see matches.',
+                      key: Key('discover_no_match'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  SoloDimensions.screenPadding,
+                  SoloDimensions.screenPadding,
+                  SoloDimensions.screenPadding,
+                  120,
+                ),
+                itemCount: shown.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: SoloSpacing.sm),
+                itemBuilder: (context, index) => _card(shown[index]),
+              );
+            },
           ),
         ),
       ],
@@ -248,30 +304,34 @@ final class _DiscoverViewState extends State<_DiscoverView>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: SoloPalette.sage,
-                foregroundColor: SoloPalette.forest,
-                child: Text(
-                  traveler.fullName.isEmpty
-                      ? '?'
-                      : traveler.fullName.substring(0, 1).toUpperCase(),
-                ),
-              ),
+              TravelerAvatar(name: traveler.fullName, radius: 28),
               const SizedBox(width: SoloSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      traveler.fullName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            traveler.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ),
+                        if (traveler.emailVerified) ...[
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified, size: 16, color: Colors.blue),
+                        ],
+                      ],
                     ),
                     if (traveler.country != null)
                       Text(
-                        traveler.country!,
+                        '${flagFor(traveler.country)} ${traveler.country!}'.trim(),
                         style: const TextStyle(color: SoloPalette.mutedText),
                       ),
                     const SizedBox(height: SoloSpacing.xs),
@@ -386,6 +446,57 @@ final class _RequestsViewState extends State<_RequestsView>
     await _requests.load();
   }
 
+  Future<void> _accept(ConnectionRequest request) async {
+    setState(() => _busyId = request.requestId);
+    var accepted = false;
+
+    try {
+      await widget.repository.accept(request);
+      accepted = true;
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              failureOf(error).kind.name == 'conflict'
+                  ? 'This request was already answered or changed.'
+                  : failureOf(error).userMessage,
+            ),
+          ),
+        );
+      }
+    }
+
+    if (mounted) setState(() => _busyId = null);
+    await _requests.load();
+    if (!accepted || !mounted) return;
+
+    final chat = await showAcceptedDialog(context, request.senderName);
+    if (!chat || !mounted) return;
+
+    try {
+      final connections = await widget.repository.connections();
+      final match = connections
+          .where((c) => c.travelerId == request.senderId)
+          .firstOrNull;
+      if (!mounted) return;
+
+      if (match != null) {
+        await Navigator.of(context).push(
+          chatRoute(
+            repository: widget.repository,
+            myUserId: widget.myUserId,
+            connectionId: match.connectionId,
+            travelerId: request.senderId,
+            title: request.senderName,
+          ),
+        );
+      }
+    } on Object {
+      // The Chats tab still lists the new connection.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -415,6 +526,7 @@ final class _RequestsViewState extends State<_RequestsView>
             for (final request in received)
               Card(
                 child: ListTile(
+                  leading: TravelerAvatar(name: request.senderName),
                   title: Text(request.senderName),
                   subtitle: const Text('Wants to connect with you'),
                   trailing: _busyId == request.requestId
@@ -436,13 +548,10 @@ final class _RequestsViewState extends State<_RequestsView>
                               ),
                             ),
                             IconButton.filled(
+                              key: Key('accept_${request.requestId}'),
                               tooltip: 'Accept',
                               icon: const Icon(Icons.check),
-                              onPressed: () => _act(
-                                request,
-                                () => repository.accept(request),
-                                'Connected with ${request.senderName}. You can chat now.',
-                              ),
+                              onPressed: () => _accept(request),
                             ),
                           ],
                         ),
@@ -453,6 +562,7 @@ final class _RequestsViewState extends State<_RequestsView>
             for (final request in sent)
               Card(
                 child: ListTile(
+                  leading: TravelerAvatar(name: request.recipientName),
                   title: Text(request.recipientName),
                   subtitle: const Text('Waiting for a reply'),
                   trailing: TextButton(

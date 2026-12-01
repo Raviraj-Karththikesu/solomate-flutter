@@ -9,6 +9,7 @@ import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
+import 'connect_widgets.dart';
 import 'traveler_profile_screen.dart';
 
 /// CM-J04, CM-J11: a conversation with an accepted connection. Messages are
@@ -302,7 +303,32 @@ final class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ),
-          child: Text(widget.title),
+          child: Row(
+            children: [
+              TravelerAvatar(name: widget.title, radius: 18),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Text(
+                      'Connected traveler',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: SafeArea(
@@ -494,9 +520,18 @@ final class _ChatScreenState extends State<ChatScreen> {
               maxLines: 4,
               maxLength: 2000,
               textInputAction: TextInputAction.send,
-              decoration: const InputDecoration(
-                hintText: 'Message',
+              decoration: InputDecoration(
+                hintText: 'Type a message...',
                 counterText: '',
+                filled: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
               ),
               onSubmitted: (_) => _send(),
             ),
