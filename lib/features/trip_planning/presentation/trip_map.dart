@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/config/maps_config.dart';
 import 'route_map_preview.dart' show decodePolyline;
 
 /// One numbered place on the trip map.
@@ -19,6 +21,14 @@ final class MapStop {
   final int day;
 
   LatLng get point => LatLng(latitude, longitude);
+}
+
+/// Moves the camera of whichever map is showing (Google or the fallback).
+final class TripMapController {
+  void Function(double latitude, double longitude, double zoom)? _move;
+
+  void move(double latitude, double longitude, [double zoom = 14]) =>
+      _move?.call(latitude, longitude, zoom);
 }
 
 const _dayColors = [
@@ -51,31 +61,101 @@ final class TripMap extends StatelessWidget {
   final double height;
   final bool interactive;
   final ValueChanged<MapStop>? onStopTap;
-  final MapController? controller;
-
-  List<LatLng> _route() {
-    final encoded = encodedPolyline;
-
-    if (encoded != null && encoded.isNotEmpty) {
-      try {
-        final points = decodePolyline(encoded);
-        if (points.length >= 2) {
-          return [for (final (lat, lng) in points) LatLng(lat, lng)];
-        }
-      } on FormatException {
-        // Falls through to the straight outline below.
-      }
-    }
-
-    return [for (final stop in stops) stop.point];
-  }
+  final TripMapController? controller;
 
   @override
   Widget build(BuildContext context) {
     if (stops.isEmpty) return const SizedBox.shrink();
 
-    final line = _route();
-    final hasDrivingRoute = encodedPolyline != null && encodedPolyline!.isNotEmpty;
+    return MapsConfig.hasGoogleKey
+        ? _GoogleTripMap(
+            stops: stops,
+            encodedPolyline: encodedPolyline,
+            height: height,
+            interactive: interactive,
+            onStopTap: onStopTap,
+            controller: controller,
+          )
+        : _OsmTripMap(
+            stops: stops,
+            encodedPolyline: encodedPolyline,
+            height: height,
+            interactive: interactive,
+            onStopTap: onStopTap,
+            controller: controller,
+          );
+  }
+
+  /// The route line the server returned, or null when none exists.
+  static List<LatLng>? routeOf(String? encoded) {
+    if (encoded == null || encoded.isEmpty) return null;
+
+    try {
+      final points = decodePolyline(encoded);
+      if (points.length >= 2) {
+        return [for (final (lat, lng) in points) LatLng(lat, lng)];
+      }
+    } on FormatException {
+      return null;
+    }
+
+    return null;
+  }
+}
+
+/// The labelled OpenStreetMap fallback used when no Google Maps key is set.
+final class _OsmTripMap extends StatefulWidget {
+  const _OsmTripMap({
+    required this.stops,
+    required this.encodedPolyline,
+    required this.height,
+    required this.interactive,
+    required this.onStopTap,
+    required this.controller,
+  });
+
+  final List<MapStop> stops;
+  final String? encodedPolyline;
+  final double height;
+  final bool interactive;
+  final ValueChanged<MapStop>? onStopTap;
+  final TripMapController? controller;
+
+  @override
+  State<_OsmTripMap> createState() => _OsmTripMapState();
+}
+
+final class _OsmTripMapState extends State<_OsmTripMap> {
+  final MapController _map = MapController();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller?._move = (lat, lng, zoom) =>
+        _map.move(LatLng(lat, lng), zoom);
+  }
+
+  @override
+  void dispose() {
+    widget.controller?._move = null;
+    _map.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = widget.stops;
+    final encodedPolyline = widget.encodedPolyline;
+    final height = widget.height;
+    final interactive = widget.interactive;
+    final onStopTap = widget.onStopTap;
+    final controller = _map;
+
+    final line =
+        TripMap.routeOf(encodedPolyline) ??
+        [for (final stop in stops) stop.point];
+    final hasDrivingRoute =
+        encodedPolyline != null && encodedPolyline.isNotEmpty;
     final points = [for (final stop in stops) stop.point];
     final single = points.length == 1;
 
@@ -132,7 +212,7 @@ final class TripMap extends StatelessWidget {
                         key: Key('map_stop_$i'),
                         onTap: onStopTap == null
                             ? null
-                            : () => onStopTap!(stops[i]),
+                            : () => onStopTap(stops[i]),
                         child: Tooltip(
                           message: stops[i].label,
                           child: Container(
@@ -162,12 +242,150 @@ final class TripMap extends StatelessWidget {
               RichAttributionWidget(
                 alignment: AttributionAlignment.bottomLeft,
                 attributions: [
-                  TextSourceAttribution('© OpenStreetMap contributors'),
+                  TextSourceAttribution(
+                    '© OpenStreetMap contributors (Google Maps key not configured)',
+                  ),
                   if (!hasDrivingRoute && stops.length > 1)
-                    TextSourceAttribution('Straight-line outline, not a driving route'),
+                    TextSourceAttribution(
+                      'Straight-line outline, not a driving route',
+                    ),
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Google Maps view, used when GOOGLE_MAPS_API_KEY is configured.
+final class _GoogleTripMap extends StatefulWidget {
+  const _GoogleTripMap({
+    required this.stops,
+    required this.encodedPolyline,
+    required this.height,
+    required this.interactive,
+    required this.onStopTap,
+    required this.controller,
+  });
+
+  final List<MapStop> stops;
+  final String? encodedPolyline;
+  final double height;
+  final bool interactive;
+  final ValueChanged<MapStop>? onStopTap;
+  final TripMapController? controller;
+
+  @override
+  State<_GoogleTripMap> createState() => _GoogleTripMapState();
+}
+
+final class _GoogleTripMapState extends State<_GoogleTripMap> {
+  g.GoogleMapController? _map;
+
+  g.LatLngBounds _bounds() {
+    var south = widget.stops.first.latitude;
+    var north = south;
+    var west = widget.stops.first.longitude;
+    var east = west;
+
+    for (final stop in widget.stops) {
+      if (stop.latitude < south) south = stop.latitude;
+      if (stop.latitude > north) north = stop.latitude;
+      if (stop.longitude < west) west = stop.longitude;
+      if (stop.longitude > east) east = stop.longitude;
+    }
+
+    return g.LatLngBounds(
+      southwest: g.LatLng(south, west),
+      northeast: g.LatLng(north, east),
+    );
+  }
+
+  Future<void> _fit() async {
+    final map = _map;
+    if (map == null || widget.stops.length < 2) return;
+
+    try {
+      await map.animateCamera(g.CameraUpdate.newLatLngBounds(_bounds(), 48));
+    } on Object {
+      // The camera may not be laid out yet; the initial position still shows
+      // the first stop.
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?._move = null;
+    _map?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = widget.stops;
+    final route = TripMap.routeOf(widget.encodedPolyline);
+    final points = route ?? [for (final stop in stops) stop.point];
+
+    return Semantics(
+      label: 'Google map of your trip with ${stops.length} places',
+      child: SizedBox(
+        height: widget.height,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: g.GoogleMap(
+            initialCameraPosition: g.CameraPosition(
+              target: g.LatLng(stops.first.latitude, stops.first.longitude),
+              zoom: stops.length == 1 ? 13 : 9,
+            ),
+            onMapCreated: (controller) {
+              _map = controller;
+              widget.controller?._move = (lat, lng, zoom) =>
+                  controller.animateCamera(
+                    g.CameraUpdate.newLatLngZoom(g.LatLng(lat, lng), zoom),
+                  );
+              _fit();
+            },
+            markers: {
+              for (var i = 0; i < stops.length; i++)
+                g.Marker(
+                  markerId: g.MarkerId('stop_$i'),
+                  position: g.LatLng(stops[i].latitude, stops[i].longitude),
+                  infoWindow: g.InfoWindow(
+                    title: '${i + 1}. ${stops[i].label}',
+                    snippet: 'Day ${stops[i].day}',
+                  ),
+                  icon: g.BitmapDescriptor.defaultMarkerWithHue(
+                    HSVColor.fromColor(dayColor(stops[i].day)).hue,
+                  ),
+                  onTap: widget.onStopTap == null
+                      ? null
+                      : () => widget.onStopTap!(stops[i]),
+                ),
+            },
+            polylines: {
+              if (points.length >= 2)
+                g.Polyline(
+                  polylineId: const g.PolylineId('route'),
+                  points: [
+                    for (final p in points) g.LatLng(p.latitude, p.longitude),
+                  ],
+                  width: 4,
+                  color: const Color(0xFF073F2C),
+                  // A dashed line means a straight outline, never a driving route.
+                  patterns: route == null
+                      ? [g.PatternItem.dash(18), g.PatternItem.gap(12)]
+                      : const [],
+                ),
+            },
+            zoomControlsEnabled: widget.interactive,
+            scrollGesturesEnabled: widget.interactive,
+            zoomGesturesEnabled: widget.interactive,
+            rotateGesturesEnabled: false,
+            tiltGesturesEnabled: false,
+            myLocationButtonEnabled: false,
+            mapToolbarEnabled: false,
           ),
         ),
       ),
@@ -195,7 +413,7 @@ final class TripMapScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = MapController();
+    final controller = TripMapController();
     final byDay = <int, List<MapStop>>{};
     for (final stop in stops) {
       byDay.putIfAbsent(stop.day, () => []).add(stop);
@@ -213,7 +431,8 @@ final class TripMapScreen extends StatelessWidget {
               encodedPolyline: encodedPolyline,
               height: double.infinity,
               controller: controller,
-              onStopTap: (stop) => controller.move(stop.point, 14),
+              onStopTap: (stop) =>
+                  controller.move(stop.latitude, stop.longitude),
             ),
           ),
           Align(
@@ -265,8 +484,14 @@ final class TripMapScreen extends StatelessWidget {
                                   ),
                                 ),
                                 title: Text(stop.label),
-                                trailing: const Icon(Icons.my_location, size: 18),
-                                onTap: () => controller.move(stop.point, 14),
+                                trailing: const Icon(
+                                  Icons.my_location,
+                                  size: 18,
+                                ),
+                                onTap: () => controller.move(
+                                  stop.latitude,
+                                  stop.longitude,
+                                ),
                               );
                             },
                           ),
