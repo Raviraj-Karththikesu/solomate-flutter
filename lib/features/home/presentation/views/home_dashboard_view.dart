@@ -15,12 +15,24 @@ final class HomeDashboardView extends StatefulWidget {
     required this.viewModel,
     this.onOpenTrips,
     this.onOpenProfile,
+    this.onOpenNotifications,
+    this.onOpenMessages,
+    this.unreadNotifications = 0,
+    this.footer,
     this.isPreview = false,
   });
 
   final HomeDashboardViewModel viewModel;
   final VoidCallback? onOpenTrips;
   final VoidCallback? onOpenProfile;
+
+  /// Header actions (HOME-J09): the notification bell and the messages entry.
+  final VoidCallback? onOpenNotifications;
+  final VoidCallback? onOpenMessages;
+  final int unreadNotifications;
+
+  /// Extra content shown under the upcoming trips (for example Explore).
+  final Widget? footer;
   final bool isPreview;
 
   @override
@@ -72,6 +84,10 @@ final class _HomeDashboardViewState extends State<HomeDashboardView> {
                   onRefresh: viewModel.load,
                   onOpenTrips: widget.onOpenTrips,
                   onOpenProfile: widget.onOpenProfile,
+                  onOpenNotifications: widget.onOpenNotifications,
+                  onOpenMessages: widget.onOpenMessages,
+                  unreadNotifications: widget.unreadNotifications,
+                  footer: widget.footer,
                   isPreview: widget.isPreview,
                 );
             }
@@ -89,12 +105,20 @@ final class _DashboardBody extends StatelessWidget {
     required this.isPreview,
     this.onOpenTrips,
     this.onOpenProfile,
+    this.onOpenNotifications,
+    this.onOpenMessages,
+    this.unreadNotifications = 0,
+    this.footer,
   });
 
   final HomeDashboard dashboard;
   final Future<void> Function() onRefresh;
   final VoidCallback? onOpenTrips;
   final VoidCallback? onOpenProfile;
+  final VoidCallback? onOpenNotifications;
+  final VoidCallback? onOpenMessages;
+  final int unreadNotifications;
+  final Widget? footer;
   final bool isPreview;
 
   @override
@@ -185,6 +209,28 @@ final class _DashboardBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onOpenMessages != null)
+                IconButton(
+                  key: const Key('home-messages'),
+                  tooltip: 'Messages',
+                  onPressed: onOpenMessages,
+                  icon: const Icon(Icons.chat_bubble_outline),
+                ),
+              if (onOpenNotifications != null)
+                IconButton(
+                  key: const Key('home-bell'),
+                  tooltip: unreadNotifications > 0
+                      ? 'Notifications, $unreadNotifications unread'
+                      : 'Notifications',
+                  onPressed: onOpenNotifications,
+                  icon: Badge(
+                    isLabelVisible: unreadNotifications > 0,
+                    label: Text(
+                      unreadNotifications > 9 ? '9+' : '$unreadNotifications',
+                    ),
+                    child: const Icon(Icons.notifications_none),
+                  ),
+                ),
               if (onOpenProfile != null)
                 IconButton.filledTonal(
                   tooltip: 'Open profile',
@@ -243,6 +289,10 @@ final class _DashboardBody extends StatelessWidget {
           ),
           const SizedBox(height: SoloSpacing.md),
           _UpcomingTripsSection(trips: dashboard.upcomingTrips),
+          if (footer != null) ...[
+            const SizedBox(height: SoloSpacing.xl),
+            footer!,
+          ],
           const SizedBox(height: SoloSpacing.xl),
           Container(
             padding: const EdgeInsets.all(SoloSpacing.md),
