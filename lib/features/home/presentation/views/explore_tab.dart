@@ -4,6 +4,7 @@ import '../../../../shared/state/loadable.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../application/destination_catalog.dart';
 import '../../application/saved_places_store.dart';
+import '../../../trip_planning/presentation/trip_map.dart';
 import '../widgets/destination_photo.dart';
 import '../widgets/destination_widgets.dart';
 
@@ -279,6 +280,20 @@ final class DestinationDetailScreen extends StatelessWidget {
                         ? 'No description has been added for this place yet.'
                         : attraction.description!,
                   ),
+                  if (attraction.latitude != null &&
+                      attraction.longitude != null) ...[
+                    const SizedBox(height: 16),
+                    TripMap(
+                      stops: [
+                        MapStop(
+                          label: destination.name,
+                          latitude: attraction.latitude!,
+                          longitude: attraction.longitude!,
+                        ),
+                      ],
+                      height: 200,
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,

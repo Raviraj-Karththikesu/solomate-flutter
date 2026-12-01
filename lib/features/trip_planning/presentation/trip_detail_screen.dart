@@ -8,6 +8,7 @@ import '../../../shared/widgets/loadable_view.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
+import 'trip_map.dart';
 import 'trip_wizard_screen.dart';
 
 /// Colours for a trip status chip.
@@ -66,6 +67,45 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
     () => widget.repository.trip(widget.tripId),
   );
   bool _busy = false;
+  Future<List<MapStop>>? _mapStops;
+  String? _mapKey;
+
+  /// Stop coordinates come from the attraction catalogue (saved stops carry none).
+  Future<List<MapStop>> _stopsFor(TripDetails trip) {
+    final key = '${trip.tripId}:${trip.rowVersion}';
+    if (_mapKey == key && _mapStops != null) return _mapStops!;
+    _mapKey = key;
+
+    return _mapStops = () async {
+      final places = await widget.repository.searchAttractions(
+        districtId: trip.districtId,
+        origin: TripAnchor.nearest(trip.startLatitude, trip.startLongitude),
+        radiusKm: 500,
+      );
+      final byId = {for (final place in places) place.attractionId: place};
+      final stops = <MapStop>[];
+
+      for (final day in trip.days) {
+        for (final stop in day.stops) {
+          final place = byId[stop.attractionId];
+          final lat = place?.latitude;
+          final lng = place?.longitude;
+          if (lat != null && lng != null) {
+            stops.add(
+              MapStop(
+                label: stop.attractionName,
+                latitude: lat,
+                longitude: lng,
+                day: day.dayNumber,
+              ),
+            );
+          }
+        }
+      }
+
+      return stops;
+    }();
+  }
 
   @override
   void dispose() {
@@ -208,6 +248,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                     ],
                   ),
                 ),
+                _mapCard(context, trip),
                 if (trip.days.length > 1)
                   TabBar(
                     isScrollable: true,
@@ -229,6 +270,57 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
         ),
         _actions(context, trip),
       ],
+    );
+  }
+
+  Widget _mapCard(BuildContext context, TripDetails trip) {
+    return FutureBuilder<List<MapStop>>(
+      future: _stopsFor(trip),
+      builder: (context, snapshot) {
+        final stops = snapshot.data;
+        if (stops == null || stops.isEmpty) return const SizedBox.shrink();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SoloDimensions.screenPadding,
+            0,
+            SoloDimensions.screenPadding,
+            SoloSpacing.sm,
+          ),
+          child: Stack(
+            children: [
+              TripMap(stops: stops, height: 170, interactive: false),
+              Positioned.fill(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: const Key('trip_open_map'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TripMapScreen(
+                          title: trip.title,
+                          stops: stops,
+                          summary:
+                              '${formatDistance(trip.totalDistanceMeters)} - ${formatDuration(trip.totalTravelDurationSeconds)}',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Positioned(
+                right: 10,
+                top: 10,
+                child: Chip(
+                  avatar: Icon(Icons.open_in_full, size: 16),
+                  label: Text('Map view'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

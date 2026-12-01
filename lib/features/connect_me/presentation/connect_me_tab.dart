@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/solo_hero_app_bar.dart';
+
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
@@ -28,12 +30,13 @@ final class ConnectMeTab extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Connect Me'),
+        appBar: soloHeroAppBar(
+          title: 'Connect Me',
+          subtitle: 'Find like-minded travelers, plan together and explore safely.',
           actions: [
             IconButton(
               tooltip: 'Blocked travelers',
-              icon: const Icon(Icons.block_outlined),
+              icon: const Icon(Icons.block_outlined, color: Colors.white),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => _BlockedScreen(repository: repository),
@@ -41,13 +44,11 @@ final class ConnectMeTab extends StatelessWidget {
               ),
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Discover'),
-              Tab(text: 'Requests'),
-              Tab(text: 'Chats'),
-            ],
-          ),
+          bottom: soloHeroTabBar(const [
+            Tab(text: 'Discover'),
+            Tab(text: 'Requests'),
+            Tab(text: 'Chats'),
+          ]),
         ),
         body: SafeArea(
           child: TabBarView(

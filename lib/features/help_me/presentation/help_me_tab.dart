@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/solo_hero_app_bar.dart';
+
 import '../../../core/errors/api_failure.dart';
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -41,21 +43,20 @@ final class HelpMeTab extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('HelpMe'),
+        appBar: soloHeroAppBar(
+          title: 'HelpMe',
+          subtitle: 'A nearby SoloMate user to assist you, whenever you need it.',
           actions: [
             IconButton(
               tooltip: 'Emergency numbers',
-              icon: const Icon(Icons.local_phone_outlined),
+              icon: const Icon(Icons.local_phone_outlined, color: Colors.white),
               onPressed: () => _showEmergency(context, repository),
             ),
           ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'I need help'),
-              Tab(text: 'I can help'),
-            ],
-          ),
+          bottom: soloHeroTabBar(const [
+            Tab(text: 'I need help'),
+            Tab(text: 'I can help'),
+          ]),
         ),
         body: SafeArea(
           child: TabBarView(
