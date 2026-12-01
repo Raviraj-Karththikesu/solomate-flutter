@@ -4,6 +4,8 @@ enum LoginFailureReason {
   verificationRequired,
   rateLimited,
   offline,
+  unavailable,
+  unsupportedRole,
   unknown,
 }
 

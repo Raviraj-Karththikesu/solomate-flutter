@@ -143,6 +143,10 @@ class LoginViewModel extends ChangeNotifier {
       LoginFailureReason.rateLimited =>
         'Too many attempts. Please try again later.',
       LoginFailureReason.offline => 'No internet connection. Please try again.',
+      LoginFailureReason.unavailable =>
+        'Sign-in is temporarily unavailable. Please try again later.',
+      LoginFailureReason.unsupportedRole =>
+        'This account cannot sign in to the traveler app.',
       LoginFailureReason.unknown => 'Unable to sign in. Please try again.',
     };
   }

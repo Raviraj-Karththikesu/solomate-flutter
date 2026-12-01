@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/config/api_config.dart';
+import '../features/authentication/application/use_cases/login_use_case.dart';
+import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
 import '../shared/services/solo_services.dart';
 import '../features/onboarding/presentation/onboarding_flow.dart';
 import '../features/authentication/presentation/views/login_screen.dart';
@@ -19,8 +22,20 @@ class SoloApp extends StatefulWidget {
   State<SoloApp> createState() => _SoloAppState();
 }
 
+// Live API integration is opt-in at build time:
+//   flutter run --dart-define=SOLOMATE_API_ORIGIN=https://localhost:7120
+// Without it the app keeps the disabled services and sign-in stays disconnected.
+SoloServices _createServices() {
+  final config = ApiConfig.fromEnvironment();
+  return config == null
+      ? SoloServices.disabled()
+      : SoloServices.forApprovedApi(config);
+}
+
+final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
+
 class _SoloAppState extends State<SoloApp> {
-  final SoloServices _services = SoloServices.disabled();
+  final SoloServices _services = _createServices();
 
   @override
   void dispose() {
@@ -41,7 +56,10 @@ class _SoloAppState extends State<SoloApp> {
           themeMode: ThemeMode.light,
           initialRoute: SoloRoutes.root,
           home: const _SoloMateLaunchScreen(),
-          onGenerateRoute: SoloRouter(_services.session).onGenerateRoute,
+          onGenerateRoute: SoloRouter(
+            _services.session,
+            featureBuilders: {SoloRoutes.home: (_) => const _SignedInHome()},
+          ).onGenerateRoute,
         ),
       ),
     );
@@ -66,7 +84,21 @@ class _SoloMateLaunchScreen extends StatelessWidget {
 }
 
 Widget _buildAuthenticationEntry(BuildContext loginContext) {
+  final services = SoloServicesScope.of(loginContext);
+
   return LoginScreen(
+    loginUseCase: _apiConfigured
+        ? LoginUseCase(
+            AuthenticationApiRepository(
+              publicApi: services.publicApi,
+              session: services.session,
+            ),
+          )
+        : null,
+    onSignedIn: () {
+      Navigator.of(loginContext)
+          .pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
+    },
     onForgotPassword: () {
       Navigator.of(loginContext).push(
         MaterialPageRoute<void>(
@@ -141,4 +173,57 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       );
     },
   );
+}
+
+/// Temporary signed-in landing page until the Home dashboard is routed.
+/// Shows the live session identity and lets the traveler sign out locally.
+class _SignedInHome extends StatelessWidget {
+  const _SignedInHome();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SoloSessionScope.of(context);
+    final identity = session.identity;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('SoloMate'),
+        actions: [
+          TextButton(
+            key: const Key('home_sign_out'),
+            onPressed: () {
+              session.clear();
+              Navigator.of(context)
+                  .pushNamedAndRemoveUntil(SoloRoutes.root, (_) => false);
+            },
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Welcome, ${identity?.fullName ?? 'traveler'}',
+                  textAlign: TextAlign.center,
+                  style: textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'You are signed in as ${identity?.email ?? ''}.',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
