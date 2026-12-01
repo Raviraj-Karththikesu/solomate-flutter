@@ -11,6 +11,7 @@ import '../../../trip_planning/infrastructure/trip_planning_api_repository.dart'
 import '../../domain/entities/profile_details.dart';
 import '../view_models/profile_collections_view_model.dart';
 import '../view_models/profile_settings_view_model.dart';
+import 'change_password_screen.dart';
 import 'emergency_contacts_view.dart';
 import 'profile_editor_view.dart';
 import 'saved_places_view.dart';
@@ -28,6 +29,7 @@ final class ProfileScreen extends StatefulWidget {
     required this.notifications,
     required this.trips,
     required this.connect,
+    required this.changePassword,
     required this.onSignOut,
     required this.onOpenInterests,
   });
@@ -40,6 +42,7 @@ final class ProfileScreen extends StatefulWidget {
   final NotificationsApiRepository notifications;
   final TripPlanningApiRepository trips;
   final ConnectMeApiRepository connect;
+  final ChangePasswordRepository changePassword;
   final VoidCallback onSignOut;
   final VoidCallback onOpenInterests;
 
@@ -682,11 +685,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             key: const Key('row_password'),
             icon: Icons.lock_outline,
             title: 'Change Password',
-            onTap: () => _info(
-              'Change Password',
-              'Changing your password from inside the app is not available '
-                  'yet. To set a new one now, log out and choose "Forgot '
-                  'password" on the sign-in screen; we will email you a code.',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ChangePasswordScreen(onChange: widget.changePassword.change),
+              ),
             ),
           ),
           ListenableBuilder(

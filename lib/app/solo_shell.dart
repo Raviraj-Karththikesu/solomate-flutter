@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/auth/solo_session_scope.dart';
+import '../core/network/api_client.dart';
 import '../core/routing/solo_router.dart';
 import '../core/theme/theme_controller.dart';
 import '../features/connect_me/infrastructure/connect_me_api_repository.dart';
@@ -25,6 +26,7 @@ import '../features/profile_settings/infrastructure/repositories/profile_collect
 import '../features/profile_settings/infrastructure/repositories/profile_settings_api_repository.dart';
 import '../features/profile_settings/presentation/view_models/profile_collections_view_model.dart';
 import '../features/profile_settings/presentation/view_models/profile_settings_view_model.dart';
+import '../features/profile_settings/presentation/views/change_password_screen.dart';
 import '../features/profile_settings/presentation/views/interest_picker_screen.dart';
 import '../features/profile_settings/presentation/views/profile_screen.dart';
 import '../features/trip_planning/infrastructure/trip_planning_api_repository.dart';
@@ -72,6 +74,7 @@ final class _SoloShellState extends State<SoloShell> {
   final Set<String> _visited = {};
   bool _ready = false;
 
+  late ApiClient _api;
   late TripPlanningApiRepository _trips;
   late ConnectMeApiRepository _connect;
   late HelpMeApiRepository _help;
@@ -94,6 +97,7 @@ final class _SoloShellState extends State<SoloShell> {
     _ready = true;
 
     final api = SoloServicesScope.of(context).protectedApi;
+    _api = api;
     _trips = TripPlanningApiRepository(api);
     _connect = ConnectMeApiRepository(api);
     _help = HelpMeApiRepository(api);
@@ -206,6 +210,7 @@ final class _SoloShellState extends State<SoloShell> {
         notifications: _notifications,
         trips: _trips,
         connect: _connect,
+        changePassword: ChangePasswordRepository(_api),
         onSignOut: () {
           Navigator.of(profileContext).pop();
           widget.onSignOut();
