@@ -9,7 +9,9 @@ import '../../core/errors/api_failure.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/api_transport.dart';
 import '../../core/network/http_api_transport.dart';
+import '../../core/realtime/realtime_config.dart';
 import '../../core/realtime/realtime_connection.dart';
+import '../../core/realtime/signalr_realtime_connection.dart';
 
 /// Owns the application-wide common infrastructure.
 ///
@@ -23,7 +25,13 @@ final class SoloServices {
   factory SoloServices.forApprovedApi(ApiConfig config) {
     final transport = HttpApiTransport(config);
 
-    return SoloServices._(SessionStore(), config, transport, transport.close);
+    return SoloServices._(
+      SessionStore(),
+      config,
+      transport,
+      transport.close,
+      realtimeEnabled: true,
+    );
   }
 
   @visibleForTesting
@@ -34,8 +42,18 @@ final class SoloServices {
     this.session,
     ApiConfig? config,
     ApiTransport? transport,
-    this._closeTransport,
-  ) {
+    this._closeTransport, {
+    bool realtimeEnabled = false,
+  }) {
+    // Only the approved-API factory gets a live chat adapter; it still does
+    // not connect until a signed-in feature asks it to.
+    realtime = realtimeEnabled && config != null
+        ? SignalRRealtimeConnection(
+            hubUri: RealtimeConfig(config).chatHubUri,
+            session: session,
+          )
+        : const DisabledRealtimeConnection();
+
     final scopedTransport = transport == null
         ? null
         : _ServiceLifetimeTransport(transport, () => _disposed);
@@ -59,7 +77,7 @@ final class SoloServices {
   /// Uses the single application SessionStore.
   late final ApiClient protectedApi;
 
-  final RealtimeConnection realtime = const DisabledRealtimeConnection();
+  late final RealtimeConnection realtime;
 
   final VoidCallback? _closeTransport;
 

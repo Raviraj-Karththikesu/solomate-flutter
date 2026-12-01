@@ -3,18 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../app/solo_services_scope.dart';
 import '../../../core/errors/api_failure.dart';
+import '../../../core/realtime/realtime_connection.dart';
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
+import '../infrastructure/connect_me_realtime.dart';
 import 'connect_widgets.dart';
 import 'traveler_profile_screen.dart';
 
 /// CM-J04, CM-J11: a conversation with an accepted connection. Messages are
 /// stored first and shown as sent only after the server accepts them. The chat
-/// refreshes every few seconds while open (live push needs a realtime client).
+/// updates the moment the server says the conversation changed (SignalR), with
+/// a fallback poll that runs often when the hub is unavailable and rarely when
+/// it is live.
 final class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -46,16 +51,46 @@ final class _ChatScreenState extends State<ChatScreen> {
   ChatMessage? _editing;
   Timer? _poll;
   int _markedThrough = 0;
+  ConnectMeRealtime? _live;
+  int _ticks = 0;
 
   @override
   void initState() {
     super.initState();
     _refresh(initial: true);
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) => _refresh());
+    // Fallback: every 4 s without the hub, a safety net every 32 s with it.
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+      _ticks++;
+      final live = _live?.isLive ?? false;
+      if (!live || _ticks % 8 == 0) _refresh();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_live != null) return;
+
+    final connection =
+        context
+            .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+            ?.services
+            .realtime ??
+        const DisabledRealtimeConnection();
+    final live = ConnectMeRealtime(connection);
+    _live = live;
+
+    live.start(
+      widget.connectionId,
+      onRefresh: () {
+        if (mounted) _refresh();
+      },
+    );
   }
 
   @override
   void dispose() {
+    _live?.stop();
     _poll?.cancel();
     _composer.dispose();
     _scroll.dispose();

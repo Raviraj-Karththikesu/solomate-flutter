@@ -116,6 +116,7 @@ final class _SoloShellState extends State<SoloShell> {
     );
 
     _visited.add(_route);
+    _connectRealtime();
     _restoreTheme();
     _refreshUnread();
     _unreadTimer = Timer.periodic(
@@ -141,6 +142,16 @@ final class _SoloShellState extends State<SoloShell> {
       _districtRequest.dispose();
     }
     super.dispose();
+  }
+
+  /// Opens the chat hub right after sign-in. If it is unavailable the chat
+  /// screens keep working by polling; a live connection is never faked.
+  Future<void> _connectRealtime() async {
+    try {
+      await SoloServicesScope.of(context).realtime.connect();
+    } on Object {
+      // Chat falls back to polling.
+    }
   }
 
   /// Applies the traveler's saved theme as soon as they are signed in.
