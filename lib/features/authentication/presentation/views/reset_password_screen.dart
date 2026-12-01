@@ -8,11 +8,18 @@ class ResetPasswordScreen extends StatefulWidget {
     this.viewModel,
     this.onBack,
     this.onPreviewContinue,
+    this.onReset,
   });
 
   final ResetPasswordViewModel? viewModel;
   final VoidCallback? onBack;
+
+  /// Preview: continue after confirmation. Live: continue after [onReset].
   final VoidCallback? onPreviewContinue;
+
+  /// Live password reset. Returns null on success or a user-facing error.
+  final Future<String?> Function(String password, String confirmPassword)?
+  onReset;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -41,12 +48,31 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  bool _busy = false;
+
+  Future<void> _submit() async {
+    if (_busy) return;
     FocusScope.of(context).unfocus();
 
     final result = _model.submit();
 
     if (result != ResetPasswordSubmissionStatus.unavailable || !mounted) {
+      return;
+    }
+
+    final reset = widget.onReset;
+    if (reset != null) {
+      setState(() => _busy = true);
+      final error = await reset(_model.password, _model.confirmPassword);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (error != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
+      widget.onPreviewContinue?.call();
       return;
     }
 
@@ -419,7 +445,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                       child: Column(
                                         children: [
                                           _requirement(
-                                            '8-15 characters',
+                                            '15-128 characters',
                                             _model.hasValidLength,
                                           ),
                                           _requirement(
@@ -452,7 +478,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                         ),
                                         child: TextButton(
                                           key: const Key('reset_submit'),
-                                          onPressed: _submit,
+                                          onPressed: _busy ? null : _submit,
                                           style: TextButton.styleFrom(
                                             foregroundColor: Colors.white,
                                           ),

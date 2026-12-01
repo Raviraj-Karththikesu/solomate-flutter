@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/config/api_config.dart';
 import '../features/authentication/application/use_cases/login_use_case.dart';
+import '../features/authentication/domain/entities/auth_flow_models.dart';
 import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
 import '../shared/services/solo_services.dart';
 import '../features/onboarding/presentation/onboarding_flow.dart';
@@ -83,23 +84,36 @@ class _SoloMateLaunchScreen extends StatelessWidget {
   }
 }
 
+/// Mutable state shared by the screens of one registration or recovery run.
+final class _AuthFlowState {
+  OtpChallenge? challenge;
+  String? resetToken;
+}
+
 Widget _buildAuthenticationEntry(BuildContext loginContext) {
   final services = SoloServicesScope.of(loginContext);
+  final repository = _apiConfigured
+      ? AuthenticationApiRepository(
+          publicApi: services.publicApi,
+          session: services.session,
+        )
+      : null;
+
+  void backToLogin(BuildContext context, String message) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    ScaffoldMessenger.of(loginContext)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   return LoginScreen(
-    loginUseCase: _apiConfigured
-        ? LoginUseCase(
-            AuthenticationApiRepository(
-              publicApi: services.publicApi,
-              session: services.session,
-            ),
-          )
-        : null,
+    loginUseCase: repository == null ? null : LoginUseCase(repository),
     onSignedIn: () {
       Navigator.of(loginContext)
           .pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
     },
     onForgotPassword: () {
+      final flow = _AuthFlowState();
       Navigator.of(loginContext).push(
         MaterialPageRoute<void>(
           builder: (forgotContext) {
@@ -107,6 +121,15 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
               onBack: () {
                 Navigator.of(forgotContext).pop();
               },
+              onRequestCode: repository == null
+                  ? null
+                  : (email) async {
+                      final result = await repository.forgotPassword(
+                        email: email,
+                      );
+                      flow.challenge = result.value;
+                      return result.message;
+                    },
               onPreviewContinue: () {
                 Navigator.of(forgotContext).push(
                   MaterialPageRoute<void>(
@@ -115,6 +138,17 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                         onBack: () {
                           Navigator.of(otpContext).pop();
                         },
+                        onVerify: repository == null
+                            ? null
+                            : (code) async {
+                                final result = await repository
+                                    .verifyRecoveryOtp(
+                                      challengeId: flow.challenge!.challengeId,
+                                      code: code,
+                                    );
+                                flow.resetToken = result.value;
+                                return result.message;
+                              },
                         onPreviewContinue: () {
                           Navigator.of(otpContext).push(
                             MaterialPageRoute<void>(
@@ -123,9 +157,28 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                                   onBack: () {
                                     Navigator.of(resetContext).pop();
                                   },
+                                  onReset: repository == null
+                                      ? null
+                                      : (password, confirm) async {
+                                          final result = await repository
+                                              .resetPassword(
+                                                resetToken: flow.resetToken!,
+                                                newPassword: password,
+                                                confirmPassword: confirm,
+                                              );
+                                          return result.message;
+                                        },
                                   onPreviewContinue: () {
-                                    Navigator.of(resetContext)
-                                        .popUntil((route) => route.isFirst);
+                                    if (repository == null) {
+                                      Navigator.of(resetContext)
+                                          .popUntil((route) => route.isFirst);
+                                      return;
+                                    }
+                                    backToLogin(
+                                      resetContext,
+                                      'Password changed. Log in with your '
+                                      'new password.',
+                                    );
                                   },
                                 );
                               },
@@ -143,6 +196,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       );
     },
     onRegister: () {
+      final flow = _AuthFlowState();
       Navigator.of(loginContext).push(
         MaterialPageRoute<void>(
           builder: (registerContext) {
@@ -150,17 +204,62 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
               onLogin: () {
                 Navigator.of(registerContext).pop();
               },
+              onRegister: repository == null
+                  ? null
+                  : ({
+                      required fullName,
+                      required email,
+                      required password,
+                      required confirmPassword,
+                    }) async {
+                      final result = await repository.register(
+                        fullName: fullName,
+                        email: email,
+                        password: password,
+                        confirmPassword: confirmPassword,
+                      );
+                      flow.challenge = result.value;
+                      return result.message;
+                    },
               onRegistrationValidated: () {
                 Navigator.of(registerContext).push(
                   MaterialPageRoute<void>(
                     builder: (otpContext) {
                       return OtpScreen(
+                        destination: flow.challenge?.destinationMasked,
                         onBack: () {
                           Navigator.of(otpContext).pop();
                         },
+                        onVerify: repository == null
+                            ? null
+                            : (code) async {
+                                final result = await repository.verifyEmail(
+                                  challengeId: flow.challenge!.challengeId,
+                                  code: code,
+                                );
+                                return result.message;
+                              },
+                        onResend: repository == null
+                            ? null
+                            : () async {
+                                final result = await repository.resendOtp(
+                                  challengeId: flow.challenge!.challengeId,
+                                );
+                                if (result.value != null) {
+                                  flow.challenge = result.value;
+                                }
+                                return result.message;
+                              },
                         onPreviewContinue: () {
-                          Navigator.of(otpContext)
-                              .popUntil((route) => route.isFirst);
+                          if (repository == null) {
+                            Navigator.of(otpContext)
+                                .popUntil((route) => route.isFirst);
+                            return;
+                          }
+                          backToLogin(
+                            otpContext,
+                            'Email verified. You can now log in.',
+                          );
                         },
                       );
                     },
