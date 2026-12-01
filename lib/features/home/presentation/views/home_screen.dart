@@ -190,11 +190,14 @@ final class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  _UpcomingTrip(
-                    viewModel: widget.viewModel,
-                    onOpenTrip: widget.onOpenTrip,
-                    onPlanTrip: widget.onPlanTrip,
-                    color: scheme.primary,
+                  SizedBox(
+                    width: double.infinity,
+                    child: _UpcomingTrip(
+                        viewModel: widget.viewModel,
+                        onOpenTrip: widget.onOpenTrip,
+                        onPlanTrip: widget.onPlanTrip,
+                        color: scheme.primary,
+                      ),
                   ),
                 ],
               ],
