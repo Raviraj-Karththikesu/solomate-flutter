@@ -344,7 +344,9 @@ final class ConnectMeApiRepository {
         'isMuted': ?muted,
         'isArchived': ?archived,
         'markedUnread': ?markedUnread,
-        'expectedVersion': chat.version,
+        // A chat nobody has set preferences on has no version yet; the
+        // server then expects the field to be left out.
+        if (chat.version.isNotEmpty) 'expectedVersion': chat.version,
       },
     );
   }
@@ -358,7 +360,10 @@ final class ConnectMeApiRepository {
     await _api.request(
       ApiMethod.post,
       [..._base, 'chat', 'connections', chat.connectionId, action],
-      body: {'operationId': newUuid(), 'expectedVersion': chat.version},
+      body: {
+        'operationId': newUuid(),
+        if (chat.version.isNotEmpty) 'expectedVersion': chat.version,
+      },
     );
   }
 

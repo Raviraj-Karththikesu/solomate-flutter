@@ -10,6 +10,7 @@ import 'package:solomate_flutter/features/connect_me/presentation/connect_me_hom
 
 final class _Server implements ApiTransport {
   final calls = <String>[];
+  final bodies = <String>[];
   bool accepted = false;
 
   static const _travelers =
@@ -22,10 +23,17 @@ final class _Server implements ApiTransport {
       '"recipientId":"me","recipientName":"Me","status":"Pending",'
       '"createdAt":"2026-12-02T03:00:00Z","version":"AAAAAAAAAAE="}]';
 
+  static const _inbox =
+      '{"conversations":[{"connectionId":"c1","travelerId":"u2","fullName":"Nimali Silva",'
+      '"lastMessage":"hi","lastMessageAt":"2026-12-02T03:00:00Z","unreadCount":0,'
+      '"isPinned":false,"isMuted":false,"isArchived":false,"markedUnread":false,'
+      '"isBlocked":false,"version":""}]}';
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     final path = request.uri.path;
     calls.add('${request.method.name.toUpperCase()} $path');
+    bodies.add(request.body ?? '');
 
     String body;
     if (path.endsWith('/travelers')) {
@@ -36,7 +44,11 @@ final class _Server implements ApiTransport {
       accepted = true;
       body = '{"connectionId":"c1"}';
     } else if (path.endsWith('/chat/inbox')) {
-      body = '{"conversations":[]}';
+      body = request.uri.queryParameters['IsArchived'] == 'true'
+          ? '{"conversations":[]}'
+          : _inbox;
+    } else if (path.endsWith('/blocks') && request.method.name == 'get') {
+      body = '[{"travelerId":"u9","fullName":"Blocked Person"}]';
     } else {
       body = '[]';
     }
@@ -113,4 +125,33 @@ void main() {
       controller.dispose();
     },
   );
+
+  test('pin, archive and unblock go to the backend', () async {
+    final server = _Server();
+    final controller = ConnectMeController(
+      repository: _repo(server),
+      myUserId: 'me',
+    );
+
+    await controller.refresh();
+    final chat = controller.chatFor('u2')!;
+    expect(controller.blocked.single.fullName, 'Blocked Person');
+
+    await controller.setPinned(chat, true);
+    await controller.setArchived(chat, true);
+    await controller.unblock('u9');
+
+    expect(
+      server.calls.where((c) => c.endsWith('/chat/connections/c1/preferences')),
+      hasLength(2),
+    );
+    expect(server.calls.any((c) => c.endsWith('/blocks/u9')), isTrue);
+    // A chat with no preference row yet must not send an empty version.
+    expect(
+      server.bodies.where((b) => b.contains('isPinned')).single,
+      isNot(contains('expectedVersion')),
+    );
+
+    controller.dispose();
+  });
 }

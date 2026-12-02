@@ -25,6 +25,8 @@ final class ConnectMeController extends ChangeNotifier {
   List<ConnectionRequest> _requests = const [];
   List<Connection> connections = const [];
   List<ChatConversation> chats = const [];
+  List<ChatConversation> archivedChats = const [];
+  List<BlockedTraveler> blocked = const [];
   final Map<String, TravelerCardData> _known = {};
 
   ApiFailure? failure;
@@ -75,13 +77,17 @@ final class ConnectMeController extends ChangeNotifier {
         repository.requests(),
         repository.connections(),
         repository.inbox(),
+        repository.inbox(archived: true),
+        repository.blocks(),
       ]);
       if (_disposed || generation != _generation) return;
 
       final page = results[0] as TravelerPage;
       _requests = results[1] as List<ConnectionRequest>;
       connections = results[2] as List<Connection>;
-      chats = results[3] as List<ChatConversation>;
+      chats = _pinnedFirst(results[3] as List<ChatConversation>);
+      archivedChats = results[4] as List<ChatConversation>;
+      blocked = results[5] as List<BlockedTraveler>;
 
       travelers = [
         for (final t in page.travelers)
@@ -104,6 +110,13 @@ final class ConnectMeController extends ChangeNotifier {
 
     loading = false;
     _notify();
+  }
+
+  static List<ChatConversation> _pinnedFirst(List<ChatConversation> chats) {
+    final pinned = chats.where((c) => c.isPinned);
+    final rest = chats.where((c) => !c.isPinned);
+
+    return [...pinned, ...rest];
   }
 
   TravelerCardData _remember(TravelerCardData card) {
@@ -209,7 +222,7 @@ final class ConnectMeController extends ChangeNotifier {
     for (final c in connections) {
       if (c.travelerId == travelerId) return c.connectionId;
     }
-    for (final c in chats) {
+    for (final c in [...chats, ...archivedChats]) {
       if (c.travelerId == travelerId) return c.connectionId;
     }
 
@@ -217,7 +230,7 @@ final class ConnectMeController extends ChangeNotifier {
   }
 
   ChatConversation? chatFor(String travelerId) {
-    for (final c in chats) {
+    for (final c in [...chats, ...archivedChats]) {
       if (c.travelerId == travelerId) return c;
     }
 
@@ -279,6 +292,18 @@ final class ConnectMeController extends ChangeNotifier {
 
   Future<void> setMuted(ChatConversation chat, bool muted) =>
       _then(() => repository.setPreferences(chat, muted: muted));
+
+  Future<void> setPinned(ChatConversation chat, bool value) =>
+      _then(() => repository.setPreferences(chat, pinned: value));
+
+  Future<void> setArchived(ChatConversation chat, bool value) =>
+      _then(() => repository.setPreferences(chat, archived: value));
+
+  Future<void> markUnread(ChatConversation chat) =>
+      _then(() => repository.setPreferences(chat, markedUnread: true));
+
+  Future<void> unblock(String travelerId) =>
+      _then(() => repository.unblock(travelerId));
 
   Future<void> clearChat(ChatConversation chat) =>
       _then(() => repository.clearChat(chat));
