@@ -537,7 +537,9 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TripMap(
-            key: ValueKey('order-map-${draft.stops.map((s) => s.attraction.attractionId).join(',')}'),
+            key: ValueKey(
+              'order-map-${draft.stops.map((s) => s.attraction.attractionId).join(',')}',
+            ),
             stops: [
               for (final stop in draft.stops)
                 if (stop.attraction.latitude != null &&
@@ -662,6 +664,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             context,
             'Part of this route could not be calculated (${estimate.routeStatus}). A trip can be saved only once the whole route is available.',
           ),
+        if (estimate.isConflict) _conflictCard(context, estimate),
         Row(
           children: [
             Expanded(
@@ -763,6 +766,56 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The route exists but the visits cannot be scheduled. Says why in plain
+  /// words and offers the one action that helps.
+  Widget _conflictCard(BuildContext context, RouteEstimate estimate) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      key: const Key('trip_conflict_card'),
+      margin: const EdgeInsets.only(bottom: SoloSpacing.md),
+      padding: const EdgeInsets.all(SoloSpacing.md),
+      decoration: BoxDecoration(
+        color: SoloPalette.warningSurface,
+        borderRadius: BorderRadius.circular(SoloRadius.md),
+        border: Border.all(color: SoloPalette.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.schedule, color: SoloPalette.warning),
+              const SizedBox(width: SoloSpacing.sm),
+              Expanded(
+                child: Text(
+                  "This trip doesn't fit in one day",
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: SoloPalette.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: SoloSpacing.sm),
+          Text(
+            'The drive alone takes about ${formatDuration(estimate.durationSeconds)}, '
+            'and trips that need an overnight stay are not available yet. '
+            'Choose fewer places, or places closer to where you start.',
+            style: textTheme.bodyMedium,
+          ),
+          const SizedBox(height: SoloSpacing.md),
+          SoloButton(
+            key: const Key('trip_conflict_change_places'),
+            label: 'Choose different places',
+            onPressed: () => setState(() => _step = 1),
+          ),
+        ],
       ),
     );
   }
