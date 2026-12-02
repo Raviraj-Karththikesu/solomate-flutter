@@ -97,7 +97,7 @@ void main() {
 
       await tester.pumpWidget(createApp());
 
-      const password = 'StrongPass123!';
+      const password = 'Strong-Passphrase-123!';
 
       await tester.enterText(find.byKey(const Key('reset_password')), password);
 

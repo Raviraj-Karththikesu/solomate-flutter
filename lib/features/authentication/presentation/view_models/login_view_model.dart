@@ -40,6 +40,11 @@ class LoginViewModel extends ChangeNotifier {
 
   LoginSubmissionStatus get status => _status;
 
+  LoginFailureReason? _failureReason;
+
+  /// Why the last live sign-in failed, or null.
+  LoginFailureReason? get failureReason => _failureReason;
+
   void updateIdentifier(String value) {
     _identifier = value;
     _identifierError = null;
@@ -117,13 +122,14 @@ class LoginViewModel extends ChangeNotifier {
 
       if (result.isSuccess) {
         _status = LoginSubmissionStatus.success;
+        _failureReason = null;
       } else {
         _status = LoginSubmissionStatus.failure;
-        _message = _failureMessage(
-          result.failureReason ?? LoginFailureReason.unknown,
-        );
+        _failureReason = result.failureReason ?? LoginFailureReason.unknown;
+        _message = _failureMessage(_failureReason!);
       }
     } catch (_) {
+      _failureReason = LoginFailureReason.unknown;
       _status = LoginSubmissionStatus.failure;
       _message = 'Unable to sign in. Please try again.';
     }

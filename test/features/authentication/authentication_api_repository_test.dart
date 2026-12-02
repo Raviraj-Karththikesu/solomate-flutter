@@ -133,4 +133,115 @@ void main() {
     expect(result.failureReason, LoginFailureReason.unknown);
     expect(s.session.isAuthenticated, isFalse);
   });
+
+  group('registration and recovery', () {
+    final challenge = {
+      'challengeId': '00000000-0000-4000-8000-0000000000aa',
+      'purpose': 'EMAIL_VERIFICATION',
+      'channel': 'EMAIL',
+      'destinationMasked': 't***@example.test',
+      'expiresAt': '2030-01-01T00:05:00Z',
+      'resendAvailableAt': '2030-01-01T00:01:00Z',
+    };
+
+    test('register posts the form and returns the challenge', () async {
+      final s = setup(200, challenge);
+
+      final result = await s.repository.register(
+        fullName: 'Test Traveler',
+        email: 'traveler@example.test',
+        password: 'Long-Enough-Passphrase-1',
+        confirmPassword: 'Long-Enough-Passphrase-1',
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(result.value!.challengeId, challenge['challengeId']);
+      expect(result.value!.destinationMasked, 't***@example.test');
+      expect(
+        s.transport.lastRequest!.uri.toString(),
+        'https://localhost:7120/api/auth/register',
+      );
+      expect(jsonDecode(s.transport.lastRequest!.body!), {
+        'fullName': 'Test Traveler',
+        'email': 'traveler@example.test',
+        'password': 'Long-Enough-Passphrase-1',
+        'confirmPassword': 'Long-Enough-Passphrase-1',
+      });
+      expect(s.session.isAuthenticated, isFalse);
+    });
+
+    test('verifyEmail sends challengeId and code and accepts 204', () async {
+      final s = setup(204, null);
+
+      final result = await s.repository.verifyEmail(
+        challengeId: 'abc',
+        code: '123456',
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(jsonDecode(s.transport.lastRequest!.body!), {
+        'challengeId': 'abc',
+        'code': '123456',
+      });
+    });
+
+    test('a rejected code returns a user-facing message', () async {
+      final s = setup(400, {'title': 'Invalid authentication request'});
+
+      final result = await s.repository.verifyEmail(
+        challengeId: 'abc',
+        code: '000000',
+      );
+
+      expect(result.isSuccess, isFalse);
+      expect(result.message, contains('incorrect or has expired'));
+    });
+
+    test('verifyRecoveryOtp returns the reset token', () async {
+      final s = setup(200, {
+        'resetToken': 't' * 43,
+        'expiresAt': '2030-01-01T00:10:00Z',
+      });
+
+      final result = await s.repository.verifyRecoveryOtp(
+        challengeId: 'abc',
+        code: '123456',
+      );
+
+      expect(result.value, 't' * 43);
+    });
+
+    test('resetPassword maps 401 to an expired session message', () async {
+      final s = setup(401, {'title': 'Authentication failed'});
+
+      final result = await s.repository.resetPassword(
+        resetToken: 'expired',
+        newPassword: 'Long-Enough-Passphrase-1',
+        confirmPassword: 'Long-Enough-Passphrase-1',
+      );
+
+      expect(result.message, contains('expired'));
+    });
+
+    test('forgotPassword maps 503 to temporarily unavailable', () async {
+      final s = setup(503, null);
+
+      final result = await s.repository.forgotPassword(
+        email: 'traveler@example.test',
+      );
+
+      expect(result.message, contains('temporarily unavailable'));
+    });
+
+    test('login maps 403 to verification required', () async {
+      final s = setup(403, {'title': 'Access denied'});
+
+      final result = await s.repository.login(
+        identifier: 'a@b.test',
+        password: 'x',
+      );
+
+      expect(result.failureReason, LoginFailureReason.verificationRequired);
+    });
+  });
 }

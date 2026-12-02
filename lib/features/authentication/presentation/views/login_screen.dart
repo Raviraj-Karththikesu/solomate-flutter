@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/google_logo.dart';
 
 import '../../application/use_cases/login_use_case.dart';
+import '../../domain/entities/login_result.dart';
 import '../view_models/login_view_model.dart';
 
 // Feature-only visual implementation. No shared theme, routes, assets,
@@ -14,6 +15,7 @@ class LoginScreen extends StatefulWidget {
     this.onForgotPassword,
     this.onRegister,
     this.onSignedIn,
+    this.onVerificationRequired,
     this.loginUseCase,
   });
 
@@ -23,6 +25,9 @@ class LoginScreen extends StatefulWidget {
 
   /// Called after the session store accepted a live traveler session.
   final VoidCallback? onSignedIn;
+
+  /// Offered when live sign-in fails because the email is not verified yet.
+  final void Function(String email)? onVerificationRequired;
 
   /// Used when [viewModel] is not supplied; null keeps sign-in disconnected.
   final LoginUseCase? loginUseCase;
@@ -59,6 +64,26 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     if (status == LoginSubmissionStatus.success) {
       widget.onSignedIn?.call();
+      return;
+    }
+    final verify = widget.onVerificationRequired;
+    if (status == LoginSubmissionStatus.failure &&
+        _viewModel.failureReason == LoginFailureReason.verificationRequired &&
+        verify != null) {
+      final email = _viewModel.identifier.trim();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              _viewModel.message ?? 'Please verify your email first.',
+            ),
+            action: SnackBarAction(
+              label: 'Verify email',
+              onPressed: () => verify(email),
+            ),
+          ),
+        );
       return;
     }
     if (status == LoginSubmissionStatus.failure ||

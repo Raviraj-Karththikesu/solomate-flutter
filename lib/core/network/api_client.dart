@@ -27,12 +27,22 @@ final class ApiClient {
     List<String> segments, {
     Map<String, String>? query,
     Map<String, Object?>? body,
+    String? bearerToken,
   }) async {
     final config = _config;
     final transport = _transport;
 
     if (config == null || transport == null) {
       throw const ApiFailure(ApiErrorKind.unavailable);
+    }
+
+    // An explicit bearer is only for authentication endpoints (logout);
+    // protected feature requests go through AuthenticatedApiTransport.
+    if (bearerToken != null &&
+        (segments.isEmpty ||
+            segments.first != 'auth' ||
+            !RegExp(r'^[\x21-\x7E]+$').hasMatch(bearerToken))) {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
     }
 
     if (method == ApiMethod.get && body != null) {
@@ -57,6 +67,7 @@ final class ApiClient {
         'Accept': 'application/json',
         if (encodedBody != null)
           'Content-Type': 'application/json; charset=utf-8',
+        if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
       },
       body: encodedBody,
       timeout: _timeout,

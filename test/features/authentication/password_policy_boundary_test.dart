@@ -3,13 +3,15 @@ import 'package:solomate_flutter/features/authentication/presentation/view_model
 import 'package:solomate_flutter/features/authentication/presentation/view_models/reset_password_view_model.dart';
 
 void main() {
+  // Mirrors the backend password policy: 8 to 128 characters.
   const cases = <int, bool>{
     0: false,
     7: false,
     8: true,
-    12: true,
     15: true,
-    16: false,
+    64: true,
+    128: true,
+    129: false,
   };
 
   group('Registration password boundaries', () {
@@ -74,8 +76,8 @@ void main() {
     model.updateFullName('Test Traveler');
     model.updateEmail('traveler@example.com');
     model.updateMobile('771234567');
-    model.updatePassword('Secure123!');
-    model.updateConfirmPassword('Different123!');
+    model.updatePassword('Secure-Passphrase-123!');
+    model.updateConfirmPassword('Different-Passphrase-123!');
     model.setAcceptedTerms(true);
 
     expect(model.submit(), RegistrationSubmissionStatus.invalidInput);
@@ -86,8 +88,8 @@ void main() {
     final model = ResetPasswordViewModel();
     addTearDown(model.dispose);
 
-    model.updatePassword('Secure123!');
-    model.updateConfirmPassword('Different123!');
+    model.updatePassword('Secure-Passphrase-123!');
+    model.updateConfirmPassword('Different-Passphrase-123!');
 
     expect(model.submit(), ResetPasswordSubmissionStatus.invalidInput);
     expect(model.confirmPasswordError, 'Passwords do not match');

@@ -5,8 +5,12 @@ enum ResetPasswordSubmissionStatus { invalidInput, unavailable }
 enum PasswordStrength { empty, weak, fair, good, strong }
 
 class ResetPasswordViewModel extends ChangeNotifier {
+  // Mirrors the backend policy (AuthSecurityPolicy / PasswordPolicyService).
   static const int minPasswordLength = 8;
-  static const int maxPasswordLength = 15;
+  static const int maxPasswordLength = 128;
+
+  String get password => _password;
+  String get confirmPassword => _confirmPassword;
 
   String _password = '';
   String _confirmPassword = '';
@@ -83,11 +87,11 @@ class ResetPasswordViewModel extends ChangeNotifier {
     }
 
     if (!hasMinimumLength) {
-      return 'Use at least 8 characters';
+      return 'Use at least $minPasswordLength characters';
     }
 
     if (passwordLength > maxPasswordLength) {
-      return 'Use no more than 15 characters';
+      return 'Use no more than $maxPasswordLength characters';
     }
 
     return null;

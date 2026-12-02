@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 
 enum RegistrationSubmissionStatus { invalidInput, unavailable }
 
-/// Form-only model. Does not create accounts or auth sessions.
+/// Form validation for registration. `submit()` only validates; the screen
+/// sends a valid form through its `onRegister` callback when connected.
 class RegistrationViewModel extends ChangeNotifier {
   String fullName = '';
   String email = '';
@@ -82,8 +83,9 @@ class RegistrationViewModel extends ChangeNotifier {
 
   String? get passwordError {
     if (!showErrors) return null;
-    if (password.runes.length < 8 || password.runes.length > 15) {
-      return 'Password must be 8-15 characters';
+    // Mirrors the backend policy (AuthSecurityPolicy / PasswordPolicyService).
+    if (password.runes.length < 8 || password.runes.length > 128) {
+      return 'Password must be 8-128 characters';
     }
     return null;
   }

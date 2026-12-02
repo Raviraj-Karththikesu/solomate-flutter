@@ -1,20 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../view_models/otp_view_model.dart';
 
-/// Isolated visual candidate. No live OTP verify or resend integration.
+/// OTP entry. Live when [onVerify] is supplied; otherwise a UI preview.
 class OtpScreen extends StatefulWidget {
   const OtpScreen({
     super.key,
     this.viewModel,
     this.onBack,
     this.onPreviewContinue,
+    this.onVerify,
+    this.onResend,
+    this.destination,
+    this.resendAvailableAt,
   });
 
   final OtpViewModel? viewModel;
   final VoidCallback? onBack;
+
+  /// Preview: continue after confirmation. Live: continue after [onVerify].
   final VoidCallback? onPreviewContinue;
+
+  /// Live verification. Returns null on success or a user-facing error.
+  final Future<String?> Function(String code)? onVerify;
+
+  /// Live resend. Returns null on success or a user-facing error.
+  final Future<String?> Function()? onResend;
+
+  /// Where the code was sent (masked), shown when known.
+  final String? destination;
+
+  /// When the server next accepts a resend. Read on open and after every
+  /// successful resend, so callers return the latest challenge's value.
+  final DateTime? Function()? resendAvailableAt;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -36,10 +57,35 @@ class _OtpScreenState extends State<OtpScreen> {
     super.initState();
     _ownsModel = widget.viewModel == null;
     _model = widget.viewModel ?? OtpViewModel();
+    _startCooldown();
+  }
+
+  Timer? _cooldownTimer;
+  int _cooldownSeconds = 0;
+
+  void _startCooldown() {
+    _cooldownTimer?.cancel();
+    final availableAt = widget.resendAvailableAt?.call();
+    int remaining() => availableAt == null
+        ? 0
+        : (availableAt.difference(DateTime.now().toUtc()).inMilliseconds / 1000)
+              .ceil()
+              .clamp(0, 3600);
+    _cooldownSeconds = remaining();
+    if (_cooldownSeconds == 0) return;
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _cooldownSeconds = remaining());
+      if (_cooldownSeconds == 0) timer.cancel();
+    });
   }
 
   @override
   void dispose() {
+    _cooldownTimer?.cancel();
     for (final controller in _digits) {
       controller.dispose();
     }
@@ -63,10 +109,50 @@ class _OtpScreenState extends State<OtpScreen> {
     }
   }
 
-  void _verify() {
+  bool _busy = false;
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _resend() async {
+    final resend = widget.onResend;
+    if (resend == null || _busy || _cooldownSeconds > 0) return;
+    setState(() => _busy = true);
+    final error = await resend();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (error == null) {
+      for (final digit in _digits) {
+        digit.clear();
+      }
+      _model.updateCode('');
+      _startCooldown();
+    }
+    _showMessage(error ?? 'A new code has been sent.');
+  }
+
+  Future<void> _verify() async {
+    if (_busy) return;
     final status = _model.submit();
 
     if (status != OtpSubmissionStatus.unavailable || !mounted) {
+      return;
+    }
+
+    final verify = widget.onVerify;
+    if (verify != null) {
+      setState(() => _busy = true);
+      final error = await verify(_model.code);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (error != null) {
+        _showMessage(error);
+        return;
+      }
+      widget.onPreviewContinue?.call();
       return;
     }
 
@@ -203,12 +289,16 @@ class _OtpScreenState extends State<OtpScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 37),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 37),
                             child: Text(
-                              'Enter the 6-digit OTP sent to your\nmobile number / email.',
+                              widget.destination?.isNotEmpty == true
+                                  ? 'Enter the 6-digit OTP sent to\n${widget.destination}.'
+                                  : widget.onVerify != null
+                                  ? 'Enter the 6-digit OTP sent to your email.'
+                                  : 'Enter the 6-digit OTP sent to your\nmobile number / email.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: _navy,
                                 fontSize: 16,
                                 height: 1.5,
@@ -291,35 +381,58 @@ class _OtpScreenState extends State<OtpScreen> {
                               ),
                             ),
                           const SizedBox(height: 22),
-                          const Text(
-                            'OTP delivery requires connected authentication.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: _navy),
-                          ),
-                          const SizedBox(height: 16),
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
+                          if (widget.onResend != null)
+                            TextButton.icon(
+                              key: const Key('otp_resend'),
+                              onPressed: _busy || _cooldownSeconds > 0
+                                  ? null
+                                  : _resend,
+                              icon: const Icon(
                                 Icons.schedule_outlined,
                                 size: 18,
                                 color: _green,
                               ),
-                              SizedBox(width: 7),
-                              Text(
-                                'Resend OTP',
-                                style: TextStyle(
+                              label: Text(
+                                _cooldownSeconds > 0
+                                    ? 'Resend OTP in ${_cooldownSeconds}s'
+                                    : 'Resend OTP',
+                                style: const TextStyle(
                                   color: _green,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              SizedBox(width: 5),
-                              Text(
-                                '(unavailable)',
-                                style: TextStyle(color: _green, fontSize: 12),
-                              ),
-                            ],
-                          ),
+                            )
+                          else ...[
+                            const Text(
+                              'OTP delivery requires connected authentication.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: _navy),
+                            ),
+                            const SizedBox(height: 16),
+                            const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.schedule_outlined,
+                                  size: 18,
+                                  color: _green,
+                                ),
+                                SizedBox(width: 7),
+                                Text(
+                                  'Resend OTP',
+                                  style: TextStyle(
+                                    color: _green,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                SizedBox(width: 5),
+                                Text(
+                                  '(unavailable)',
+                                  style: TextStyle(color: _green, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 32),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -336,7 +449,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                 ),
                                 child: TextButton(
                                   key: const Key('otp_verify'),
-                                  onPressed: _verify,
+                                  onPressed: _busy ? null : _verify,
                                   style: TextButton.styleFrom(
                                     foregroundColor: Colors.white,
                                   ),

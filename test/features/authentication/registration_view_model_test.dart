@@ -26,8 +26,8 @@ void main() {
     model.updateFullName('Test Traveler');
     model.updateEmail('traveler@example.com');
     model.updateMobile('771234567');
-    model.updatePassword('SecurePass123!');
-    model.updateConfirmPassword('SecurePass123!');
+    model.updatePassword('Secure-Passphrase-123!');
+    model.updateConfirmPassword('Secure-Passphrase-123!');
     model.setAcceptedTerms(true);
     expect(model.submit(), RegistrationSubmissionStatus.unavailable);
     model.dispose();

@@ -2,18 +2,26 @@ import 'package:flutter/material.dart';
 
 import '../view_models/forgot_password_view_model.dart';
 
-/// Isolated screen candidate. No password-reset email, SMS, or token is sent.
+/// Password recovery request. Live when [onRequestCode] is supplied;
+/// otherwise a UI preview that sends nothing.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({
     super.key,
     this.viewModel,
     this.onBack,
     this.onPreviewContinue,
+    this.onRequestCode,
   });
 
   final ForgotPasswordViewModel? viewModel;
   final VoidCallback? onBack;
+
+  /// Preview: continue after confirmation. Live: continue after [onRequestCode].
   final VoidCallback? onPreviewContinue;
+
+  /// Live recovery request for an email address. Returns null on success or
+  /// a user-facing error.
+  final Future<String?> Function(String email)? onRequestCode;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -42,7 +50,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  bool _busy = false;
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
     final result = _model.submit();
 
     if (result == ForgotPasswordSubmissionStatus.invalidInput) {
@@ -50,6 +67,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
 
     if (!mounted) return;
+
+    final requestCode = widget.onRequestCode;
+    if (requestCode != null) {
+      final email = _model.contact.trim();
+      if (!email.contains('@')) {
+        // Recovery codes are delivered by email only.
+        _showMessage('Enter the email address of your account.');
+        return;
+      }
+      setState(() => _busy = true);
+      final error = await requestCode(email);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (error != null) {
+        _showMessage(error);
+        return;
+      }
+      widget.onPreviewContinue?.call();
+      return;
+    }
 
     final continuePreview = widget.onPreviewContinue;
 
@@ -261,7 +298,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 ),
                                 child: TextButton(
                                   key: const Key('forgot_send'),
-                                  onPressed: _submit,
+                                  onPressed: _busy ? null : _submit,
                                   style: TextButton.styleFrom(
                                     foregroundColor: Colors.white,
                                   ),

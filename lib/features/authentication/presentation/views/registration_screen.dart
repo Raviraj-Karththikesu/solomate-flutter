@@ -13,10 +13,22 @@ class RegistrationScreen extends StatefulWidget {
     this.viewModel,
     this.onLogin,
     this.onRegistrationValidated,
+    this.onRegister,
   });
   final RegistrationViewModel? viewModel;
   final VoidCallback? onLogin;
+
+  /// Called after a valid form; when [onRegister] is set, only after it succeeds.
   final VoidCallback? onRegistrationValidated;
+
+  /// Live registration. Returns null on success or a user-facing error.
+  final Future<String?> Function({
+    required String fullName,
+    required String email,
+    required String password,
+    required String confirmPassword,
+  })?
+  onRegister;
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -72,10 +84,32 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     );
   }
 
-  void _submit() {
+  bool _busy = false;
+
+  Future<void> _submit() async {
+    if (_busy) return;
     final result = _model.submit();
 
     if (result == RegistrationSubmissionStatus.unavailable) {
+      final register = widget.onRegister;
+      if (register != null) {
+        setState(() => _busy = true);
+        final error = await register(
+          fullName: _model.fullName.trim(),
+          email: _model.email.trim(),
+          password: _model.password,
+          confirmPassword: _model.confirmPassword,
+        );
+        if (!mounted) return;
+        setState(() => _busy = false);
+        if (error != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(error)));
+          return;
+        }
+      }
+
       final callback = widget.onRegistrationValidated;
 
       if (callback != null) {
@@ -370,7 +404,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ),
                                 child: FilledButton(
                                   key: const Key('registration_submit'),
-                                  onPressed: _submit,
+                                  onPressed: _busy ? null : _submit,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     shadowColor: Colors.transparent,
