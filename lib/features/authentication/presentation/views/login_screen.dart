@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/google_logo.dart';
 
+import '../../application/use_cases/google_login_use_case.dart';
 import '../../application/use_cases/login_use_case.dart';
 import '../../domain/entities/login_result.dart';
 import '../view_models/login_view_model.dart';
@@ -17,6 +18,7 @@ class LoginScreen extends StatefulWidget {
     this.onSignedIn,
     this.onVerificationRequired,
     this.loginUseCase,
+    this.googleLoginUseCase,
   });
 
   final LoginViewModel? viewModel;
@@ -31,6 +33,9 @@ class LoginScreen extends StatefulWidget {
 
   /// Used when [viewModel] is not supplied; null keeps sign-in disconnected.
   final LoginUseCase? loginUseCase;
+
+  /// Enables "Continue with Google" when this build has a Google client ID.
+  final GoogleLoginUseCase? googleLoginUseCase;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -50,13 +55,25 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     _ownsViewModel = widget.viewModel == null;
     _viewModel =
-        widget.viewModel ?? LoginViewModel(loginUseCase: widget.loginUseCase);
+        widget.viewModel ??
+        LoginViewModel(
+          loginUseCase: widget.loginUseCase,
+          googleLoginUseCase: widget.googleLoginUseCase,
+        );
   }
 
   @override
   void dispose() {
     if (_ownsViewModel) _viewModel.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitGoogle() async {
+    final status = await _viewModel.submitGoogle();
+    if (!mounted) return;
+    if (status == LoginSubmissionStatus.success) {
+      widget.onSignedIn?.call();
+    }
   }
 
   Future<void> _submit() async {
@@ -351,9 +368,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   SizedBox(
                                     height: 48,
                                     child: OutlinedButton(
-                                      // Display only. Google authentication is not
-                                      // approved or wired to a live provider yet.
-                                      onPressed: null,
+                                      key: const Key('login_google'),
+                                      // Live only when this build has a Google
+                                      // client ID; the backend verifies the token.
+                                      onPressed:
+                                          _viewModel.googleAvailable &&
+                                              !_viewModel.isLoading
+                                          ? _submitGoogle
+                                          : null,
                                       style: OutlinedButton.styleFrom(
                                         disabledForegroundColor: _navy,
                                         side: const BorderSide(
@@ -389,6 +411,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     ),
                                   ),
+                                  if (_viewModel.googleHint != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Text(
+                                        _viewModel.googleHint!,
+                                        key: const Key('login_google_hint'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF5B6470),
+                                        ),
+                                      ),
+                                    ),
                                   const SizedBox(height: 12),
                                   Wrap(
                                     alignment: WrapAlignment.center,

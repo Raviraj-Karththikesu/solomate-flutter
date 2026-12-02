@@ -6,6 +6,13 @@ enum LoginFailureReason {
   offline,
   unavailable,
   unsupportedRole,
+
+  /// Google sign-in only.
+  googleNotConfigured,
+  googleUnsupported,
+  googleCancelled,
+  googleRejected,
+  googleNotAllowed,
   unknown,
 }
 

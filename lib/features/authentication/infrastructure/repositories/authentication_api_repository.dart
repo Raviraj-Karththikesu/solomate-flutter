@@ -25,17 +25,39 @@ final class AuthenticationApiRepository implements AuthenticationRepository {
     required String identifier,
     required String password,
   }) async {
+    return _signIn(
+      const ['auth', 'login'],
+      {'email': identifier, 'password': password},
+      _reasonFor,
+    );
+  }
+
+  @override
+  Future<LoginResult> loginWithGoogle({required String idToken}) {
+    return _signIn(const ['auth', 'google'], {'idToken': idToken}, (failure) {
+      return switch (failure.kind) {
+        // 401: Google's token was not accepted. 403: provider, administrator
+        // or restricted accounts cannot sign in this way.
+        ApiErrorKind.unauthorized ||
+        ApiErrorKind.validation => LoginFailureReason.googleRejected,
+        ApiErrorKind.forbidden => LoginFailureReason.googleNotAllowed,
+        _ => _reasonFor(failure),
+      };
+    });
+  }
+
+  Future<LoginResult> _signIn(
+    List<String> path,
+    Map<String, Object?> requestBody,
+    LoginFailureReason Function(ApiFailure failure) reasonFor,
+  ) async {
     final attempt = _session.beginAuthentication();
 
     final Object? body;
     try {
-      body = await _api.request(
-        ApiMethod.post,
-        const ['auth', 'login'],
-        body: {'email': identifier, 'password': password},
-      );
+      body = await _api.request(ApiMethod.post, path, body: requestBody);
     } on ApiFailure catch (failure) {
-      return LoginResult.failure(_reasonFor(failure));
+      return LoginResult.failure(reasonFor(failure));
     }
 
     final grant = parseGrant(body);
