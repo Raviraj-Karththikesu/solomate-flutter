@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-
-
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({super.key, required this.onGetStarted});
 
@@ -278,8 +276,6 @@ class _SplashScreenState extends State<_SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _loader;
 
-
-
   @override
   void initState() {
     super.initState();
@@ -486,7 +482,7 @@ class _ExplorePage extends StatelessWidget {
       hero: _ExploreIllustration(),
       title: 'Explore Places\nby Your Interests',
       highlighted: 'Your Interests',
-      description: 'Search for a place or choose a district in Sri Lanka and explore what you love â€” food, culture, hiking and more.',
+      description: 'Search for a place or choose a district in Sri Lanka and explore what you love: food, culture, hiking and more.',
     );
   }
 }

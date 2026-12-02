@@ -193,8 +193,14 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
   );
 }
 
-/// Ends the traveler session and returns to onboarding / sign-in.
+/// Ends the traveler session and returns straight to sign-in (a returning
+/// traveler has already seen onboarding).
 void _signOut(BuildContext context) {
   SoloSessionScope.of(context).clear();
-  Navigator.of(context).pushNamedAndRemoveUntil(SoloRoutes.root, (_) => false);
+  Navigator.of(context).pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (loginContext) => _buildAuthenticationEntry(loginContext),
+    ),
+    (_) => false,
+  );
 }
