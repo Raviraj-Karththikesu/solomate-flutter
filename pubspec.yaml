@@ -65,6 +65,9 @@ flutter:
     - assets/branding/logo/
     - assets/images/home/
     - assets/onboarding/
+    - assets/help_me/headers/
+    - assets/help_me/emergency/
+    - assets/help_me/illustrations/
     - assets/fonts/OFL-DancingScript.txt
 
   fonts:
