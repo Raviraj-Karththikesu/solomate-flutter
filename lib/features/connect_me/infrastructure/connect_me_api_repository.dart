@@ -528,7 +528,9 @@ final class ConnectMeApiRepository {
     contactName: _contactText(json, 'displayName'),
     contactPhone: _contactText(json, 'phoneNumber'),
     tripShare: _tripShare(json['tripShare']),
-    attachments: Json.listOf(json['attachments'], _attachment),
+    attachments: json['attachments'] is List
+        ? Json.listOf(json['attachments'], _attachment)
+        : const [],
   );
 
   static SharedTrip? _tripShare(Object? raw) {
