@@ -1,3 +1,4 @@
+import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
@@ -90,7 +91,41 @@ final class TripPlanningApiRepository {
     required DateTime endDate,
     required List<DraftStop> stops,
   }) async {
-    final body = await _api.request(
+    final Object? body;
+    try {
+      body = await _estimateRequest(
+        districtId: districtId,
+        start: start,
+        destination: destination,
+        startDate: startDate,
+        endDate: endDate,
+        stops: stops,
+      );
+    } on ApiFailure catch (failure) {
+      // The server answers 422 when the route exists but the stops cannot be
+      // scheduled inside the chosen dates, and still returns the route. Keep it
+      // so the traveler sees why, instead of a generic error.
+      final payload = failure.payload;
+      if (failure.statusCode == 422 &&
+          payload is Map<String, Object?> &&
+          payload['routeStatus'] is String) {
+        return _estimate(payload);
+      }
+      rethrow;
+    }
+
+    return _estimate(Json.map(body));
+  }
+
+  Future<Object?> _estimateRequest({
+    required String districtId,
+    required TripAnchor start,
+    required TripAnchor destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required List<DraftStop> stops,
+  }) {
+    return _api.request(
       ApiMethod.post,
       const ['v1', 'trips', 'route-estimates'],
       body: {
@@ -110,8 +145,6 @@ final class TripPlanningApiRepository {
         'preserveManualOrder': true,
       },
     );
-
-    return _estimate(Json.map(body));
   }
 
   /// The server answers a create with the new id and row version only, so the
@@ -246,6 +279,9 @@ final class TripPlanningApiRepository {
 
   static RouteEstimate _estimate(Map<String, Object?> json) => RouteEstimate(
     routeStatus: Json.text(json, 'routeStatus'),
+    itineraryStatus: json['itineraryStatus'] is String
+        ? json['itineraryStatus']! as String
+        : 'Complete',
     distanceMeters: Json.integerOrNull(json, 'distanceMeters'),
     durationSeconds: Json.integerOrNull(json, 'durationSeconds'),
     encodedPolyline: Json.stringOrNull(json, 'encodedPolyline'),

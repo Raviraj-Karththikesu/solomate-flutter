@@ -88,7 +88,11 @@ final class ApiClient {
     final status = response.statusCode;
 
     if (status < 200 || status >= 300) {
-      throw ApiFailure.fromStatus(status, code: _problemCode(response.body));
+      throw ApiFailure.fromStatus(
+        status,
+        code: _problemCode(response.body),
+        payload: _decodeOrNull(response.body),
+      );
     }
 
     if (status == 204 || status == 205) {
@@ -99,6 +103,14 @@ final class ApiClient {
       return jsonDecode(response.body);
     } on FormatException {
       throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
+    }
+  }
+
+  static Object? _decodeOrNull(String body) {
+    try {
+      return jsonDecode(body);
+    } on Object {
+      return null;
     }
   }
 

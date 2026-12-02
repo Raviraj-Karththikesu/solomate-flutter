@@ -537,7 +537,9 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TripMap(
-            key: ValueKey('order-map-${draft.stops.map((s) => s.attraction.attractionId).join(',')}'),
+            key: ValueKey(
+              'order-map-${draft.stops.map((s) => s.attraction.attractionId).join(',')}',
+            ),
             stops: [
               for (final stop in draft.stops)
                 if (stop.attraction.latitude != null &&
@@ -661,6 +663,11 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           _notice(
             context,
             'Part of this route could not be calculated (${estimate.routeStatus}). A trip can be saved only once the whole route is available.',
+          ),
+        if (estimate.isConflict)
+          _notice(
+            context,
+            'These stops do not fit into your travel dates. The drive alone is about ${formatDuration(estimate.durationSeconds)}. Go back to add another day, remove a place, or shorten a visit, then calculate again.',
           ),
         Row(
           children: [

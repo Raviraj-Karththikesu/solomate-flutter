@@ -15,16 +15,21 @@ enum ApiErrorKind {
 }
 
 final class ApiFailure implements Exception {
-  const ApiFailure(this.kind, {this.statusCode, this.code});
+  const ApiFailure(this.kind, {this.statusCode, this.code, this.payload});
 
   final ApiErrorKind kind;
   final int? statusCode;
+
+  /// The decoded JSON body of the failed response, when it had one. Some
+  /// endpoints answer a rejected request with a useful result (a route
+  /// estimate whose itinerary does not fit the dates).
+  final Object? payload;
 
   /// Machine-readable problem code from the server (for example
   /// `ACTIVE_REQUEST_EXISTS`), when the response carried one.
   final String? code;
 
-  factory ApiFailure.fromStatus(int status, {String? code}) {
+  factory ApiFailure.fromStatus(int status, {String? code, Object? payload}) {
     final kind = switch (status) {
       400 || 422 => ApiErrorKind.validation,
       401 => ApiErrorKind.unauthorized,
@@ -37,7 +42,7 @@ final class ApiFailure implements Exception {
       _ => ApiErrorKind.rejected,
     };
 
-    return ApiFailure(kind, statusCode: status, code: code);
+    return ApiFailure(kind, statusCode: status, code: code, payload: payload);
   }
 
   String get userMessage => switch (kind) {

@@ -244,6 +244,7 @@ final class RouteEstimate {
     required this.legs,
     required this.days,
     required this.warnings,
+    this.itineraryStatus = 'Complete',
     this.distanceMeters,
     this.durationSeconds,
     this.encodedPolyline,
@@ -251,6 +252,10 @@ final class RouteEstimate {
   });
 
   final String routeStatus;
+
+  /// "Complete" when the stops fit the dates; "Conflict" when the route exists
+  /// but the visits cannot be scheduled inside the chosen days.
+  final String itineraryStatus;
   final List<RouteLeg> legs;
   final List<ProposedDay> days;
   final List<String> warnings;
@@ -260,6 +265,8 @@ final class RouteEstimate {
   final DateTime? calculatedAt;
 
   bool get isAvailable => routeStatus.toLowerCase() == 'available';
+
+  bool get isConflict => itineraryStatus.toLowerCase() == 'conflict';
 }
 
 /// A stop the traveler has picked while planning.
