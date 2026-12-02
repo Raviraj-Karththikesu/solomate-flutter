@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/errors/api_failure.dart';
@@ -34,9 +36,26 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
     () => widget.repository.traveler(widget.travelerId),
   );
   bool _busy = false;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    // While a request is pending the answer can arrive at any moment from the
+    // other traveler, so the screen re-checks quietly until it changes.
+    _poll = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (mounted &&
+          !_busy &&
+          !_profile.isLoading &&
+          _profile.data?.connectionStatus == 'Pending') {
+        _profile.load();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _profile.dispose();
     super.dispose();
   }
@@ -295,9 +314,8 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                 profile.fullName,
                 key: const Key('traveler_name'),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             if (profile.emailVerified) ...[
