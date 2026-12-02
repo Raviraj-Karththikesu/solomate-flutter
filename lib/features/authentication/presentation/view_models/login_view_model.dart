@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../application/use_cases/google_login_use_case.dart';
 import '../../application/use_cases/login_use_case.dart';
 import '../../domain/entities/login_result.dart';
 
@@ -13,9 +14,20 @@ enum LoginSubmissionStatus {
 }
 
 class LoginViewModel extends ChangeNotifier {
-  LoginViewModel({this.loginUseCase});
+  LoginViewModel({this.loginUseCase, this.googleLoginUseCase});
 
   final LoginUseCase? loginUseCase;
+  final GoogleLoginUseCase? googleLoginUseCase;
+
+  /// True when this build can start a Google sign-in.
+  bool get googleAvailable => googleLoginUseCase?.isConfigured ?? false;
+
+  /// Shown under the Google button when it cannot be used.
+  String? get googleHint => googleAvailable
+      ? null
+      : googleLoginUseCase == null
+      ? null
+      : 'Google sign-in is not set up for this build yet.';
 
   String _identifier = '';
   String _password = '';
@@ -138,6 +150,42 @@ class LoginViewModel extends ChangeNotifier {
     return _status;
   }
 
+  /// Signs in with Google. A cancelled Google sheet is not an error and shows
+  /// nothing; every other failure shows a plain message.
+  Future<LoginSubmissionStatus> submitGoogle() async {
+    final useCase = googleLoginUseCase;
+    if (isLoading || useCase == null) {
+      return _status;
+    }
+
+    _message = null;
+    _status = LoginSubmissionStatus.loading;
+    notifyListeners();
+
+    try {
+      final result = await useCase();
+
+      if (result.isSuccess) {
+        _status = LoginSubmissionStatus.success;
+        _failureReason = null;
+      } else if (result.failureReason == LoginFailureReason.googleCancelled) {
+        _status = LoginSubmissionStatus.idle;
+        _failureReason = null;
+      } else {
+        _status = LoginSubmissionStatus.failure;
+        _failureReason = result.failureReason ?? LoginFailureReason.unknown;
+        _message = _failureMessage(_failureReason!);
+      }
+    } catch (_) {
+      _failureReason = LoginFailureReason.unknown;
+      _status = LoginSubmissionStatus.failure;
+      _message = 'Unable to sign in with Google. Please try again.';
+    }
+
+    notifyListeners();
+    return _status;
+  }
+
   String _failureMessage(LoginFailureReason reason) {
     return switch (reason) {
       LoginFailureReason.invalidCredentials =>
@@ -153,6 +201,14 @@ class LoginViewModel extends ChangeNotifier {
         'Sign-in is temporarily unavailable. Please try again later.',
       LoginFailureReason.unsupportedRole =>
         'This account cannot sign in to the traveler app.',
+      LoginFailureReason.googleNotConfigured =>
+        'Google sign-in is not set up for this build yet.',
+      LoginFailureReason.googleUnsupported => 'Google sign-in is not available on this device yet. Use your email and password.',
+      LoginFailureReason.googleCancelled => '',
+      LoginFailureReason.googleRejected =>
+        'Google could not confirm your sign-in. Please try again.',
+      LoginFailureReason.googleNotAllowed =>
+        'This account cannot sign in with Google. Use your email and password.',
       LoginFailureReason.unknown => 'Unable to sign in. Please try again.',
     };
   }

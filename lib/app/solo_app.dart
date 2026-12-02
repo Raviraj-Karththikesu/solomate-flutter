@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/config/api_config.dart';
 import '../features/authentication/application/session_keep_alive.dart';
+import '../features/authentication/application/use_cases/google_login_use_case.dart';
+import '../features/authentication/infrastructure/google_id_token_provider.dart';
 import '../features/authentication/application/use_cases/login_use_case.dart';
 import '../features/authentication/domain/entities/auth_flow_models.dart';
 import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
@@ -186,6 +188,9 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
 
   return LoginScreen(
     loginUseCase: repository == null ? null : LoginUseCase(repository),
+    googleLoginUseCase: repository == null
+        ? null
+        : GoogleLoginUseCase(repository, PlatformGoogleIdTokenProvider()),
     onVerificationRequired: repository == null
         ? null
         : (email) async {

@@ -7,6 +7,10 @@ abstract interface class AuthenticationRepository {
     required String password,
   });
 
+  /// Signs in (or creates / links a traveler account) with a Google ID token.
+  /// The backend verifies the token; the app only forwards it.
+  Future<LoginResult> loginWithGoogle({required String idToken});
+
   /// Creates an unverified traveler account and emails a verification code.
   Future<AuthFlowResult<OtpChallenge>> register({
     required String fullName,
