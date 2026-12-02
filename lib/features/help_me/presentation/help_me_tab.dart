@@ -15,6 +15,7 @@ import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
+import 'widgets/help_tracking.dart';
 import 'widgets/help_location_picker.dart';
 
 String _explain(Object error) {
@@ -48,7 +49,8 @@ final class HelpMeTab extends StatelessWidget {
       child: Scaffold(
         appBar: soloHeroAppBar(
           title: 'HelpMe',
-          subtitle: 'A nearby SoloMate user to assist you, whenever you need it.',
+          subtitle:
+              'A nearby SoloMate user to assist you, whenever you need it.',
           actions: [
             IconButton(
               tooltip: 'Emergency numbers',
@@ -194,8 +196,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
                 const OutcomeBanner(
                   key: Key('help_cancelled_banner'),
                   title: 'Request Cancelled',
-                  message:
-                      'Your help request has been cancelled. You can ask again any time.',
+                  message: 'Your help request has been cancelled. You can ask again any time.',
                   icon: Icons.close,
                   color: Color(0xFFB3261E),
                 ),
@@ -203,8 +204,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
                 const OutcomeBanner(
                   key: Key('help_completed_banner'),
                   title: 'Help Request Completed!',
-                  message:
-                      'Your help request has been completed. Thank you for using SoloMate HelpMe.',
+                  message: 'Your help request has been completed. Thank you for using SoloMate HelpMe.',
                 ),
               if (past.first.status == HelpStatus.unfulfilled ||
                   past.first.status == HelpStatus.expired)
@@ -628,6 +628,12 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                   ),
                   subtitle: Text('SoloMate Helper - ${assignment.statusLabel}'),
                 ),
+                if (request.status == HelpStatus.onTheWay)
+                  HelperTrackingCard(
+                    key: ValueKey('track_${assignment.assignmentId}'),
+                    repository: widget.repository,
+                    assignment: assignment,
+                  ),
               ],
               const SizedBox(height: SoloSpacing.sm),
               const Text(
@@ -900,7 +906,8 @@ final class _HelperViewState extends State<_HelperView>
                             () => widget.repository.setAvailability(
                               available,
                               isAvailable: false,
-                              location: _location ??
+                              location:
+                                  _location ??
                                   HelpLocation.chosen(TripAnchor.all.first),
                               shareLocation: false,
                             ),
@@ -1056,6 +1063,12 @@ final class _HelperViewState extends State<_HelperView>
                 ),
               ],
             ),
+            if (assignment.status == 2)
+              HelperLocationSharing(
+                key: ValueKey('share_${assignment.assignmentId}'),
+                repository: widget.repository,
+                assignment: assignment,
+              ),
             if (assignment.status == 3)
               const Padding(
                 padding: EdgeInsets.only(top: SoloSpacing.sm),

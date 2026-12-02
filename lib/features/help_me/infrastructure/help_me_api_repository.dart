@@ -279,6 +279,58 @@ final class HelpMeApiRepository {
     );
   }
 
+  /// Helper: publishes the device position while the assignment is on the
+  /// way. The server rejects it once the assignment has moved on.
+  Future<void> publishTracking({
+    required String assignmentId,
+    required double latitude,
+    required double longitude,
+    double? accuracyMeters,
+    double? headingDegrees,
+    int? remainingMeters,
+    int? remainingSeconds,
+  }) async {
+    await _api.request(
+      ApiMethod.put,
+      ['v1', 'assignments', assignmentId, 'tracking'],
+      body: {
+        'latitude': latitude,
+        'longitude': longitude,
+        'accuracyMeters': ?accuracyMeters,
+        'headingDegrees': ?headingDegrees,
+        'remainingMeters': ?remainingMeters,
+        'remainingSeconds': ?remainingSeconds,
+      },
+    );
+  }
+
+  /// Helper or requester: the latest position while the helper is on the way.
+  Future<HelpTracking> tracking(String assignmentId) async {
+    final json = Json.map(
+      await _api.request(ApiMethod.get, [
+        'v1',
+        'assignments',
+        assignmentId,
+        'tracking',
+      ]),
+    );
+
+    return HelpTracking(
+      active: Json.boolean(json, 'active'),
+      status: Json.text(json, 'status'),
+      latitude: _num(json['latitude']),
+      longitude: _num(json['longitude']),
+      updatedAt: Json.date(json, 'updatedAt'),
+      isStale: Json.boolean(json, 'isStale'),
+      remainingMeters: Json.integerOrNull(json, 'remainingMeters'),
+      remainingSeconds: Json.integerOrNull(json, 'remainingSeconds'),
+      estimatedArrival: Json.date(json, 'estimatedArrivalUtc'),
+      routePolyline: Json.stringOrNull(json, 'routePolyline'),
+    );
+  }
+
+  static double? _num(Object? value) => value is num ? value.toDouble() : null;
+
   Future<void> withdraw(HelpAssignment assignment, {String? reason}) async {
     await _api.request(
       ApiMethod.post,
