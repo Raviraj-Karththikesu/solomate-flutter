@@ -162,6 +162,11 @@ final class ChatMessage {
     this.deliveredAt,
     this.readAt,
     this.editedAt,
+    this.latitude,
+    this.longitude,
+    this.locationLabel,
+    this.contactName,
+    this.contactPhone,
   });
 
   final String messageId;
@@ -169,6 +174,17 @@ final class ChatMessage {
   final String senderId;
   final int sequence;
   final String kind;
+
+  /// A shared location pin (kind `Location`); fixed once sent.
+  final double? latitude;
+  final double? longitude;
+  final String? locationLabel;
+
+  /// A shared contact (kind `Contact`).
+  final String? contactName;
+  final String? contactPhone;
+
+  bool get hasLocation => latitude != null && longitude != null;
   final String? text;
   final String? replyToMessageId;
   final DateTime sentAt;
