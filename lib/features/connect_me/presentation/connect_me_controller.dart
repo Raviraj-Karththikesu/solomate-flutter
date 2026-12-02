@@ -1,0 +1,324 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/errors/api_failure.dart';
+import '../../../shared/state/loadable.dart';
+import '../domain/connect_models.dart';
+import '../infrastructure/connect_me_api_repository.dart';
+import 'widgets/traveler_card.dart';
+
+/// How the signed-in traveler stands with another traveler.
+enum TravelerRelation { none, requestSent, requestReceived, connected }
+
+/// Live Connect Me data for the redesigned screens. It reads and changes
+/// everything through [ConnectMeApiRepository] (the backend is the source of
+/// truth); nothing here is invented. Screens that find no controller in scope
+/// keep showing their preview data.
+final class ConnectMeController extends ChangeNotifier {
+  ConnectMeController({required this.repository, required this.myUserId});
+
+  final ConnectMeApiRepository repository;
+  final String myUserId;
+
+  List<TravelerCardData> travelers = const [];
+  List<ConnectionRequest> _requests = const [];
+  List<Connection> connections = const [];
+  List<ChatConversation> chats = const [];
+  final Map<String, TravelerCardData> _known = {};
+
+  ApiFailure? failure;
+  bool loading = true;
+  String _search = '';
+  Timer? _poll;
+  bool _disposed = false;
+  int _generation = 0;
+
+  List<ConnectionRequest> get receivedRequests => _requests
+      .where((r) => r.isPending && r.recipientId == myUserId)
+      .toList(growable: false);
+
+  List<ConnectionRequest> get sentRequests => _requests
+      .where((r) => r.isPending && r.senderId == myUserId)
+      .toList(growable: false);
+
+  int get unreadMessages => chats.fold(0, (sum, c) => sum + c.unreadCount);
+
+  void start() {
+    refresh();
+    _poll ??= Timer.periodic(const Duration(seconds: 10), (_) => refresh());
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> search(String text) {
+    _search = text.trim();
+
+    return refresh();
+  }
+
+  Future<void> refresh() async {
+    final generation = ++_generation;
+
+    try {
+      final results = await Future.wait<Object>([
+        repository.travelers(search: _search),
+        repository.requests(),
+        repository.connections(),
+        repository.inbox(),
+      ]);
+      if (_disposed || generation != _generation) return;
+
+      final page = results[0] as TravelerPage;
+      _requests = results[1] as List<ConnectionRequest>;
+      connections = results[2] as List<Connection>;
+      chats = results[3] as List<ChatConversation>;
+
+      travelers = [
+        for (final t in page.travelers)
+          _remember(
+            _card(
+              id: t.userId,
+              name: t.fullName,
+              country: t.country,
+              interests: t.interests,
+              match: t.matchPercentage,
+              verified: t.emailVerified,
+            ),
+          ),
+      ];
+      failure = null;
+    } on Object catch (error) {
+      if (_disposed || generation != _generation) return;
+      failure = failureOf(error);
+    }
+
+    loading = false;
+    _notify();
+  }
+
+  TravelerCardData _remember(TravelerCardData card) {
+    final id = card.id;
+    if (id != null) _known[id] = card;
+
+    return card;
+  }
+
+  static TravelerCardData _card({
+    required String id,
+    required String name,
+    String? country,
+    List<String> interests = const [],
+    int? match,
+    bool verified = false,
+    String? bio,
+  }) {
+    return TravelerCardData(
+      id: id,
+      name: name,
+      subtitle: country == null || country.isEmpty
+          ? 'Solo Traveler'
+          : '${_countryName(country)} | Solo Traveler',
+      interests: interests,
+      isVerified: verified,
+      biography: bio,
+      tripMatchPercentage: match,
+    );
+  }
+
+  static const _countries = {
+    'LK': 'Sri Lanka',
+    'IN': 'India',
+    'GB': 'United Kingdom',
+    'US': 'United States',
+    'AU': 'Australia',
+    'DE': 'Germany',
+    'FR': 'France',
+    'CA': 'Canada',
+    'SG': 'Singapore',
+    'MV': 'Maldives',
+    'JP': 'Japan',
+    'AE': 'United Arab Emirates',
+    'NL': 'Netherlands',
+    'IT': 'Italy',
+    'ES': 'Spain',
+    'NZ': 'New Zealand',
+    'CN': 'China',
+    'PK': 'Pakistan',
+    'BD': 'Bangladesh',
+    'NP': 'Nepal',
+  };
+
+  static String _countryName(String code) =>
+      _countries[code.trim().toUpperCase()] ?? code;
+
+  /// A card for any traveler we know of, from discovery or from the lists.
+  TravelerCardData cardFor(String id, String name) =>
+      _known[id] ?? _card(id: id, name: name);
+
+  /// The full profile (adds the biography) for the details screen.
+  Future<TravelerCardData> profile(TravelerCardData card) async {
+    final id = card.id;
+    if (id == null) return card;
+
+    try {
+      final p = await repository.traveler(id);
+
+      return _remember(
+        _card(
+          id: p.userId,
+          name: p.fullName,
+          country: p.country,
+          interests: p.interests,
+          match: p.matchPercentage,
+          verified: p.emailVerified,
+          bio: p.bio,
+        ),
+      );
+    } on Object {
+      return card;
+    }
+  }
+
+  // ---- Relations -----------------------------------------------------------
+
+  TravelerRelation relationOf(String travelerId) {
+    if (connections.any((c) => c.travelerId == travelerId)) {
+      return TravelerRelation.connected;
+    }
+    if (sentRequests.any((r) => r.recipientId == travelerId)) {
+      return TravelerRelation.requestSent;
+    }
+    if (receivedRequests.any((r) => r.senderId == travelerId)) {
+      return TravelerRelation.requestReceived;
+    }
+
+    return TravelerRelation.none;
+  }
+
+  String? connectionIdFor(String travelerId) {
+    for (final c in connections) {
+      if (c.travelerId == travelerId) return c.connectionId;
+    }
+    for (final c in chats) {
+      if (c.travelerId == travelerId) return c.connectionId;
+    }
+
+    return null;
+  }
+
+  ChatConversation? chatFor(String travelerId) {
+    for (final c in chats) {
+      if (c.travelerId == travelerId) return c;
+    }
+
+    return null;
+  }
+
+  ConnectionRequest? _receivedFrom(String travelerId) {
+    for (final r in receivedRequests) {
+      if (r.senderId == travelerId) return r;
+    }
+
+    return null;
+  }
+
+  ConnectionRequest? _sentTo(String travelerId) {
+    for (final r in sentRequests) {
+      if (r.recipientId == travelerId) return r;
+    }
+
+    return null;
+  }
+
+  // ---- Actions (each one refreshes from the server) -------------------------
+
+  Future<void> _then(Future<void> Function() action) async {
+    await action();
+    await refresh();
+  }
+
+  Future<void> sendRequest(String travelerId) =>
+      _then(() => repository.sendRequest(travelerId));
+
+  Future<void> cancelRequestTo(String travelerId) => _then(() async {
+    final request = _sentTo(travelerId);
+    if (request != null) await repository.cancelRequest(request);
+  });
+
+  Future<void> accept(String travelerId) => _then(() async {
+    final request = _receivedFrom(travelerId);
+    if (request != null) await repository.accept(request);
+  });
+
+  Future<void> decline(String travelerId) => _then(() async {
+    final request = _receivedFrom(travelerId);
+    if (request != null) await repository.decline(request);
+  });
+
+  Future<void> block(String travelerId) =>
+      _then(() => repository.block(travelerId));
+
+  Future<void> report(String travelerId, String category) => _then(
+    () => repository.report(travelerId: travelerId, category: category),
+  );
+
+  Future<void> disconnect(String travelerId) => _then(() async {
+    final id = connectionIdFor(travelerId);
+    if (id != null) await repository.disconnect(id);
+  });
+
+  Future<void> setMuted(ChatConversation chat, bool muted) =>
+      _then(() => repository.setPreferences(chat, muted: muted));
+
+  Future<void> clearChat(ChatConversation chat) =>
+      _then(() => repository.clearChat(chat));
+
+  Future<void> deleteChat(ChatConversation chat) =>
+      _then(() => repository.deleteChat(chat));
+
+  /// A clear sentence for a failed action.
+  static String explain(Object error) {
+    final failure = failureOf(error);
+
+    return switch (failure.kind) {
+      ApiErrorKind.forbidden => 'This is not allowed right now (the connection may have ended or one of you blocked the other).',
+      ApiErrorKind.conflict => 'This changed in the meantime. It has been refreshed; please try again.',
+      _ => failure.userMessage,
+    };
+  }
+}
+
+/// A page route that keeps the live controller in scope (pushed routes sit
+/// below the navigator, outside the scope the Connect Me home provides).
+Route<T> connectMeRoute<T>(BuildContext context, WidgetBuilder builder) {
+  final live = ConnectMeScope.maybeOf(context);
+
+  return MaterialPageRoute<T>(
+    builder: (inner) => live == null
+        ? builder(inner)
+        : ConnectMeScope(controller: live, child: builder(inner)),
+  );
+}
+
+/// Makes the live controller available to the redesigned screens.
+final class ConnectMeScope extends InheritedNotifier<ConnectMeController> {
+  const ConnectMeScope({
+    super.key,
+    required ConnectMeController controller,
+    required super.child,
+  }) : super(notifier: controller);
+
+  /// The live controller, or null when the screens run on preview data.
+  static ConnectMeController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ConnectMeScope>()?.notifier;
+}

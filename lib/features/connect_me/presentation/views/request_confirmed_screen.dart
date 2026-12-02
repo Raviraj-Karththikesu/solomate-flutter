@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'chat_conversation_screen.dart';
 
@@ -555,8 +556,9 @@ class RequestConfirmedScreen extends StatelessWidget {
                                 child: FilledButton.icon(
                                   onPressed: () {
                                     Navigator.of(context).push<void>(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => ChatConversationScreen(
+                                      connectMeRoute<void>(
+                                        context,
+                                        (_) => ChatConversationScreen(
                                           traveler: traveler,
                                         ),
                                       ),
@@ -586,8 +588,9 @@ class RequestConfirmedScreen extends StatelessWidget {
                                 child: OutlinedButton.icon(
                                   onPressed: () {
                                     Navigator.of(context).push<void>(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => TravelerDetailsScreen(
+                                      connectMeRoute<void>(
+                                        context,
+                                        (_) => TravelerDetailsScreen(
                                           traveler: traveler,
                                           isConnected: true,
                                         ),

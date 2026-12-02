@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 
 class RequestSentScreen extends StatelessWidget {
@@ -318,21 +319,24 @@ class RequestSentScreen extends StatelessWidget {
     );
   }
 
-  Widget _notificationCard() {
+  Widget _notificationCard({bool live = false}) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: sage,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.info_outline_rounded, color: forest, size: 27),
-          SizedBox(width: 10),
+          const Icon(Icons.info_outline_rounded, color: forest, size: 27),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Preview only: your request is pending. '
-              'Response notifications are not active yet.',
+              live
+                  ? 'Your request is pending. You can cancel it any time; '
+                        'once they accept, you can chat.'
+                  : 'Preview only: your request is pending. '
+                        'Response notifications are not active yet.',
               style: TextStyle(
                 color: forest,
                 fontSize: 14,
@@ -489,8 +493,12 @@ class RequestSentScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
-                                    const TextSpan(
-                                      text: ' is pending in this preview.',
+                                    TextSpan(
+                                      text:
+                                          ConnectMeScope.maybeOf(context) ==
+                                              null
+                                          ? ' is pending in this preview.'
+                                          : ' is waiting for their answer.',
                                     ),
                                   ],
                                 ),

@@ -64,6 +64,8 @@ flutter:
     - assets/authentication/
     - assets/branding/logo/
     - assets/images/home/
+    - assets/images/connect_me/
+    - assets/images/connect_me/travelers/
     - assets/onboarding/
     - assets/help_me/headers/
     - assets/help_me/emergency/

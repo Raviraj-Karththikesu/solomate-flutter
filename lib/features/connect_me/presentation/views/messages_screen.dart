@@ -7,6 +7,7 @@ const _background = Color(0xFFFAFAF8);
 
 class MessageChatItem {
   const MessageChatItem({
+    this.id,
     required this.name,
     required this.photo,
     required this.lastMessage,
@@ -18,6 +19,8 @@ class MessageChatItem {
     this.interests,
   });
 
+  /// The traveler's account id for live items; null for preview fixtures.
+  final String? id;
   final String name;
   final String photo;
   final String lastMessage;
@@ -27,6 +30,14 @@ class MessageChatItem {
   final bool isMuted;
   final String? subtitle;
   final List<String>? interests;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessageChatItem && id != null && id == other.id);
+
+  @override
+  int get hashCode => id?.hashCode ?? identityHashCode(this);
 }
 
 class MessagesScreen extends StatefulWidget {
