@@ -33,7 +33,8 @@ final class ConnectMeTab extends StatelessWidget {
       child: Scaffold(
         appBar: soloHeroAppBar(
           title: 'Connect Me',
-          subtitle: 'Find like-minded travelers, plan together and explore safely.',
+          subtitle:
+              'Find like-minded travelers, plan together and explore safely.',
           actions: [
             IconButton(
               tooltip: 'Blocked travelers',
@@ -325,13 +326,18 @@ final class _DiscoverViewState extends State<_DiscoverView>
                         ),
                         if (traveler.emailVerified) ...[
                           const SizedBox(width: 4),
-                          const Icon(Icons.verified, size: 16, color: Colors.blue),
+                          const Icon(
+                            Icons.verified,
+                            size: 16,
+                            color: Colors.blue,
+                          ),
                         ],
                       ],
                     ),
                     if (traveler.country != null)
                       Text(
-                        '${flagFor(traveler.country)} ${traveler.country!}'.trim(),
+                        '${flagFor(traveler.country)} ${traveler.country!}'
+                            .trim(),
                         style: const TextStyle(color: SoloPalette.mutedText),
                       ),
                     const SizedBox(height: SoloSpacing.xs),
@@ -525,36 +531,55 @@ final class _RequestsViewState extends State<_RequestsView>
             if (received.isEmpty) const _Hint('No requests waiting for you.'),
             for (final request in received)
               Card(
-                child: ListTile(
-                  leading: TravelerAvatar(name: request.senderName),
-                  title: Text(request.senderName),
-                  subtitle: const Text('Wants to connect with you'),
-                  trailing: _busyId == request.requestId
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Decline',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => _act(
-                                request,
-                                () => repository.decline(request),
-                                'Request declined.',
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: TravelerAvatar(name: request.senderName),
+                      title: Text(request.senderName),
+                      subtitle: const Text('Wants to connect with you'),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: _busyId == request.requestId
+                          ? const SizedBox(
+                              height: 40,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
                               ),
+                            )
+                          : Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    key: Key('decline_${request.requestId}'),
+                                    icon: const Icon(Icons.close),
+                                    label: const Text('Decline'),
+                                    onPressed: () => _act(
+                                      request,
+                                      () => repository.decline(request),
+                                      'Request declined.',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    key: Key('accept_${request.requestId}'),
+                                    icon: const Icon(Icons.check),
+                                    label: const Text('Accept'),
+                                    onPressed: () => _accept(request),
+                                  ),
+                                ),
+                              ],
                             ),
-                            IconButton.filled(
-                              key: Key('accept_${request.requestId}'),
-                              tooltip: 'Accept',
-                              icon: const Icon(Icons.check),
-                              onPressed: () => _accept(request),
-                            ),
-                          ],
-                        ),
+                    ),
+                  ],
                 ),
               ),
             _section(context, 'Sent'),
