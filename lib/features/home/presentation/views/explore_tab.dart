@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../shared/state/loadable.dart';
+import '../../../local_lens/infrastructure/local_lens_api_repository.dart';
+import '../../../local_lens/presentation/local_lens_view.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../application/destination_catalog.dart';
 import '../../application/saved_places_store.dart';
@@ -17,6 +19,7 @@ final class ExploreTab extends StatefulWidget {
     required this.saved,
     required this.onOpenDestination,
     this.districtRequest,
+    this.localLens,
   });
 
   final DestinationCatalog catalog;
@@ -25,6 +28,9 @@ final class ExploreTab extends StatefulWidget {
 
   /// A district name chosen elsewhere (Home search); applied when it changes.
   final ValueNotifier<String?>? districtRequest;
+
+  /// When set, Explore offers a "Local Lens" view of local experiences.
+  final LocalLensApiRepository? localLens;
 
   @override
   State<ExploreTab> createState() => _ExploreTabState();
@@ -37,6 +43,7 @@ final class _ExploreTabState extends State<ExploreTab> {
   );
   final _query = TextEditingController();
   String? _district;
+  bool _showLens = false;
 
   @override
   void initState() {
@@ -74,131 +81,163 @@ final class _ExploreTabState extends State<ExploreTab> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
               'Explore',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              key: const Key('explore_search'),
-              controller: _query,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: 'Search destinations',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(_query.clear),
-                      ),
+          if (widget.localLens != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SegmentedButton<bool>(
+                key: const Key('explore_mode'),
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.place_outlined),
+                    label: Text('Destinations'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.local_activity_outlined),
+                    label: Text('Local Lens'),
+                  ),
+                ],
+                selected: {_showLens},
+                onSelectionChanged: (value) =>
+                    setState(() => _showLens = value.first),
               ),
             ),
-          ),
-          ListenableBuilder(
-            listenable: _districts,
-            builder: (context, _) {
-              final districts = _districts.data ?? const <CatalogueItem>[];
+          if (_showLens && widget.localLens != null)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: LocalLensView(repository: widget.localLens!),
+              ),
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: TextField(
+                key: const Key('explore_search'),
+                controller: _query,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'Search destinations',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _query.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_query.clear),
+                        ),
+                ),
+              ),
+            ),
+            ListenableBuilder(
+              listenable: _districts,
+              builder: (context, _) {
+                final districts = _districts.data ?? const <CatalogueItem>[];
 
-              return SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        key: const Key('explore_chip_all'),
-                        label: const Text('All'),
-                        selected: _district == null,
-                        onSelected: (_) => setState(() => _district = null),
-                      ),
-                    ),
-                    for (final d in districts)
+                return SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          key: Key('explore_chip_${d.id}'),
-                          label: Text(d.name),
-                          selected: _district == d.name,
-                          onSelected: (_) => setState(() => _district = d.name),
+                          key: const Key('explore_chip_all'),
+                          label: const Text('All'),
+                          selected: _district == null,
+                          onSelected: (_) => setState(() => _district = null),
                         ),
                       ),
-                  ],
-                ),
-              );
-            },
-          ),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: _all,
-              builder: (context, _) {
-                final data = _all.data;
-
-                if (data == null) {
-                  if (_all.failure != null) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Destinations could not load.'),
-                          TextButton(
-                            key: const Key('explore_retry'),
-                            onPressed: _all.load,
-                            child: const Text('Retry'),
+                      for (final d in districts)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            key: Key('explore_chip_${d.id}'),
+                            label: Text(d.name),
+                            selected: _district == d.name,
+                            onSelected: (_) =>
+                                setState(() => _district = d.name),
                           ),
-                        ],
-                      ),
-                    );
-                  }
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final needle = _query.text.trim().toLowerCase();
-                final shown = [
-                  for (final d in data)
-                    if ((_district == null || d.districtName == _district) &&
-                        (needle.isEmpty ||
-                            d.name.toLowerCase().contains(needle) ||
-                            d.districtName.toLowerCase().contains(needle)))
-                      d,
-                ];
-
-                if (shown.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No destinations match. Try another district or search.',
-                        key: Key('explore_empty'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  );
-                }
-
-                return RefreshIndicator(
-                  onRefresh: _all.load,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                    itemCount: shown.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) => DestinationCard(
-                      destination: shown[index],
-                      store: widget.saved,
-                      height: 200,
-                      onTap: () => widget.onOpenDestination(shown[index]),
-                    ),
+                        ),
+                    ],
                   ),
                 );
               },
             ),
-          ),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _all,
+                builder: (context, _) {
+                  final data = _all.data;
+
+                  if (data == null) {
+                    if (_all.failure != null) {
+                      return Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Destinations could not load.'),
+                            TextButton(
+                              key: const Key('explore_retry'),
+                              onPressed: _all.load,
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final needle = _query.text.trim().toLowerCase();
+                  final shown = [
+                    for (final d in data)
+                      if ((_district == null || d.districtName == _district) &&
+                          (needle.isEmpty ||
+                              d.name.toLowerCase().contains(needle) ||
+                              d.districtName.toLowerCase().contains(needle)))
+                        d,
+                  ];
+
+                  if (shown.isEmpty) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'No destinations match. Try another district or search.',
+                          key: Key('explore_empty'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    );
+                  }
+
+                  return RefreshIndicator(
+                    onRefresh: _all.load,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                      itemCount: shown.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (context, index) => DestinationCard(
+                        destination: shown[index],
+                        store: widget.saved,
+                        height: 200,
+                        onTap: () => widget.onOpenDestination(shown[index]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -224,10 +263,14 @@ final class DestinationDetailScreen extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final facts = <(IconData, String)>[
       (Icons.place_outlined, destination.districtName),
-      if (attraction.openingHours != null && attraction.openingHours!.isNotEmpty)
+      if (attraction.openingHours != null &&
+          attraction.openingHours!.isNotEmpty)
         (Icons.schedule, attraction.openingHours!),
       if (attraction.defaultVisitMinutes != null)
-        (Icons.timer_outlined, 'Typical visit: ${attraction.defaultVisitMinutes} min'),
+        (
+          Icons.timer_outlined,
+          'Typical visit: ${attraction.defaultVisitMinutes} min',
+        ),
     ];
 
     return Scaffold(
@@ -258,9 +301,8 @@ final class DestinationDetailScreen extends StatelessWidget {
                   Text(
                     destination.name,
                     key: const Key('destination_title'),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
                   for (final fact in facts)

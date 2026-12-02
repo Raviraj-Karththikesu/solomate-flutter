@@ -12,6 +12,7 @@ import '../features/connect_me/presentation/connect_me_tab.dart';
 import '../features/help_me/infrastructure/help_me_api_repository.dart';
 import '../features/help_me/presentation/help_me_tab.dart';
 import '../features/home/application/destination_catalog.dart';
+import '../features/local_lens/infrastructure/local_lens_api_repository.dart';
 import '../features/home/application/saved_places_store.dart';
 import '../features/home/application/use_cases/get_home_dashboard.dart';
 import '../features/home/infrastructure/repositories/home_dashboard_api_repository.dart';
@@ -78,6 +79,7 @@ final class _SoloShellState extends State<SoloShell> {
   late TripPlanningApiRepository _trips;
   late ConnectMeApiRepository _connect;
   late HelpMeApiRepository _help;
+  late LocalLensApiRepository _localLens;
   late NotificationsApiRepository _notifications;
   late ProfileCollectionsApiRepository _collections;
   late DestinationCatalog _catalog;
@@ -101,6 +103,7 @@ final class _SoloShellState extends State<SoloShell> {
     _trips = TripPlanningApiRepository(api);
     _connect = ConnectMeApiRepository(api);
     _help = HelpMeApiRepository(api);
+    _localLens = LocalLensApiRepository(api);
     _notifications = NotificationsApiRepository(api);
     _collections = ProfileCollectionsApiRepository(api);
     _catalog = DestinationCatalog(_trips);
@@ -291,6 +294,7 @@ final class _SoloShellState extends State<SoloShell> {
           saved: _saved,
           onOpenDestination: _openDestination,
           districtRequest: _districtRequest,
+          localLens: _localLens,
         );
       case SoloRoutes.tripPlanning:
         return TripsTab(repository: _trips);

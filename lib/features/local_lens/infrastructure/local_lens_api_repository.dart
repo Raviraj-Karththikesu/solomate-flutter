@@ -1,0 +1,78 @@
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_transport.dart';
+import '../../../shared/api/json_reader.dart';
+import '../domain/local_lens_models.dart';
+
+/// Local Lens over the shared protected [ApiClient] (traveler role, read-only).
+final class LocalLensApiRepository {
+  const LocalLensApiRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<List<LocalLensCategory>> categories() async {
+    final body = await _api.request(ApiMethod.get, const [
+      'v1',
+      'local-lens',
+      'categories',
+    ]);
+
+    return Json.listOf(
+      body,
+      (json) => LocalLensCategory(
+        slug: Json.string(json, 'slug'),
+        name: Json.string(json, 'name'),
+      ),
+    );
+  }
+
+  Future<LocalLensPage> listings({
+    String? categorySlug,
+    String? search,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final query = <String, String>{
+      'page': '$page',
+      'pageSize': '$pageSize',
+      if (categorySlug != null && categorySlug.isNotEmpty)
+        'category': categorySlug,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+    };
+
+    final json = Json.map(
+      await _api.request(ApiMethod.get, const [
+        'v1',
+        'local-lens',
+        'listings',
+      ], query: query),
+    );
+
+    return LocalLensPage(
+      items: Json.listOf(json['items'], _listing),
+      page: Json.integer(json, 'page', fallback: page),
+      pageSize: Json.integer(json, 'pageSize', fallback: pageSize),
+      total: Json.integer(json, 'total'),
+    );
+  }
+
+  Future<LocalLensListing> listing(String id) async => _listing(
+    Json.map(
+      await _api.request(ApiMethod.get, ['v1', 'local-lens', 'listings', id]),
+    ),
+  );
+
+  static LocalLensListing _listing(Map<String, Object?> json) =>
+      LocalLensListing(
+        id: Json.string(json, 'listingId'),
+        title: Json.string(json, 'title'),
+        description: Json.stringOrNull(json, 'description'),
+        listingType: Json.text(json, 'listingType'),
+        categoryName: Json.text(json, 'categoryName'),
+        categorySlug: Json.text(json, 'categorySlug'),
+        businessName: Json.text(json, 'businessName'),
+        locationLabel: Json.stringOrNull(json, 'locationLabel'),
+        priceMin: Json.number(json, 'priceMin'),
+        priceMax: Json.number(json, 'priceMax'),
+        currencyCode: Json.stringOrNull(json, 'currencyCode'),
+      );
+}
