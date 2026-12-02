@@ -314,6 +314,30 @@ final class ConnectMeApiRepository {
     );
   }
 
+  /// Shares one of the sender's own saved trips. The server builds the
+  /// read-only snapshot, so only the trip id is sent.
+  Future<ChatMessage> sendTripShare({
+    required String connectionId,
+    required String tripId,
+    String? clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'TripShare',
+            'tripId': tripId,
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
   /// Sends one contact card.
   Future<ChatMessage> sendContact({
     required String connectionId,
@@ -446,7 +470,34 @@ final class ConnectMeApiRepository {
     locationLabel: _locationText(json, 'label'),
     contactName: _contactText(json, 'displayName'),
     contactPhone: _contactText(json, 'phoneNumber'),
+    tripShare: _tripShare(json['tripShare']),
   );
+
+  static SharedTrip? _tripShare(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+
+    return SharedTrip(
+      tripId: Json.text(raw, 'tripId'),
+      title: Json.text(raw, 'title'),
+      districtName: Json.stringOrNull(raw, 'districtName'),
+      startDate: Json.text(raw, 'startDate'),
+      endDate: Json.text(raw, 'endDate'),
+      placeCount: Json.integer(raw, 'placeCount'),
+      days: Json.listOf(raw['days'], (day) {
+        return SharedTripDay(
+          dayNumber: Json.integer(day, 'dayNumber'),
+          date: Json.text(day, 'date'),
+          places: Json.listOf(day['places'], (place) {
+            return SharedTripPlace(
+              name: Json.text(place, 'name'),
+              visitMinutes: Json.integer(place, 'visitMinutes'),
+              arrival: Json.date(place, 'plannedArrivalUtc'),
+            );
+          }),
+        );
+      }),
+    );
+  }
 
   static double? _locationPart(Map<String, Object?> json, String key) {
     final location = json['location'];

@@ -1,4 +1,5 @@
 import 'traveler_details_screen.dart';
+import 'shared_trip_screen.dart';
 
 import 'dart:async';
 
@@ -14,6 +15,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../../shared/api/uuid.dart';
 import '../../../help_me/infrastructure/device_location.dart';
+import '../../../trip_planning/domain/trip_models.dart';
 import '../../domain/connect_models.dart';
 import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
@@ -44,12 +46,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       double? lat,
       double? lng,
       String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
     })
   >
   _messages = [];
 
   // Live mode (a signed-in session with a real connection). Without it the
   // screen keeps its local preview behaviour.
+  final Map<String, SharedTrip> _sharedTrips = {};
   ConnectMeController? _live;
   String? _connectionId;
   ConnectMeRealtime? _realtime;
@@ -112,6 +118,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       if (!mounted) return;
       latest.sort((a, b) => a.sequence.compareTo(b.sequence));
 
+      _sharedTrips
+        ..clear()
+        ..addEntries([
+          for (final m in latest)
+            if (m.tripShare != null) MapEntry(m.messageId, m.tripShare!),
+        ]);
+
       final mapped = [
         for (final m in latest)
           if (!m.isDeleted)
@@ -119,6 +132,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               text: switch (m.kind) {
                 'Location' => m.locationLabel ?? 'Shared location',
                 'Contact' => m.contactName ?? 'Shared contact',
+                'TripShare' => m.tripShare?.title ?? 'Shared trip plan',
                 'Image' => 'Photo',
                 'Pdf' => 'Document',
                 _ => m.text ?? 'Message',
@@ -130,6 +144,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               lat: m.latitude,
               lng: m.longitude,
               phone: m.contactPhone,
+              tripTitle: m.tripShare?.title,
+              tripMeta: m.tripShare == null
+                  ? null
+                  : '${m.tripShare!.dates} · ${m.tripShare!.placeCount} ${m.tripShare!.placeCount == 1 ? 'place' : 'places'}',
+              messageId: m.messageId,
             ),
       ];
 
@@ -564,6 +583,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         lat: null,
         lng: null,
         phone: null,
+        tripTitle: null,
+        tripMeta: null,
+        messageId: '',
       ));
       _controller.clear();
     });
@@ -1204,6 +1226,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       double? lat,
       double? lng,
       String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
     })
     m,
   ) {
@@ -1250,6 +1275,58 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ],
           ),
         ),
+      );
+    }
+
+    if (m.kind == 'TripShare' && m.tripTitle != null) {
+      return Column(
+        key: const Key('chat_trip_card'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.luggage_outlined, color: Color(0xFF075C2C)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  m.tripTitle!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (m.tripMeta != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 32),
+              child: Text(
+                m.tripMeta!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF53645A)),
+              ),
+            ),
+          const SizedBox(height: 6),
+          OutlinedButton(
+            key: const Key('chat_trip_view'),
+            onPressed: () {
+              final trip = _sharedTrips[m.messageId];
+              if (trip == null) return;
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => SharedTripScreen(
+                    trip: trip,
+                    sharedBy: m.mine ? null : widget.traveler.name,
+                  ),
+                ),
+              );
+            },
+            child: const Text('View Plan'),
+          ),
+        ],
       );
     }
 
@@ -1331,6 +1408,206 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     DeviceLocationProblem.unavailable =>
       'Your location is not available right now.',
   };
+
+  String _tripDate(DateTime d) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  /// Share Trip Plan: My Trips -> choose a saved trip -> preview -> send.
+  /// The server builds the snapshot from the traveler's own trip, so only the
+  /// id travels; a retry reuses the same message id (no duplicate card).
+  Future<void> _shareTrip() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+    final load = live.loadTrips;
+    if (load == null) {
+      _showChatFeedback('Trip plans cannot be shared in this build.');
+      return;
+    }
+
+    List<TripListItem> trips;
+    try {
+      trips = (await load())
+          .where(
+            (t) =>
+                t.status == 'Saved' ||
+                t.status == 'Active' ||
+                t.status == 'Completed',
+          )
+          .toList();
+    } on Object catch (error) {
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      return;
+    }
+    if (!mounted) return;
+    if (trips.isEmpty) {
+      _showChatFeedback('You have no saved trips to share yet.');
+      return;
+    }
+
+    final chosen = await showModalBottomSheet<TripListItem>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  'My Trips',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF073F2C),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final trip in trips)
+                      ListTile(
+                        key: Key('share_trip_${trip.tripId}'),
+                        leading: const Icon(Icons.luggage_outlined),
+                        title: Text(trip.title),
+                        subtitle: Text(
+                          '${_tripDate(trip.startDate)} to '
+                          '${_tripDate(trip.endDate)} · ${trip.totalStops} '
+                          '${trip.totalStops == 1 ? 'place' : 'places'}',
+                        ),
+                        onTap: () => Navigator.of(sheetContext).pop(trip),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share this trip plan?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chosen.title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_tripDate(chosen.startDate)} to '
+                '${_tripDate(chosen.endDate)}\n${chosen.totalStops} '
+                '${chosen.totalStops == 1 ? 'place' : 'places'}',
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'They get a read-only copy of the places and dates. '
+                'Your private notes are not shared.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFD32F2F),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_trip_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendTripShare(
+                          connectionId: connectionId,
+                          tripId: chosen.tripId,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
 
   /// Location attachment: read the position once, preview it, then send it as
   /// a fixed pin. Retrying after a failed send reuses the same message id, so
@@ -1441,6 +1718,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _handleAttachment(String attachmentType) async {
+    if (attachmentType == 'Trip Plan' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareTrip();
+      return;
+    }
+
     if (attachmentType == 'Location' && _live != null) {
       setState(() => _attachmentsOpen = false);
       await _shareLocation();
@@ -1591,13 +1874,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     width: itemWidth,
                     onTap: () => _handleAttachment('Contact'),
                   ),
+                  if (_live != null)
+                    _attachmentOption(
+                      label: 'Trip Plan',
+                      icon: Icons.luggage_rounded,
+                      background: const Color(0xFFD9F3EC),
+                      foreground: const Color(0xFF00785A),
+                      width: itemWidth,
+                      onTap: () => _handleAttachment('Trip Plan'),
+                    ),
                 ],
               );
             },
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Attachment sharing is not available yet.',
+          Text(
+            _live == null
+                ? 'Attachment sharing is not available yet.'
+                : 'You can share your location and a saved trip plan. '
+                      'Photos, files and contacts are not available yet.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),
