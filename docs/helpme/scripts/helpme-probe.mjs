@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+const text = fs.readFileSync('C:/Users/RAVI/Desktop/backend solomate/solomate-backend/.env.local-test-accounts', 'utf8').split(String.fromCharCode(13)).join('');
+const password = /password\s*:\s*(\S+)/.exec(text.split('TRAVELER\n')[1])[1];
+const base = 'https://localhost:7120/api/v1';
+const login = async (e) => (await fetch('https://localhost:7120/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: e, password }) })).json();
+const N = await login('demo.nimali@example.test');
+const call = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { authorization: 'Bearer ' + N.accessToken, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return r.status + ' ' + (await r.text()).slice(0, 400); };
+console.log('mode GET', await call('GET', '/helpers/helping-mode'));
+console.log('avail GET', await call('GET', '/helpers/availability'));
+const mode = JSON.parse((await call('GET', '/helpers/helping-mode')).slice(4));
+console.log('mode PUT', await call('PUT', '/helpers/helping-mode', { enabled: true, expectedVersion: mode.version, idempotencyKey: crypto.randomUUID() }));
+const av = JSON.parse((await call('GET', '/helpers/availability')).slice(4));
+console.log('avail PUT', await call('PUT', '/helpers/availability', { isAvailable: true, latitude: 7.2931, longitude: 80.6395, locationCapturedAt: new Date().toISOString(), locationSharingConsent: true, expectedVersion: av.version, idempotencyKey: crypto.randomUUID() }));
+console.log('skills', await call('GET', '/helpers/skills'));

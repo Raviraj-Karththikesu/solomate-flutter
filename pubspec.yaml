@@ -41,6 +41,7 @@ dependencies:
   google_maps_flutter: ^2.20.0
   web: ^1.1.2
   signalr_netcore: ^1.4.4
+  geolocator: ^14.1.2
 
 dev_dependencies:
   flutter_test:

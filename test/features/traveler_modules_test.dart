@@ -7,6 +7,7 @@ import 'package:solomate_flutter/core/errors/api_failure.dart';
 import 'package:solomate_flutter/core/network/api_client.dart';
 import 'package:solomate_flutter/core/network/api_transport.dart';
 import 'package:solomate_flutter/features/connect_me/infrastructure/connect_me_api_repository.dart';
+import 'package:solomate_flutter/features/help_me/domain/help_location.dart';
 import 'package:solomate_flutter/features/help_me/domain/help_models.dart';
 import 'package:solomate_flutter/features/help_me/infrastructure/help_me_api_repository.dart';
 import 'package:solomate_flutter/features/permissions_notifications/infrastructure/notifications_api_repository.dart';
@@ -335,7 +336,7 @@ void main() {
         categoryCode: 'DIRECTIONS',
         urgency: 'NORMAL',
         details: 'Need directions please.',
-        place: TripAnchor.all.first,
+        location: HelpLocation.chosen(TripAnchor.all.first),
         shareLocation: true,
       );
 
