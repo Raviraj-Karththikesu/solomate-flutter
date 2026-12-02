@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../config/api_config.dart';
 import 'api_transport.dart';
@@ -89,21 +90,45 @@ final class HttpApiTransport implements ApiTransport {
     ApiRequest request,
     Future<void> abortTrigger,
   ) async {
-    final outgoing = http.AbortableRequest(
-      request.method.name.toUpperCase(),
-      request.uri,
-      abortTrigger: abortTrigger,
-    );
+    final http.BaseRequest outgoing;
+    final upload = request.multipart;
 
-    outgoing.followRedirects = false;
-    outgoing.maxRedirects = 0;
+    if (upload != null) {
+      // The multipart boundary and Content-Type are set by the request itself.
+      final multipart = http.AbortableMultipartRequest(
+        request.method.name.toUpperCase(),
+        request.uri,
+        abortTrigger: abortTrigger,
+      );
+      multipart.fields.addAll(upload.fields);
+      multipart.files.add(
+        http.MultipartFile.fromBytes(
+          upload.fileField,
+          upload.bytes,
+          filename: upload.fileName,
+          contentType: MediaType.parse(upload.contentType),
+        ),
+      );
+      multipart.followRedirects = false;
+      multipart.maxRedirects = 0;
+      multipart.headers.addAll(request.headers);
+      outgoing = multipart;
+    } else {
+      final plain = http.AbortableRequest(
+        request.method.name.toUpperCase(),
+        request.uri,
+        abortTrigger: abortTrigger,
+      );
+      plain.followRedirects = false;
+      plain.maxRedirects = 0;
+      plain.headers.addAll(request.headers);
 
-    outgoing.headers.addAll(request.headers);
+      final body = request.body;
 
-    final body = request.body;
-
-    if (body != null) {
-      outgoing.bodyBytes = utf8.encode(body);
+      if (body != null) {
+        plain.bodyBytes = utf8.encode(body);
+      }
+      outgoing = plain;
     }
 
     final response = await _client.send(outgoing);

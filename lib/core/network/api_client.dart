@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../config/api_config.dart';
 import '../errors/api_failure.dart';
@@ -97,6 +98,74 @@ final class ApiClient {
 
     if (status == 204 || status == 205) {
       return null;
+    }
+
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
+    }
+  }
+
+  /// Uploads one file (multipart/form-data) to a protected endpoint and returns the decoded JSON.
+  Future<Object?> upload(
+    List<String> segments, {
+    required Map<String, String> fields,
+    required String fileField,
+    required String fileName,
+    required String contentType,
+    required Uint8List bytes,
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    final config = _config;
+    final transport = _transport;
+
+    if (config == null || transport == null) {
+      throw const ApiFailure(ApiErrorKind.unavailable);
+    }
+
+    final Uri uri;
+
+    try {
+      uri = config.endpoint(segments);
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
+    }
+
+    final request = ApiRequest(
+      method: ApiMethod.post,
+      uri: uri,
+      headers: const {'Accept': 'application/json'},
+      multipart: ApiMultipart(
+        fields: fields,
+        fileField: fileField,
+        fileName: fileName,
+        contentType: contentType,
+        bytes: bytes,
+      ),
+      timeout: timeout,
+    );
+
+    final ApiResponse response;
+
+    try {
+      response = await transport.send(request).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiFailure(ApiErrorKind.timeout);
+    } on ApiFailure {
+      rethrow;
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.transport);
+    }
+
+    final status = response.statusCode;
+
+    if (status < 200 || status >= 300) {
+      throw ApiFailure.fromStatus(
+        status,
+        code: _problemCode(response.body),
+        payload: _decodeOrNull(response.body),
+      );
     }
 
     try {
