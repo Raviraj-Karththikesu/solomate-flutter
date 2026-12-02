@@ -21,6 +21,8 @@ final class LocalLensListing {
     required this.priceMin,
     required this.priceMax,
     required this.currencyCode,
+    this.attractionId,
+    this.imageMediaId,
   });
 
   final String id;
@@ -34,6 +36,12 @@ final class LocalLensListing {
   final double? priceMin;
   final double? priceMax;
   final String? currencyCode;
+
+  /// The catalogue place (Trip Planning attraction) this content belongs to.
+  final String? attractionId;
+
+  /// The listing's first image, when it has one.
+  final String? imageMediaId;
 
   /// "LKR 3,500 - 5,000", "From LKR 3,500", or null when no price was given.
   String? get priceLabel {
