@@ -88,7 +88,7 @@ final class ApiClient {
     final status = response.statusCode;
 
     if (status < 200 || status >= 300) {
-      throw ApiFailure.fromStatus(status);
+      throw ApiFailure.fromStatus(status, code: _problemCode(response.body));
     }
 
     if (status == 204 || status == 205) {
@@ -100,5 +100,25 @@ final class ApiClient {
     } on FormatException {
       throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
     }
+  }
+
+  /// Reads the `code` member of an RFC 7807 problem body; never throws.
+  static String? _problemCode(String body) {
+    try {
+      final decoded = jsonDecode(body);
+
+      if (decoded is Map<String, Object?>) {
+        final code = decoded['code'];
+
+        if (code is String &&
+            RegExp(r'^[A-Za-z0-9_:.-]{1,64}$').hasMatch(code)) {
+          return code;
+        }
+      }
+    } on Object {
+      // Not JSON; the status code alone is used.
+    }
+
+    return null;
   }
 }

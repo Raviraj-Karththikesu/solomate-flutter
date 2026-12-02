@@ -8,10 +8,10 @@ import 'package:solomate_flutter/shared/widgets/solo_navigation_bar.dart';
 void main() {
   const allRoutes = {
     SoloRoutes.home,
-    SoloRoutes.tripPlanning,
+    SoloRoutes.explore,
     SoloRoutes.connectMe,
+    SoloRoutes.tripPlanning,
     SoloRoutes.helpMe,
-    SoloRoutes.profileSettings,
   };
 
   Widget host({
@@ -48,10 +48,10 @@ void main() {
 
     expect(labels(tester), [
       'Home',
-      'Trips',
+      'Explore',
       'Connect Me',
-      'HelpMe',
-      'Profile',
+      'Trip Planning',
+      'Help Me',
     ]);
 
     expect(navigation(tester).selectedIndex, 0);
@@ -65,14 +65,14 @@ void main() {
       host(
         availableRoutes: const {
           SoloRoutes.home,
-          SoloRoutes.profileSettings,
+          SoloRoutes.explore,
           SoloRoutes.notifications,
           '/unsupported',
         },
       ),
     );
 
-    expect(labels(tester), ['Home', 'Profile']);
+    expect(labels(tester), ['Home', 'Explore']);
   });
 
   testWidgets('hides navigation when fewer than two routes exist', (
@@ -92,7 +92,7 @@ void main() {
     await tester.pumpWidget(
       host(
         selectedRoute: SoloRoutes.connectMe,
-        availableRoutes: const {SoloRoutes.home, SoloRoutes.profileSettings},
+        availableRoutes: const {SoloRoutes.home, SoloRoutes.explore},
       ),
     );
 
@@ -104,7 +104,7 @@ void main() {
 
     await tester.pumpWidget(host(onNavigate: requests.add));
 
-    await tester.tap(find.byIcon(Icons.map_outlined));
+    await tester.tap(find.byIcon(Icons.event_note_outlined));
 
     await tester.pumpAndSettle();
 

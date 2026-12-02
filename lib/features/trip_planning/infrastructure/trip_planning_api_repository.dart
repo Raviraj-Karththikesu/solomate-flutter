@@ -1,0 +1,327 @@
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_transport.dart';
+import '../../../shared/api/json_reader.dart';
+import '../domain/trip_models.dart';
+
+/// Trip Planning over the shared protected [ApiClient]. Never attaches a token
+/// itself and never creates a second HTTP client.
+final class TripPlanningApiRepository {
+  const TripPlanningApiRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<List<CatalogueItem>> districts() => _catalogue('districts');
+
+  Future<List<CatalogueItem>> interests() => _catalogue('interests');
+
+  Future<List<CatalogueItem>> _catalogue(String name) async {
+    final body = await _api.request(ApiMethod.get, ['v1', name]);
+
+    return Json.listOf(
+      body,
+      (json) => CatalogueItem(
+        id: Json.string(json, 'id'),
+        name: Json.text(json, 'name'),
+      ),
+    );
+  }
+
+  Future<List<Attraction>> searchAttractions({
+    required String districtId,
+    required TripAnchor origin,
+    double radiusKm = 400,
+    String? search,
+  }) async {
+    final body = await _api.request(
+      ApiMethod.get,
+      const ['v1', 'attractions'],
+      query: {
+        'DistrictId': districtId,
+        'StartLat': origin.latitude.toString(),
+        'StartLng': origin.longitude.toString(),
+        'RadiusKm': radiusKm.toString(),
+        'PageSize': '100',
+        if (search != null && search.trim().isNotEmpty) 'Search': search.trim(),
+      },
+    );
+
+    return Json.listOf(Json.map(body)['items'], _attraction);
+  }
+
+  Future<List<TripListItem>> trips() async {
+    final body = await _api.request(
+      ApiMethod.get,
+      const ['v1', 'trips'],
+      query: const {'PageSize': '50'},
+    );
+
+    return Json.listOf(Json.map(body)['items'], (json) {
+      return TripListItem(
+        tripId: Json.string(json, 'tripId'),
+        title: Json.text(json, 'title'),
+        districtName: Json.text(json, 'districtName'),
+        startDate: Json.date(json, 'startDate') ?? DateTime.now(),
+        endDate: Json.date(json, 'endDate') ?? DateTime.now(),
+        status: Json.text(json, 'status'),
+        totalDays: Json.integer(json, 'totalDays'),
+        totalStops: Json.integer(json, 'totalStops'),
+        totalDistanceMeters: Json.integerOrNull(json, 'totalDistanceMeters'),
+        totalTravelDurationSeconds: Json.integerOrNull(
+          json,
+          'totalTravelDurationSeconds',
+        ),
+      );
+    });
+  }
+
+  Future<TripDetails> trip(String tripId) async {
+    final json = Json.map(
+      await _api.request(ApiMethod.get, ['v1', 'trips', tripId]),
+    );
+
+    return _details(json);
+  }
+
+  Future<RouteEstimate> estimate({
+    required String districtId,
+    required TripAnchor start,
+    required TripAnchor destination,
+    required DateTime startDate,
+    required DateTime endDate,
+    required List<DraftStop> stops,
+  }) async {
+    final body = await _api.request(
+      ApiMethod.post,
+      const ['v1', 'trips', 'route-estimates'],
+      body: {
+        'districtId': districtId,
+        'origin': _location(start),
+        'destination': _location(destination),
+        'startDate': _day(startDate),
+        'endDate': _day(endDate),
+        'travelMode': 'DRIVE',
+        'stops': [
+          for (final stop in stops)
+            {
+              'attractionId': stop.attraction.attractionId,
+              'visitMinutes': stop.visitMinutes,
+            },
+        ],
+        'preserveManualOrder': true,
+      },
+    );
+
+    return _estimate(Json.map(body));
+  }
+
+  /// The server answers a create with the new id and row version only, so the
+  /// saved trip is read back to show exactly what it stored.
+  Future<TripDetails> create(TripSavePlan plan) async {
+    final body = Json.map(
+      await _api.request(ApiMethod.post, const [
+        'v1',
+        'trips',
+      ], body: plan.toJson()),
+    );
+
+    return trip(Json.string(body, 'tripId'));
+  }
+
+  Future<void> update(
+    String tripId,
+    TripSavePlan plan,
+    String rowVersion,
+  ) async {
+    await _api.request(
+      ApiMethod.put,
+      ['v1', 'trips', tripId],
+      body: {...plan.toJson(), 'rowVersion': rowVersion},
+    );
+  }
+
+  Future<void> start(String tripId, String rowVersion) =>
+      _lifecycle('start', tripId, rowVersion);
+
+  Future<void> complete(String tripId, String rowVersion) =>
+      _lifecycle('complete', tripId, rowVersion);
+
+  Future<void> cancel(String tripId, String rowVersion) =>
+      _lifecycle('cancel', tripId, rowVersion);
+
+  Future<void> _lifecycle(
+    String action,
+    String tripId,
+    String rowVersion,
+  ) async {
+    await _api.request(
+      ApiMethod.post,
+      ['v1', 'trips', tripId, action],
+      body: {'rowVersion': rowVersion},
+    );
+  }
+
+  Future<void> delete(String tripId, String rowVersion) async {
+    await _api.request(
+      ApiMethod.delete,
+      ['v1', 'trips', tripId],
+      body: {'rowVersion': rowVersion},
+    );
+  }
+
+  static Map<String, Object?> _location(TripAnchor anchor) => {
+    'source': 'manual',
+    'latitude': anchor.latitude,
+    'longitude': anchor.longitude,
+    'gpsConsentGranted': false,
+  };
+
+  static String _day(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  static Attraction _attraction(Map<String, Object?> json) => Attraction(
+    attractionId: Json.string(json, 'attractionId'),
+    districtId: Json.string(json, 'districtId'),
+    name: Json.text(json, 'name'),
+    description: Json.stringOrNull(json, 'description'),
+    latitude: Json.number(json, 'latitude'),
+    longitude: Json.number(json, 'longitude'),
+    distanceKm: Json.number(json, 'distanceKm'),
+    defaultVisitMinutes: Json.integerOrNull(json, 'defaultVisitMinutes'),
+    openingHours:
+        Json.stringOrNull(json, 'openingHours') ??
+        Json.stringOrNull(json, 'hoursSource'),
+    interestIds: Json.strings(json, 'interestIds'),
+  );
+
+  static TripDetails _details(Map<String, Object?> json) {
+    final start = Json.map(json['startPoint']);
+    final destination = Json.map(json['destination']);
+    final summaryValue = json['summary'];
+    final summary = summaryValue is Map<String, Object?>
+        ? summaryValue
+        : const <String, Object?>{};
+
+    return TripDetails(
+      tripId: Json.string(json, 'tripId'),
+      title: Json.text(json, 'title'),
+      districtId: Json.string(json, 'districtId'),
+      districtName: Json.text(json, 'districtName'),
+      startName: Json.text(start, 'name'),
+      startLatitude: Json.number(start, 'latitude') ?? 0,
+      startLongitude: Json.number(start, 'longitude') ?? 0,
+      destinationName: Json.text(destination, 'name'),
+      destinationLatitude: Json.number(destination, 'latitude') ?? 0,
+      destinationLongitude: Json.number(destination, 'longitude') ?? 0,
+      startDate: Json.date(json, 'startDate') ?? DateTime.now(),
+      endDate: Json.date(json, 'endDate') ?? DateTime.now(),
+      status: Json.text(json, 'status'),
+      interestIds: Json.strings(json, 'interestIds'),
+      rowVersion: Json.text(json, 'rowVersion'),
+      totalDistanceMeters: Json.integerOrNull(summary, 'totalDistanceMeters'),
+      totalTravelDurationSeconds: Json.integerOrNull(
+        summary,
+        'totalTravelDurationSeconds',
+      ),
+      warnings: Json.strings(json, 'warnings'),
+      days: Json.listOf(json['days'], (day) {
+        return TripDay(
+          dayNumber: Json.integer(day, 'dayNumber'),
+          localDate: Json.date(day, 'localDate') ?? DateTime.now(),
+          stops: Json.listOf(day['stops'], (stop) {
+            return TripStop(
+              tripStopId: Json.string(stop, 'tripStopId'),
+              attractionId: Json.string(stop, 'attractionId'),
+              attractionName: Json.text(stop, 'attractionName'),
+              sortOrder: Json.integer(stop, 'sortOrder'),
+              visitMinutes: Json.integer(stop, 'visitMinutes'),
+              arrival: Json.date(stop, 'plannedArrivalUtc'),
+              departure: Json.date(stop, 'plannedDepartureUtc'),
+              notes: Json.stringOrNull(stop, 'notes'),
+            );
+          }),
+        );
+      }),
+    );
+  }
+
+  static RouteEstimate _estimate(Map<String, Object?> json) => RouteEstimate(
+    routeStatus: Json.text(json, 'routeStatus'),
+    distanceMeters: Json.integerOrNull(json, 'distanceMeters'),
+    durationSeconds: Json.integerOrNull(json, 'durationSeconds'),
+    encodedPolyline: Json.stringOrNull(json, 'encodedPolyline'),
+    calculatedAt: Json.date(json, 'calculatedAtUtc'),
+    warnings: Json.strings(json, 'warnings'),
+    legs: Json.listOf(json['legResults'], (leg) {
+      return RouteLeg(
+        legNumber: Json.integer(leg, 'legNumber'),
+        status: Json.text(leg, 'status'),
+        fromAttractionId: Json.stringOrNull(leg, 'fromAttractionId'),
+        toAttractionId: Json.stringOrNull(leg, 'toAttractionId'),
+        distanceMeters: Json.integerOrNull(leg, 'distanceMeters'),
+        durationSeconds: Json.integerOrNull(leg, 'durationSeconds'),
+      );
+    }),
+    days: Json.listOf(json['proposedDays'], (day) {
+      return ProposedDay(
+        dayNumber: Json.integer(day, 'dayNumber'),
+        localDate: Json.date(day, 'localDate') ?? DateTime.now(),
+        warnings: Json.strings(day, 'warnings'),
+        stops: Json.listOf(day['stops'], (stop) {
+          return ProposedStop(
+            attractionId: Json.string(stop, 'attractionId'),
+            attractionName: Json.text(stop, 'attractionName'),
+            sortOrder: Json.integer(stop, 'sortOrder'),
+            visitMinutes: Json.integer(stop, 'visitMinutes'),
+            arrival: Json.date(stop, 'plannedArrivalUtc'),
+            departure: Json.date(stop, 'plannedDepartureUtc'),
+            warnings: Json.strings(stop, 'warnings'),
+          );
+        }),
+      );
+    }),
+  );
+}
+
+/// The body for create/update: everything the server needs to save a trip.
+final class TripSavePlan {
+  const TripSavePlan({
+    required this.title,
+    required this.districtId,
+    required this.start,
+    required this.destination,
+    required this.startDate,
+    required this.endDate,
+    required this.days,
+    this.interestIds = const [],
+  });
+
+  final String title;
+  final String districtId;
+  final TripAnchor start;
+  final TripAnchor destination;
+  final DateTime startDate;
+  final DateTime endDate;
+  final List<ProposedDay> days;
+  final List<String> interestIds;
+
+  Map<String, Object?> toJson() => {
+    'title': title,
+    'districtId': districtId,
+    'startPoint': TripPlanningApiRepository._location(start),
+    'destination': TripPlanningApiRepository._location(destination),
+    'startDate': TripPlanningApiRepository._day(startDate),
+    'endDate': TripPlanningApiRepository._day(endDate),
+    'travelMode': 'DRIVE',
+    'interestIds': interestIds,
+    'stops': [
+      for (final day in days)
+        for (final stop in day.stops)
+          {
+            'attractionId': stop.attractionId,
+            'dayNumber': day.dayNumber,
+            'sortOrder': stop.sortOrder,
+            'visitMinutes': stop.visitMinutes,
+          },
+    ],
+  };
+}

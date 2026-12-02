@@ -13,9 +13,11 @@ import '../features/authentication/presentation/views/otp_screen.dart';
 import '../features/authentication/presentation/views/forgot_password_screen.dart';
 import '../features/authentication/presentation/views/reset_password_screen.dart';
 import 'solo_services_scope.dart';
+import 'solo_shell.dart';
 import '../core/auth/solo_session_scope.dart';
 import '../core/routing/solo_router.dart';
 import '../core/theme/solo_theme.dart';
+import '../core/theme/theme_controller.dart';
 
 class SoloApp extends StatefulWidget {
   const SoloApp({super.key});
@@ -38,6 +40,7 @@ final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
 
 class _SoloAppState extends State<SoloApp> {
   final SoloServices _services = _createServices();
+  final ThemeController _theme = ThemeController();
   SessionKeepAlive? _keepAlive;
 
   @override
@@ -57,6 +60,7 @@ class _SoloAppState extends State<SoloApp> {
   @override
   void dispose() {
     _keepAlive?.dispose();
+    _theme.dispose();
     _services.dispose();
     super.dispose();
   }
@@ -67,17 +71,31 @@ class _SoloAppState extends State<SoloApp> {
       services: _services,
       child: SoloSessionScope(
         session: _services.session,
-        child: MaterialApp(
-          title: 'SoloMate',
-          debugShowCheckedModeBanner: false,
-          theme: SoloTheme.light,
-          themeMode: ThemeMode.light,
-          initialRoute: SoloRoutes.root,
-          home: const _SoloMateLaunchScreen(),
-          onGenerateRoute: SoloRouter(
-            _services.session,
-            featureBuilders: {SoloRoutes.home: (_) => const _SignedInHome()},
-          ).onGenerateRoute,
+        child: ListenableBuilder(
+          listenable: _theme,
+          builder: (context, _) => MaterialApp(
+            title: 'SoloMate',
+            debugShowCheckedModeBanner: false,
+            theme: SoloTheme.light,
+            darkTheme: SoloTheme.dark,
+            themeMode: _theme.mode,
+            initialRoute: SoloRoutes.root,
+            home: const _SoloMateLaunchScreen(),
+            onGenerateRoute: SoloRouter(
+              _services.session,
+              featureBuilders: {
+                for (final route in SoloRoutes.protectedRoutes.keys)
+                  route: (context) => SoloShell(
+                    initialRoute: route,
+                    themeController: _theme,
+                    onSignOut: () {
+                      _theme.setMode(ThemeMode.system);
+                      _signOut(context);
+                    },
+                  ),
+              },
+            ).onGenerateRoute,
+          ),
         ),
       ),
     );
@@ -324,64 +342,26 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
   );
 }
 
-/// Temporary signed-in landing page until the Home dashboard is routed.
-/// Shows the live session identity and lets the traveler sign out locally.
-class _SignedInHome extends StatelessWidget {
-  const _SignedInHome();
+/// Ends the traveler session and returns straight to sign-in (a returning
+/// traveler has already seen onboarding). With a connected backend the session
+/// is also revoked on the server; the local session is cleared at once either way.
+void _signOut(BuildContext context) {
+  final services = SoloServicesScope.of(context);
+  final navigator = Navigator.of(context);
 
-  @override
-  Widget build(BuildContext context) {
-    final session = SoloSessionScope.of(context);
-    final identity = session.identity;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('SoloMate'),
-        actions: [
-          TextButton(
-            key: const Key('home_sign_out'),
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              if (_apiConfigured) {
-                // Clears locally at once and revokes the session on the server.
-                final services = SoloServicesScope.of(context);
-                AuthenticationApiRepository(
-                  publicApi: services.publicApi,
-                  session: services.session,
-                ).logout();
-              } else {
-                session.clear();
-              }
-              navigator.pushNamedAndRemoveUntil(SoloRoutes.root, (_) => false);
-            },
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Welcome, ${identity?.fullName ?? 'traveler'}',
-                  textAlign: TextAlign.center,
-                  style: textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'You are signed in as ${identity?.email ?? ''}.',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  if (_apiConfigured) {
+    AuthenticationApiRepository(
+      publicApi: services.publicApi,
+      session: services.session,
+    ).logout();
+  } else {
+    services.session.clear();
   }
+
+  navigator.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (loginContext) => _buildAuthenticationEntry(loginContext),
+    ),
+    (_) => false,
+  );
 }
