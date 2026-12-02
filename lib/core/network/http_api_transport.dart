@@ -21,6 +21,7 @@ final class HttpApiTransport implements ApiTransport {
   final Set<Completer<void>> _pending = {};
 
   static const int maxResponseBytes = 2 * 1024 * 1024;
+  static const int maxDownloadBytes = 12 * 1024 * 1024;
 
   bool _closed = false;
 
@@ -136,11 +137,22 @@ final class HttpApiTransport implements ApiTransport {
     final bytes = BytesBuilder(copy: false);
 
     await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > maxResponseBytes) {
+      final limit = request.binary && response.statusCode == 200
+          ? maxDownloadBytes
+          : maxResponseBytes;
+      if (bytes.length + chunk.length > limit) {
         throw const FormatException('API response exceeds allowed size.');
       }
 
       bytes.add(chunk);
+    }
+
+    if (request.binary && response.statusCode == 200) {
+      return ApiResponse(
+        statusCode: 200,
+        body: '',
+        bytes: bytes.takeBytes(),
+      );
     }
 
     return ApiResponse(

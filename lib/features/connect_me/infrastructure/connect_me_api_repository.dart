@@ -363,6 +363,10 @@ final class ConnectMeApiRepository {
     );
   }
 
+  /// The bytes of a photo or PDF in a conversation the signed-in traveler is part of.
+  Future<Uint8List> downloadAttachment(String attachmentId) =>
+      _api.download([..._base, 'chat', 'attachments', attachmentId]);
+
   static ChatAttachment _attachment(Map<String, Object?> json) =>
       ChatAttachment(
         id: Json.string(json, 'attachmentId'),

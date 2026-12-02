@@ -26,6 +26,7 @@ final class ApiRequest {
     required Map<String, String> headers,
     this.body,
     this.multipart,
+    this.binary = false,
     this.timeout = const Duration(seconds: 30),
   }) : headers = Map.unmodifiable(headers);
 
@@ -34,14 +35,24 @@ final class ApiRequest {
   final Map<String, String> headers;
   final String? body;
   final ApiMultipart? multipart;
+
+  /// Return the response as raw bytes (a file download) instead of text.
+  final bool binary;
   final Duration timeout;
 }
 
 final class ApiResponse {
-  const ApiResponse({required this.statusCode, required this.body});
+  const ApiResponse({
+    required this.statusCode,
+    required this.body,
+    this.bytes,
+  });
 
   final int statusCode;
   final String body;
+
+  /// The raw body, only filled for a request that asked for `binary`.
+  final Uint8List? bytes;
 }
 
 abstract interface class ApiTransport {

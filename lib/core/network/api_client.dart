@@ -107,6 +107,63 @@ final class ApiClient {
     }
   }
 
+  /// Downloads a file from a protected endpoint as raw bytes.
+  Future<Uint8List> download(
+    List<String> segments, {
+    Duration timeout = const Duration(seconds: 60),
+  }) async {
+    final config = _config;
+    final transport = _transport;
+
+    if (config == null || transport == null) {
+      throw const ApiFailure(ApiErrorKind.unavailable);
+    }
+
+    final Uri uri;
+
+    try {
+      uri = config.endpoint(segments);
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
+    }
+
+    final ApiResponse response;
+
+    try {
+      response = await transport
+          .send(
+            ApiRequest(
+              method: ApiMethod.get,
+              uri: uri,
+              headers: const {'Accept': '*/*'},
+              binary: true,
+              timeout: timeout,
+            ),
+          )
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const ApiFailure(ApiErrorKind.timeout);
+    } on ApiFailure {
+      rethrow;
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.transport);
+    }
+
+    final status = response.statusCode;
+
+    if (status < 200 || status >= 300) {
+      throw ApiFailure.fromStatus(status);
+    }
+
+    final bytes = response.bytes;
+
+    if (bytes == null) {
+      throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
+    }
+
+    return bytes;
+  }
+
   /// Uploads one file (multipart/form-data) to a protected endpoint and returns the decoded JSON.
   Future<Object?> upload(
     List<String> segments, {

@@ -21,6 +21,7 @@ import '../../../../core/errors/api_failure.dart';
 import '../../../help_me/infrastructure/device_location.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../domain/connect_models.dart';
+import '../../infrastructure/pdf_opener.dart';
 import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -1306,8 +1307,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
 
     if (m.kind == 'Pdf' && attachment != null) {
-      return Row(
+      return InkWell(
         key: const Key('chat_pdf_card'),
+        onTap: () => _openPdf(attachment),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
@@ -1337,6 +1340,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ),
           ),
         ],
+        ),
       );
     }
 
@@ -1434,6 +1438,27 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
 
     return null;
+  }
+
+  Future<void> _openPdf(ChatAttachment attachment) async {
+    final live = _live;
+    if (live == null) return;
+
+    try {
+      final bytes = await live.repository.downloadAttachment(attachment.id);
+      if (!mounted) return;
+      final opened = await openPdf(attachment.name, bytes);
+      if (!opened) {
+        _showChatFeedback('No app on this device can open PDF files.');
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showChatFeedback(
+        error is ApiFailure && error.statusCode == 404
+            ? 'This document is no longer available.'
+            : 'The document could not be opened. Check your connection and try again.',
+      );
+    }
   }
 
   void _showImage(ChatAttachment attachment) {

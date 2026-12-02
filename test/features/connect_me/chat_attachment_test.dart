@@ -61,6 +61,8 @@ ConnectMeApiRepository _repo(ApiTransport transport) => ConnectMeApiRepository(
 );
 
 void main() {
+  _pdfDownloadTests();
+
   test(
     'a photo is uploaded as multipart with its conversation and kind',
     () async {
@@ -153,4 +155,41 @@ void main() {
       expect(wire, contains('%PDF-1.4 test'));
     },
   );
+}
+
+void _pdfDownloadTests() {
+  test('a PDF download keeps its raw bytes and asks for binary', () async {
+    final raw = Uint8List.fromList([0x25, 0x50, 0x44, 0x46, 0xff, 0xfe, 0x00]);
+    late http.BaseRequest seen;
+
+    final client = MockClient.streaming((request, bodyStream) async {
+      seen = request;
+
+      return http.StreamedResponse(Stream.value(raw), 200);
+    });
+
+    final transport = HttpApiTransport.forTesting(
+      ApiConfig('https://localhost:7120'),
+      client,
+    );
+    final repo = _repo(transport);
+
+    final bytes = await repo.downloadAttachment('att-9');
+
+    expect(seen.method, 'GET');
+    expect(seen.url.path, '/api/v1/connect-me/chat/attachments/att-9');
+    expect(bytes, raw);
+  });
+
+  test('a missing document is reported as a failure, not as bytes', () async {
+    final client = MockClient.streaming(
+      (request, bodyStream) async =>
+          http.StreamedResponse(Stream.value(utf8.encode('{}')), 404),
+    );
+    final repo = _repo(
+      HttpApiTransport.forTesting(ApiConfig('https://localhost:7120'), client),
+    );
+
+    expect(repo.downloadAttachment('x'), throwsA(isA<Object>()));
+  });
 }
