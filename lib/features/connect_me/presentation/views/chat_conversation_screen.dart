@@ -1,7 +1,29 @@
 import 'traveler_details_screen.dart';
+import 'shared_trip_screen.dart';
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../app/solo_services_scope.dart';
+import '../../../../core/realtime/realtime_connection.dart';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../../shared/api/uuid.dart';
+import '../../../../core/config/api_config.dart';
+import '../../../../core/errors/api_failure.dart';
+import '../../../help_me/infrastructure/device_location.dart';
+import '../../../trip_planning/domain/trip_models.dart';
+import '../../domain/connect_models.dart';
+import '../../infrastructure/pdf_opener.dart';
+import '../../infrastructure/connect_me_realtime.dart';
+import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 
 class ChatConversationScreen extends StatefulWidget {
@@ -19,7 +41,157 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
-  final List<({String text, DateTime createdAt})> _messages = [];
+  final List<
+    ({
+      String text,
+      DateTime createdAt,
+      bool mine,
+      bool read,
+      String kind,
+      double? lat,
+      double? lng,
+      String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
+      ChatAttachment? attachment,
+    })
+  >
+  _messages = [];
+
+  // Live mode (a signed-in session with a real connection). Without it the
+  // screen keeps its local preview behaviour.
+  final Map<String, SharedTrip> _sharedTrips = {};
+  ConnectMeController? _live;
+  String? _connectionId;
+  ConnectMeRealtime? _realtime;
+  Timer? _poll;
+  bool _liveStarted = false;
+  bool _sending = false;
+  int _markedThrough = 0;
+  int _ticks = 0;
+
+  ChatConversation? get _chat {
+    final id = widget.traveler.id;
+
+    return _live == null || id == null ? null : _live!.chatFor(id);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_liveStarted) return;
+    final live = ConnectMeScope.maybeOf(context);
+    final id = widget.traveler.id;
+    if (live == null || id == null) return;
+    final connectionId = live.connectionIdFor(id);
+    if (connectionId == null) return;
+
+    _liveStarted = true;
+    _live = live;
+    _connectionId = connectionId;
+    _isMuted = live.chatFor(id)?.isMuted ?? false;
+    _refreshMessages(initial: true);
+
+    final connection =
+        context
+            .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+            ?.services
+            .realtime ??
+        const DisabledRealtimeConnection();
+    final realtime = ConnectMeRealtime(connection);
+    _realtime = realtime;
+    realtime.start(
+      connectionId,
+      onRefresh: () {
+        if (mounted) _refreshMessages();
+      },
+    );
+    // Fallback: every 4 s without the hub, a safety net every 32 s with it.
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+      _ticks++;
+      if (!(realtime.isLive) || _ticks % 8 == 0) _refreshMessages();
+    });
+  }
+
+  Future<void> _refreshMessages({bool initial = false}) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) return;
+
+    try {
+      final latest = await live.repository.messages(connectionId);
+      if (!mounted) return;
+      latest.sort((a, b) => a.sequence.compareTo(b.sequence));
+
+      _sharedTrips
+        ..clear()
+        ..addEntries([
+          for (final m in latest)
+            if (m.tripShare != null) MapEntry(m.messageId, m.tripShare!),
+        ]);
+
+      final mapped = [
+        for (final m in latest)
+          if (!m.isDeleted)
+            (
+              text: switch (m.kind) {
+                'Location' => m.locationLabel ?? 'Shared location',
+                'Contact' => m.contactName ?? 'Shared contact',
+                'TripShare' => m.tripShare?.title ?? 'Shared trip plan',
+                'Image' => 'Photo',
+                'Pdf' =>
+                  m.attachments.isEmpty ? 'Document' : m.attachments.first.name,
+                _ => m.text ?? 'Message',
+              },
+              createdAt: m.sentAt,
+              mine: m.senderId == live.myUserId,
+              read: m.readAt != null,
+              kind: m.kind,
+              lat: m.latitude,
+              lng: m.longitude,
+              phone: m.contactPhone,
+              tripTitle: m.tripShare?.title,
+              tripMeta: m.tripShare == null
+                  ? null
+                  : '${m.tripShare!.dates} · ${m.tripShare!.placeCount} ${m.tripShare!.placeCount == 1 ? 'place' : 'places'}',
+              messageId: m.messageId,
+              attachment: m.attachments.isEmpty ? null : m.attachments.first,
+            ),
+      ];
+
+      if (initial || !listEquals(mapped, _messages)) {
+        final grew = mapped.length != _messages.length;
+        setState(() {
+          _messages
+            ..clear()
+            ..addAll(mapped);
+        });
+        if (initial || grew) _scrollToEnd();
+      }
+
+      final incoming = latest
+          .where((m) => m.senderId != live.myUserId && !m.isDeleted)
+          .toList();
+      if (incoming.isNotEmpty && incoming.last.sequence > _markedThrough) {
+        _markedThrough = incoming.last.sequence;
+        live.repository
+            .markRead(connectionId, _markedThrough)
+            .catchError((Object _) {});
+      }
+    } on Object catch (error) {
+      if (mounted && initial) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    });
+  }
 
   PopupMenuItem<String> _chatMenuItem(
     String value,
@@ -262,44 +434,84 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     if (!mounted || reason == null) return;
 
+    final live = _live;
+    final travelerId = widget.traveler.id;
     final confirmed = await _confirmChatAction(
       title: 'Report ${widget.traveler.name}?',
-      message:
-          'Selected reason: $reason. '
-          'No report will be submitted in this preview.',
+      message: live == null
+          ? 'Selected reason: $reason. '
+                'No report will be submitted in this preview.'
+          : 'Selected reason: $reason. Our team will review this report.',
       actionLabel: 'Report',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
 
-    _showChatFeedback('Report submission requires backend integration.');
+    if (live == null || travelerId == null) {
+      _showChatFeedback('Report submission requires backend integration.');
+      return;
+    }
+    try {
+      await live.report(travelerId, reason);
+      _showChatFeedback('Report sent. Thank you for keeping SoloMate safe.');
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    }
   }
 
   Future<void> _showBlockDialog() async {
     final confirmed = await _confirmChatAction(
       title: 'Block ${widget.traveler.name}?',
-      message:
-          'Blocking requires backend integration. '
-          'No account will be blocked in this preview.',
+      message: _live == null
+          ? 'Blocking requires backend integration. '
+                'No account will be blocked in this preview.'
+          : 'They will no longer be able to message you or find you in Connect Me.',
       actionLabel: 'Block',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
 
-    _showChatFeedback('Blocking requires backend integration.');
+    final live = _live;
+    final travelerId = widget.traveler.id;
+    if (live == null || travelerId == null) {
+      _showChatFeedback('Blocking requires backend integration.');
+      return;
+    }
+    try {
+      await live.block(travelerId);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    }
   }
 
   Future<void> _clearChat() async {
     final confirmed = await _confirmChatAction(
       title: 'Clear chat?',
-      message: 'Remove all messages from this local preview conversation?',
+      message: _live == null
+          ? 'Remove all messages from this local preview conversation?'
+          : 'Hide all messages in this chat for you only?',
       actionLabel: 'Clear',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
+
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.clearChat(chat);
+        await _refreshMessages();
+        _showChatFeedback('Chat cleared for you.');
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+      return;
+    }
 
     setState(() {
       _messages.clear();
@@ -312,14 +524,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   Future<void> _deleteChat() async {
     final confirmed = await _confirmChatAction(
       title: 'Delete chat?',
-      message:
-          'Clear this local preview conversation and close the screen? '
-          'No server conversation will be deleted.',
+      message: _live == null
+          ? 'Clear this local preview conversation and close the screen? '
+                'No server conversation will be deleted.'
+          : 'Remove this chat from your list? '
+                'It comes back if a new message arrives.',
       actionLabel: 'Delete',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
+
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.deleteChat(chat);
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+        return;
+      }
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
 
     setState(() {
       _messages.clear();
@@ -332,8 +559,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   void _openProfile() {
     Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
+      connectMeRoute<void>(
+        context,
+        (_) =>
             TravelerDetailsScreen(traveler: widget.traveler, isConnected: true),
       ),
     );
@@ -344,8 +572,30 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     if (message.isEmpty) return;
 
+    if (_live != null) {
+      _sendLive(message);
+      return;
+    }
+    if (ConnectMeScope.maybeOf(context) != null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
     setState(() {
-      _messages.add((text: message, createdAt: DateTime.now()));
+      _messages.add((
+        text: message,
+        createdAt: DateTime.now(),
+        mine: true,
+        read: false,
+        kind: 'Text',
+        lat: null,
+        lng: null,
+        phone: null,
+        tripTitle: null,
+        tripMeta: null,
+        messageId: '',
+        attachment: null,
+      ));
       _controller.clear();
     });
 
@@ -360,8 +610,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     });
   }
 
+  Future<void> _sendLive(String message) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null || _sending) return;
+
+    setState(() => _sending = true);
+    try {
+      await live.repository.sendText(connectionId: connectionId, text: message);
+      if (!mounted) return;
+      _controller.clear();
+      await _refreshMessages();
+      _scrollToEnd();
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   void dispose() {
+    _poll?.cancel();
+    _realtime?.stop();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -568,10 +839,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             children: [
                               if (showDate)
                                 _messageDateDivider(message.createdAt),
-                              _outgoingMessageBubble(
-                                message.text,
-                                message.createdAt,
-                              ),
+                              if (message.mine)
+                                _outgoingMessageBubble(
+                                  message.text,
+                                  message.createdAt,
+                                  live: _live != null,
+                                  read: message.read,
+                                  card: _cardFor(message),
+                                )
+                              else
+                                _incomingMessageBubble(
+                                  message.text,
+                                  message.createdAt,
+                                  card: _cardFor(message),
+                                ),
                             ],
                           );
                         },
@@ -587,7 +868,22 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   bool _isMuted = false;
 
-  void _toggleMute() {
+  Future<void> _toggleMute() async {
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.setMuted(chat, !chat.isMuted);
+        if (!mounted) return;
+        final muted = _chat?.isMuted ?? !chat.isMuted;
+        setState(() => _isMuted = muted);
+        _showChatFeedback(muted ? 'Chat muted' : 'Chat unmuted');
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+      return;
+    }
+
     setState(() {
       _isMuted = !_isMuted;
     });
@@ -669,7 +965,60 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return '$hour:$minute $period';
   }
 
-  Widget _outgoingMessageBubble(String message, DateTime createdAt) {
+  Widget _incomingMessageBubble(
+    String message,
+    DateTime createdAt, {
+    Widget? card,
+  }) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+        ),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(11, 8, 9, 6),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(3),
+            topRight: Radius.circular(10),
+            bottomLeft: Radius.circular(10),
+            bottomRight: Radius.circular(10),
+          ),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 7,
+          runSpacing: 3,
+          children: [
+            card ??
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF111B21),
+                    fontSize: 16,
+                    height: 1.3,
+                  ),
+                ),
+            Text(
+              _messageTimeLabel(createdAt),
+              style: const TextStyle(color: Color(0xFF667781), fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _outgoingMessageBubble(
+    String message,
+    DateTime createdAt, {
+    bool live = false,
+    bool read = false,
+    Widget? card,
+  }) {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -700,14 +1049,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           spacing: 7,
           runSpacing: 3,
           children: [
-            Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF111B21),
-                fontSize: 16,
-                height: 1.3,
-              ),
-            ),
+            card ??
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF111B21),
+                    fontSize: 16,
+                    height: 1.3,
+                  ),
+                ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -719,13 +1069,23 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
                 ),
                 const SizedBox(width: 3),
-                const Tooltip(
-                  message: 'Added locally - not delivered',
+                Tooltip(
+                  message: !live
+                      ? 'Added locally - not delivered'
+                      : read
+                      ? 'Read'
+                      : 'Sent',
                   child: Icon(
-                    Icons.check_rounded,
-                    color: Color(0xFF667781),
+                    live && read ? Icons.done_all_rounded : Icons.check_rounded,
+                    color: live && read
+                        ? const Color(0xFF159447)
+                        : const Color(0xFF667781),
                     size: 15,
-                    semanticLabel: 'Added locally',
+                    semanticLabel: !live
+                        ? 'Added locally'
+                        : read
+                        ? 'Read'
+                        : 'Sent',
                   ),
                 ),
               ],
@@ -864,7 +1224,836 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     );
   }
 
+  /// A card for location and contact messages; null for plain text.
+  Widget? _cardFor(
+    ({
+      String text,
+      DateTime createdAt,
+      bool mine,
+      bool read,
+      String kind,
+      double? lat,
+      double? lng,
+      String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
+      ChatAttachment? attachment,
+    })
+    m,
+  ) {
+    if (m.kind == 'Location' && m.lat != null && m.lng != null) {
+      final lat = m.lat!;
+      final lng = m.lng!;
+
+      return InkWell(
+        key: const Key('chat_location_card'),
+        onTap: () => _showPin(lat, lng, m.text),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_on, color: Color(0xFFD93636)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      m.text,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF111B21),
+                      ),
+                    ),
+                    Text(
+                      '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF53645A),
+                      ),
+                    ),
+                    const Text(
+                      'Tap to view pin',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF075C2C)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final attachment = m.attachment;
+    if (m.kind == 'Image' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_image_card'),
+        onTap: () => _showImage(attachment),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240, maxHeight: 260),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: _AttachmentImage(
+              attachmentId: attachment.id,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (m.kind == 'Pdf' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_pdf_card'),
+        onTap: () => _openPdf(attachment),
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  attachment.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+                Text(
+                  'PDF · ${attachment.sizeLabel}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        ),
+      );
+    }
+
+    if (m.kind == 'TripShare' && m.tripTitle != null) {
+      return Column(
+        key: const Key('chat_trip_card'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.luggage_outlined, color: Color(0xFF075C2C)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  m.tripTitle!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (m.tripMeta != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 32),
+              child: Text(
+                m.tripMeta!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF53645A)),
+              ),
+            ),
+          const SizedBox(height: 6),
+          OutlinedButton(
+            key: const Key('chat_trip_view'),
+            onPressed: () {
+              final trip = _sharedTrips[m.messageId];
+              if (trip == null) return;
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => SharedTripScreen(
+                    trip: trip,
+                    sharedBy: m.mine ? null : widget.traveler.name,
+                  ),
+                ),
+              );
+            },
+            child: const Text('View Plan'),
+          ),
+        ],
+      );
+    }
+
+    if (m.kind == 'Contact') {
+      final phone = m.phone ?? '';
+
+      return InkWell(
+        key: const Key('chat_contact_card'),
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(text: phone));
+          _showChatFeedback('Phone number copied');
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.contact_phone_outlined, color: Color(0xFF075C2C)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.text,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF111B21),
+                    ),
+                  ),
+                  Text(
+                    phone,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF53645A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return null;
+  }
+
+  Future<void> _openPdf(ChatAttachment attachment) async {
+    final live = _live;
+    if (live == null) return;
+
+    try {
+      final bytes = await live.repository.downloadAttachment(attachment.id);
+      if (!mounted) return;
+      final opened = await openPdf(attachment.name, bytes);
+      if (!opened) {
+        _showChatFeedback('No app on this device can open PDF files.');
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showChatFeedback(
+        error is ApiFailure && error.statusCode == 404
+            ? 'This document is no longer available.'
+            : 'The document could not be opened. Check your connection and try again.',
+      );
+    }
+  }
+
+  void _showImage(ChatAttachment attachment) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: _AttachmentImage(
+                attachmentId: attachment.id,
+                fit: BoxFit.contain,
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _mimeFromName(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+
+    return 'image/jpeg';
+  }
+
+  String _attachmentProblem(Object error) {
+    if (error is ApiFailure) {
+      switch (error.statusCode) {
+        case 413:
+          return 'That file is too large.';
+        case 415:
+          return 'That file type is not allowed. Use a photo (PNG, JPEG or WebP) or a PDF.';
+        case 429:
+          return 'Too many unsent files. Send or wait before adding more.';
+        case 403:
+          return 'You cannot send files in this conversation (the connection may have ended or one of you blocked the other).';
+        case 503:
+          return 'File sharing is not available right now.';
+      }
+
+      return ConnectMeController.explain(error);
+    }
+
+    return 'The file could not be sent. Check your connection and try again.';
+  }
+
+  /// Gallery, camera and PDF: pick, preview, then upload and send. A cancelled
+  /// picker or a denied permission ends quietly with a clear message. If the
+  /// upload worked but sending failed, Retry reuses the same upload and message
+  /// id, so the other traveler never gets two copies.
+  Future<void> _shareFile(String choice) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    Uint8List bytes;
+    String name;
+    String mime;
+    final kind = choice == 'Document' ? 'Pdf' : 'Image';
+
+    try {
+      if (choice == 'Document') {
+        final picked = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['pdf'],
+        );
+        if (picked == null) return;
+        bytes = await picked.xFile.readAsBytes();
+        name = picked.name;
+        mime = 'application/pdf';
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: choice == 'Camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 2048,
+          imageQuality: 85,
+        );
+        if (picked == null) return;
+        bytes = await picked.readAsBytes();
+        name = picked.name.isEmpty ? 'photo.jpg' : picked.name;
+        mime = picked.mimeType ?? _mimeFromName(name);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      final text = error.toString().toLowerCase();
+      _showChatFeedback(
+        text.contains('denied') || text.contains('permission')
+            ? 'Permission was denied, so nothing was shared. Allow access in your device settings.'
+            : 'The file could not be opened.',
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final clientMessageId = newUuid();
+    ChatAttachment? uploaded;
+    String? error;
+    var sending = false;
+    final size = bytes.length >= 1024 * 1024
+        ? '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB'
+        : '${(bytes.length / 1024).ceil()} KB';
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: Text(kind == 'Pdf' ? 'Send this PDF?' : 'Send this photo?'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (kind == 'Image')
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  )
+                else
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: Color(0xFFEF2424),
+                        size: 36,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  '$name · $size',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_file_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        uploaded ??= await live.repository.uploadAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          bytes: bytes,
+                          fileName: name,
+                          contentType: mime,
+                        );
+                        await live.repository.sendAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          attachmentId: uploaded!.id,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error = '${_attachmentProblem(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
+  /// A fixed pin on a map; it never moves after it was sent.
+  Future<void> _showPin(double lat, double lng, String title) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: Text(title),
+        content: SizedBox(
+          width: 300,
+          height: 260,
+          child: _PinMap(lat: lat, lng: lng),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _locationProblem(DeviceLocationProblem problem) => switch (problem) {
+    DeviceLocationProblem.permissionDenied =>
+      'Location permission was denied, so no pin was shared.',
+    DeviceLocationProblem.permissionDeniedForever => 'Location is blocked for SoloMate. Allow it in your device settings to share a pin.',
+    DeviceLocationProblem.serviceDisabled =>
+      'Turn on location services to share a pin.',
+    DeviceLocationProblem.timeout =>
+      'Your location took too long to find. Try again outdoors.',
+    DeviceLocationProblem.unavailable =>
+      'Your location is not available right now.',
+  };
+
+  String _tripDate(DateTime d) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  /// Share Trip Plan: My Trips -> choose a saved trip -> preview -> send.
+  /// The server builds the snapshot from the traveler's own trip, so only the
+  /// id travels; a retry reuses the same message id (no duplicate card).
+  Future<void> _shareTrip() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+    final load = live.loadTrips;
+    if (load == null) {
+      _showChatFeedback('Trip plans cannot be shared in this build.');
+      return;
+    }
+
+    List<TripListItem> trips;
+    try {
+      trips = (await load())
+          .where(
+            (t) =>
+                t.status == 'Saved' ||
+                t.status == 'Active' ||
+                t.status == 'Completed',
+          )
+          .toList();
+    } on Object catch (error) {
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      return;
+    }
+    if (!mounted) return;
+    if (trips.isEmpty) {
+      _showChatFeedback('You have no saved trips to share yet.');
+      return;
+    }
+
+    final chosen = await showModalBottomSheet<TripListItem>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  'My Trips',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF073F2C),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final trip in trips)
+                      ListTile(
+                        key: Key('share_trip_${trip.tripId}'),
+                        leading: const Icon(Icons.luggage_outlined),
+                        title: Text(trip.title),
+                        subtitle: Text(
+                          '${_tripDate(trip.startDate)} to '
+                          '${_tripDate(trip.endDate)} · ${trip.totalStops} '
+                          '${trip.totalStops == 1 ? 'place' : 'places'}',
+                        ),
+                        onTap: () => Navigator.of(sheetContext).pop(trip),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share this trip plan?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chosen.title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_tripDate(chosen.startDate)} to '
+                '${_tripDate(chosen.endDate)}\n${chosen.totalStops} '
+                '${chosen.totalStops == 1 ? 'place' : 'places'}',
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'They get a read-only copy of the places and dates. '
+                'Your private notes are not shared.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFD32F2F),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_trip_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendTripShare(
+                          connectionId: connectionId,
+                          tripId: chosen.tripId,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
+  /// Location attachment: read the position once, preview it, then send it as
+  /// a fixed pin. Retrying after a failed send reuses the same message id, so
+  /// the server never stores two copies.
+  Future<void> _shareLocation() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    final fix = await const GeolocatorLocationProvider().current();
+    if (!mounted) return;
+    if (!fix.hasFix) {
+      _showChatFeedback(_locationProblem(fix.problem!));
+      return;
+    }
+
+    final lat = fix.latitude!;
+    final lng = fix.longitude!;
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share your location'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 200,
+                  child: _PinMap(lat: lat, lng: lng),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'This sends a pin of where you are now. It will not follow you.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_location_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendLocation(
+                          connectionId: connectionId,
+                          latitude: lat,
+                          longitude: lng,
+                          label: 'My location',
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
   Future<void> _handleAttachment(String attachmentType) async {
+    if ((attachmentType == 'Gallery' ||
+            attachmentType == 'Camera' ||
+            attachmentType == 'Document') &&
+        _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareFile(attachmentType);
+      return;
+    }
+
+    if (attachmentType == 'Trip Plan' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareTrip();
+      return;
+    }
+
+    if (attachmentType == 'Location' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareLocation();
+      return;
+    }
+
     final description = switch (attachmentType) {
       'Gallery' => 'Select photos from your device gallery.',
       'Camera' => 'Capture a new photo using your device camera.',
@@ -1009,13 +2198,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     width: itemWidth,
                     onTap: () => _handleAttachment('Contact'),
                   ),
+                  if (_live != null)
+                    _attachmentOption(
+                      label: 'Trip Plan',
+                      icon: Icons.luggage_rounded,
+                      background: const Color(0xFFD9F3EC),
+                      foreground: const Color(0xFF00785A),
+                      width: itemWidth,
+                      onTap: () => _handleAttachment('Trip Plan'),
+                    ),
                 ],
               );
             },
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Attachment sharing is not available yet.',
+          Text(
+            _live == null
+                ? 'Attachment sharing is not available yet.'
+                : 'You can share photos, a PDF, your location and a saved trip plan. '
+                      'Contacts are not available yet.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),
@@ -1070,6 +2271,105 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A small map with one fixed pin (OpenStreetMap tiles).
+class _PinMap extends StatelessWidget {
+  const _PinMap({required this.lat, required this.lng});
+
+  final double lat;
+  final double lng;
+
+  @override
+  Widget build(BuildContext context) {
+    final point = LatLng(lat, lng);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: FlutterMap(
+        options: MapOptions(
+          initialCenter: point,
+          initialZoom: 15,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+          ),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.solomate.solomate_flutter',
+          ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: point,
+                width: 40,
+                height: 40,
+                child: const Icon(
+                  Icons.location_on,
+                  color: Color(0xFFD93636),
+                  size: 40,
+                ),
+              ),
+            ],
+          ),
+          const RichAttributionWidget(
+            attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A chat photo, fetched with the traveler's session (the server only serves it to
+/// the two people in that conversation).
+class _AttachmentImage extends StatelessWidget {
+  const _AttachmentImage({required this.attachmentId, required this.fit});
+
+  final String attachmentId;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final config = ApiConfig.fromEnvironment();
+    final token = context
+        .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+        ?.services
+        .session
+        .accessTokenForRequest();
+
+    if (config == null || token == null) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.image_not_supported_outlined)),
+      );
+    }
+
+    final url = config.endpoint([
+      'v1',
+      'connect-me',
+      'chat',
+      'attachments',
+      attachmentId,
+    ]);
+
+    return Image.network(
+      url.toString(),
+      headers: {'Authorization': 'Bearer $token'},
+      fit: fit,
+      errorBuilder: (context, error, stack) => const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.broken_image_outlined)),
+      ),
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : const SizedBox(
+              height: 80,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
     );
   }
 }

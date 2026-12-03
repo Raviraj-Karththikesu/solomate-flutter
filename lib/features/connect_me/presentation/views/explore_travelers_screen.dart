@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../connect_me_controller.dart';
+import '../connect_me_messages_page.dart';
 import '../widgets/traveler_card.dart';
 import 'traveler_details_screen.dart';
 import 'request_received_screen.dart';
@@ -22,10 +24,26 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   final Set<TravelerCardData> _readRequests = {};
   final Set<TravelerCardData> _resolvedRequests = {};
 
-  List<TravelerCardData> get _incomingRequests => widget.previewTravelers
-      .take(1)
-      .where((traveler) => !_resolvedRequests.contains(traveler))
-      .toList();
+  ConnectMeController? get _live => ConnectMeScope.maybeOf(context);
+
+  List<TravelerCardData> get _allTravelers =>
+      _live?.travelers ?? widget.previewTravelers;
+
+  List<TravelerCardData> get _incomingRequests {
+    final live = _live;
+
+    if (live != null) {
+      return [
+        for (final request in live.receivedRequests)
+          live.cardFor(request.senderId, request.senderName),
+      ];
+    }
+
+    return widget.previewTravelers
+        .take(1)
+        .where((traveler) => !_resolvedRequests.contains(traveler))
+        .toList();
+  }
 
   int get _unreadCount => _incomingRequests
       .where((traveler) => !_readRequests.contains(traveler))
@@ -109,8 +127,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
     });
 
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => RequestReceivedScreen(traveler: selected),
+      connectMeRoute<bool>(
+        context,
+        (_) => RequestReceivedScreen(traveler: selected),
       ),
     );
 
@@ -146,10 +165,10 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
 
   List<TravelerCardData> get _interestFilteredTravelers {
     if (_selectedInterests.isEmpty) {
-      return widget.previewTravelers;
+      return _allTravelers;
     }
 
-    return widget.previewTravelers.where((traveler) {
+    return _allTravelers.where((traveler) {
       return traveler.interests.any(
         (interest) =>
             _selectedInterests.contains(interest.trim().toLowerCase()),
@@ -176,7 +195,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
 
     final interests = <String, String>{};
 
-    for (final traveler in widget.previewTravelers) {
+    for (final traveler in _allTravelers) {
       for (final interest in traveler.interests) {
         final label = interest.trim();
 
@@ -522,24 +541,92 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: MediaQuery.paddingOf(context).top + 8,
-                    left: 16,
-                    child: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: const Color(0xFF073F2C)
-                          .withValues(alpha: 0.48),
-                      child: IconButton(
-                        tooltip: 'Back',
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () {
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          }
-                        },
+                  if (_live == null)
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 8,
+                      left: 16,
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: const Color(0xFF073F2C)
+                            .withValues(alpha: 0.48),
+                        child: IconButton(
+                          tooltip: 'Back',
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                          ),
+                          onPressed: () {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                          },
+                        ),
                       ),
                     ),
-                  ),
+                  if (_live != null)
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 8,
+                      right: 64,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: const Color(0xFF073F2C)
+                                .withValues(alpha: 0.48),
+                            child: IconButton(
+                              tooltip: 'Messages',
+                              icon: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                color: Colors.white,
+                              ),
+                              onPressed: () => Navigator.of(context).push<void>(
+                                connectMeRoute<void>(
+                                  context,
+                                  (_) => const ConnectMeMessagesPage(),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_live!.unreadMessages > 0)
+                            Positioned(
+                              top: -4,
+                              right: -4,
+                              child: IgnorePointer(
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 19,
+                                    minHeight: 19,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD93636),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _live!.unreadMessages > 99
+                                        ? '99+'
+                                        : '${_live!.unreadMessages}',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   Positioned(
                     top: MediaQuery.paddingOf(context).top + 8,
                     right: 16,
@@ -694,6 +781,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 onChanged: (_) {
                                   setState(() {});
                                 },
+                                onSubmitted: (value) => _live?.search(value),
                                 textAlignVertical: TextAlignVertical.center,
                                 style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
@@ -827,9 +915,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                     isVerified: traveler.isVerified,
                     onView: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              TravelerDetailsScreen(traveler: traveler),
+                        connectMeRoute<void>(
+                          context,
+                          (_) => TravelerDetailsScreen(traveler: traveler),
                         ),
                       );
                     },
@@ -847,17 +935,33 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         color: colors.primary,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Travelers are not available yet.',
+                      Text(
+                        _live == null
+                            ? 'Travelers are not available yet.'
+                            : _live!.loading
+                            ? 'Finding travelers...'
+                            : _live!.failure != null
+                            ? 'Travelers could not be loaded.'
+                            : 'No travelers found.',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Traveler discovery will appear here when '
-                        'the service is connected.',
+                        _live == null
+                            ? 'Traveler discovery will appear here when '
+                                  'the service is connected.'
+                            : _live!.failure != null
+                            ? _live!.failure!.userMessage
+                            : 'Turn on discovery in your profile settings to '
+                                  'be found, and check back as more travelers join.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium,
                       ),
+                      if (_live?.failure != null)
+                        TextButton(
+                          onPressed: _live!.refresh,
+                          child: const Text('Try again'),
+                        ),
                     ],
                   ),
                 ),

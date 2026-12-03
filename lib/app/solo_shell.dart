@@ -8,7 +8,7 @@ import '../core/routing/solo_router.dart';
 import '../core/theme/theme_controller.dart';
 import '../features/connect_me/infrastructure/connect_me_api_repository.dart';
 import '../features/connect_me/presentation/chat_inbox_view.dart';
-import '../features/connect_me/presentation/connect_me_tab.dart';
+import '../features/connect_me/presentation/connect_me_home.dart';
 import '../features/help_me/infrastructure/help_me_api_repository.dart';
 import '../features/help_me/presentation/help_me_tab.dart';
 import '../features/home/application/destination_catalog.dart';
@@ -299,7 +299,11 @@ final class _SoloShellState extends State<SoloShell> {
       case SoloRoutes.tripPlanning:
         return TripsTab(repository: _trips);
       case SoloRoutes.connectMe:
-        return ConnectMeTab(repository: _connect, myUserId: _myUserId);
+        return ConnectMeHome(
+          repository: _connect,
+          myUserId: _myUserId,
+          loadTrips: _trips.trips,
+        );
       default:
         return HelpMeTab(repository: _help);
     }

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/solo_services_scope.dart';
+import '../../local_lens/infrastructure/local_lens_api_repository.dart';
+import '../../local_lens/presentation/place_local_lens_section.dart';
+
 import '../../../core/errors/api_failure.dart';
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -468,9 +472,16 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   }
 
   void _showPlace(BuildContext context, Attraction place) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<SoloServicesScope>();
+    final localLens = scope == null
+        ? null
+        : LocalLensApiRepository(scope.services.protectedApi);
+
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -494,6 +505,17 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               Text(
                 'Suggested visit: ${place.defaultVisitMinutes ?? 60} minutes',
               ),
+              // Local Lens content for this same catalogue place; the trip draft
+              // is untouched, and the choice below works exactly as before.
+              if (localLens != null)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: PlaceLocalLensSection(
+                      repository: localLens,
+                      attractionId: place.attractionId,
+                    ),
+                  ),
+                ),
               const SizedBox(height: SoloSpacing.md),
               SizedBox(
                 width: double.infinity,

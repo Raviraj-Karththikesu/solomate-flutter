@@ -267,6 +267,7 @@ class TravelerCard extends StatelessWidget {
 
 class TravelerCardData {
   const TravelerCardData({
+    this.id,
     required this.name,
     required this.subtitle,
     required this.interests,
@@ -280,6 +281,9 @@ class TravelerCardData {
     this.tripMatchPercentage,
   });
 
+  /// The traveler's account id when the card comes from the live service;
+  /// null for preview fixtures.
+  final String? id;
   final String name;
   final String subtitle;
   final List<String> interests;
@@ -291,4 +295,12 @@ class TravelerCardData {
   final bool isOnline;
   final String? biography;
   final int? tripMatchPercentage;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TravelerCardData && id != null && id == other.id);
+
+  @override
+  int get hashCode => id?.hashCode ?? identityHashCode(this);
 }
