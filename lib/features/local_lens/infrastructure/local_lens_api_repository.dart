@@ -30,8 +30,11 @@ final class LocalLensApiRepository {
     String? search,
     int page = 1,
     int pageSize = 20,
+    String? attractionId,
   }) async {
     final query = <String, String>{
+      if (attractionId != null && attractionId.isNotEmpty)
+        'attractionId': attractionId,
       'page': '$page',
       'pageSize': '$pageSize',
       if (categorySlug != null && categorySlug.isNotEmpty)
@@ -74,5 +77,7 @@ final class LocalLensApiRepository {
         priceMin: Json.number(json, 'priceMin'),
         priceMax: Json.number(json, 'priceMax'),
         currencyCode: Json.stringOrNull(json, 'currencyCode'),
+        attractionId: Json.stringOrNull(json, 'attractionId'),
+        imageMediaId: Json.stringOrNull(json, 'imageMediaId'),
       );
 }
