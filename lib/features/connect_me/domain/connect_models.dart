@@ -146,6 +146,54 @@ final class ChatConversation {
   final String version;
 }
 
+/// A read-only snapshot of a trip shared in a chat. It carries no notes.
+final class SharedTrip {
+  const SharedTrip({
+    required this.tripId,
+    required this.title,
+    required this.startDate,
+    required this.endDate,
+    required this.placeCount,
+    required this.days,
+    this.districtName,
+  });
+
+  final String tripId;
+  final String title;
+  final String? districtName;
+  final String startDate;
+  final String endDate;
+  final int placeCount;
+  final List<SharedTripDay> days;
+
+  String get dates =>
+      startDate == endDate ? startDate : '$startDate to $endDate';
+}
+
+final class SharedTripDay {
+  const SharedTripDay({
+    required this.dayNumber,
+    required this.date,
+    required this.places,
+  });
+
+  final int dayNumber;
+  final String date;
+  final List<SharedTripPlace> places;
+}
+
+final class SharedTripPlace {
+  const SharedTripPlace({
+    required this.name,
+    required this.visitMinutes,
+    this.arrival,
+  });
+
+  final String name;
+  final int visitMinutes;
+  final DateTime? arrival;
+}
+
 final class ChatMessage {
   const ChatMessage({
     required this.messageId,
@@ -162,6 +210,12 @@ final class ChatMessage {
     this.deliveredAt,
     this.readAt,
     this.editedAt,
+    this.latitude,
+    this.longitude,
+    this.locationLabel,
+    this.contactName,
+    this.contactPhone,
+    this.tripShare,
   });
 
   final String messageId;
@@ -169,6 +223,20 @@ final class ChatMessage {
   final String senderId;
   final int sequence;
   final String kind;
+
+  /// A shared location pin (kind `Location`); fixed once sent.
+  final double? latitude;
+  final double? longitude;
+  final String? locationLabel;
+
+  /// A shared contact (kind `Contact`).
+  final String? contactName;
+  final String? contactPhone;
+
+  bool get hasLocation => latitude != null && longitude != null;
+
+  /// A shared trip plan (kind `TripShare`): a read-only snapshot.
+  final SharedTrip? tripShare;
   final String? text;
   final String? replyToMessageId;
   final DateTime sentAt;

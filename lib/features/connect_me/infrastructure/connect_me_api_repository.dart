@@ -282,6 +282,89 @@ final class ConnectMeApiRepository {
     );
   }
 
+  /// Sends a one-time location pin. The pin stays where it was sent.
+  Future<ChatMessage> sendLocation({
+    required String connectionId,
+    required double latitude,
+    required double longitude,
+    String? label,
+    String? clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            // The same id on a retry makes the server return the original
+            // message instead of creating a second one.
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'Location',
+            'location': {
+              'latitude': latitude,
+              'longitude': longitude,
+              if (label != null && label.trim().isNotEmpty)
+                'label': label.trim(),
+            },
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Shares one of the sender's own saved trips. The server builds the
+  /// read-only snapshot, so only the trip id is sent.
+  Future<ChatMessage> sendTripShare({
+    required String connectionId,
+    required String tripId,
+    String? clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'TripShare',
+            'tripId': tripId,
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Sends one contact card.
+  Future<ChatMessage> sendContact({
+    required String connectionId,
+    required String displayName,
+    required String phoneNumber,
+    String? clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'Contact',
+            'contact': {
+              'displayName': displayName.trim(),
+              'phoneNumber': phoneNumber.trim(),
+            },
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
   Future<ChatMessage> edit(ChatMessage message, String content) async {
     return _message(
       Json.map(
@@ -382,5 +465,61 @@ final class ConnectMeApiRepository {
     isDeleted: Json.boolean(json, 'isDeleted'),
     isForwarded: Json.boolean(json, 'isForwarded'),
     version: Json.text(json, 'version'),
+    latitude: _locationPart(json, 'latitude'),
+    longitude: _locationPart(json, 'longitude'),
+    locationLabel: _locationText(json, 'label'),
+    contactName: _contactText(json, 'displayName'),
+    contactPhone: _contactText(json, 'phoneNumber'),
+    tripShare: _tripShare(json['tripShare']),
   );
+
+  static SharedTrip? _tripShare(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+
+    return SharedTrip(
+      tripId: Json.text(raw, 'tripId'),
+      title: Json.text(raw, 'title'),
+      districtName: Json.stringOrNull(raw, 'districtName'),
+      startDate: Json.text(raw, 'startDate'),
+      endDate: Json.text(raw, 'endDate'),
+      placeCount: Json.integer(raw, 'placeCount'),
+      days: Json.listOf(raw['days'], (day) {
+        return SharedTripDay(
+          dayNumber: Json.integer(day, 'dayNumber'),
+          date: Json.text(day, 'date'),
+          places: Json.listOf(day['places'], (place) {
+            return SharedTripPlace(
+              name: Json.text(place, 'name'),
+              visitMinutes: Json.integer(place, 'visitMinutes'),
+              arrival: Json.date(place, 'plannedArrivalUtc'),
+            );
+          }),
+        );
+      }),
+    );
+  }
+
+  static double? _locationPart(Map<String, Object?> json, String key) {
+    final location = json['location'];
+    if (location is! Map) return null;
+    final value = location[key];
+
+    return value is num ? value.toDouble() : null;
+  }
+
+  static String? _locationText(Map<String, Object?> json, String key) {
+    final location = json['location'];
+
+    return location is Map && location[key] is String
+        ? location[key] as String
+        : null;
+  }
+
+  static String? _contactText(Map<String, Object?> json, String key) {
+    final contact = json['contact'];
+
+    return contact is Map && contact[key] is String
+        ? contact[key] as String
+        : null;
+  }
 }
