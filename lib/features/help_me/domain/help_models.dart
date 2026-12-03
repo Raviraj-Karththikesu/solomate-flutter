@@ -39,6 +39,36 @@ abstract final class HelpStatus {
   };
 }
 
+/// The helper's live position while on the way, as the server last reported.
+final class HelpTracking {
+  const HelpTracking({
+    required this.active,
+    required this.status,
+    this.latitude,
+    this.longitude,
+    this.updatedAt,
+    this.isStale = false,
+    this.remainingMeters,
+    this.remainingSeconds,
+    this.estimatedArrival,
+    this.routePolyline,
+  });
+
+  final bool active;
+  final String status;
+  final double? latitude;
+  final double? longitude;
+  final DateTime? updatedAt;
+  final bool isStale;
+  final int? remainingMeters;
+  final int? remainingSeconds;
+  final DateTime? estimatedArrival;
+  final String? routePolyline;
+
+  bool get hasPosition =>
+      active && latitude != null && longitude != null && updatedAt != null;
+}
+
 final class HelpAssignment {
   const HelpAssignment({
     required this.assignmentId,
