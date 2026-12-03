@@ -101,12 +101,11 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
+              // The signed-in traveler (you). No stock photo of a stranger.
               child: const CircleAvatar(
                 radius: 48,
                 backgroundColor: sage,
-                foregroundImage: AssetImage(
-                  'assets/images/connect_me/travelers/nimal.png',
-                ),
+                child: Icon(Icons.person_rounded, color: forest, size: 52),
               ),
             ),
           ),

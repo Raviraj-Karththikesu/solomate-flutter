@@ -2032,7 +2032,140 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
   }
 
+  /// Contact attachment: a name and phone number typed by the sender, sent as
+  /// one contact card. Retrying after a failed send reuses the same message id.
+  Future<void> _shareContact() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share a contact'),
+          content: SizedBox(
+            width: 300,
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    key: const Key('chat_contact_name'),
+                    controller: name,
+                    enabled: !sending,
+                    maxLength: 100,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? 'Enter the contact name.'
+                        : null,
+                  ),
+                  TextFormField(
+                    key: const Key('chat_contact_phone'),
+                    controller: phone,
+                    enabled: !sending,
+                    maxLength: 32,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone number',
+                      hintText: '+94 77 123 4567',
+                    ),
+                    validator: (v) {
+                      final value = (v ?? '').trim();
+                      if (value.isEmpty) return 'Enter the phone number.';
+                      if (!RegExp(r'^\+?[0-9 ()-]{6,31}$').hasMatch(value)) {
+                        return 'Use digits, spaces, ( ) - and an optional +.';
+                      }
+                      return null;
+                    },
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFFD32F2F),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_contact_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      if (!(formKey.currentState?.validate() ?? false)) return;
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendContact(
+                          connectionId: connectionId,
+                          displayName: name.text,
+                          phoneNumber: phone.text,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // The controllers are not disposed here: the dialog's closing animation
+    // still reads them, and they hold no listeners or platform resources.
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
   Future<void> _handleAttachment(String attachmentType) async {
+    if (attachmentType == 'Contact' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareContact();
+      return;
+    }
+
     if ((attachmentType == 'Gallery' ||
             attachmentType == 'Camera' ||
             attachmentType == 'Document') &&
@@ -2215,8 +2348,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Text(
             _live == null
                 ? 'Attachment sharing is not available yet.'
-                : 'You can share photos, a PDF, your location and a saved trip plan. '
-                      'Contacts are not available yet.',
+                : 'You can share photos, a PDF, your location, a contact and a saved trip plan.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),
