@@ -15,6 +15,8 @@ import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
+import 'views/help_me_request_flow.dart';
+import 'views/helper_navigation_screen.dart';
 import 'widgets/help_tracking.dart';
 import 'widgets/help_location_picker.dart';
 
@@ -357,7 +359,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     });
 
     try {
-      await widget.repository.create(
+      final created = await widget.repository.create(
         categoryCode: _category,
         urgency: _urgency,
         details: text,
@@ -366,6 +368,10 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
       );
       _details.clear();
       await widget.onCreated();
+      if (mounted) {
+        await openHelpRequestFlow(context, widget.repository, created);
+        await widget.onCreated();
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = _explain(error));
     }
@@ -577,6 +583,24 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            SizedBox(
+              width: double.infinity,
+              child: SoloButton(
+                key: const Key('help_open_flow'),
+                label: searching
+                    ? 'Open request status'
+                    : 'Open live helper view',
+                onPressed: () async {
+                  await openHelpRequestFlow(
+                    context,
+                    widget.repository,
+                    request,
+                  );
+                  await widget.onChanged();
+                },
+              ),
+            ),
+            const SizedBox(height: SoloSpacing.sm),
             if (searching)
               SearchingPanel(status: request.status)
             else ...[
@@ -1064,6 +1088,25 @@ final class _HelperViewState extends State<_HelperView>
               ],
             ),
             if (assignment.status == 2)
+              Padding(
+                padding: const EdgeInsets.only(top: SoloSpacing.sm),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SoloButton(
+                    key: const Key('helper_start_navigation'),
+                    label: 'Start navigation',
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => HelperNavigationScreen(
+                          repository: widget.repository,
+                          assignment: assignment,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (assignment.status == 2)
               HelperLocationSharing(
                 key: ValueKey('share_${assignment.assignmentId}'),
                 repository: widget.repository,
@@ -1204,3 +1247,14 @@ final class _FeedbackCardState extends State<_FeedbackCard> {
     );
   }
 }
+
+/// Opens the traveler's live request on the HelpMe screens (Searching, Matched, Arrived, Completed, Cancelled).
+Future<void> openHelpRequestFlow(
+  BuildContext context,
+  HelpMeApiRepository repository,
+  HelpRequest request,
+) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) => HelpMeRequestFlow(repository: repository, initial: request),
+  ),
+);
