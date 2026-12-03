@@ -16,6 +16,7 @@ import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
 import 'views/help_me_request_flow.dart';
+import 'views/helper_navigation_screen.dart';
 import 'widgets/help_tracking.dart';
 import 'widgets/help_location_picker.dart';
 
@@ -1086,6 +1087,25 @@ final class _HelperViewState extends State<_HelperView>
                 ),
               ],
             ),
+            if (assignment.status == 2)
+              Padding(
+                padding: const EdgeInsets.only(top: SoloSpacing.sm),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SoloButton(
+                    key: const Key('helper_start_navigation'),
+                    label: 'Start navigation',
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => HelperNavigationScreen(
+                          repository: widget.repository,
+                          assignment: assignment,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (assignment.status == 2)
               HelperLocationSharing(
                 key: ValueKey('share_${assignment.assignmentId}'),

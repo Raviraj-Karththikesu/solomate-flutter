@@ -39,6 +39,19 @@ abstract final class HelpStatus {
   };
 }
 
+/// Where the assigned helper is going (the traveler's exact point).
+final class HelpDestination {
+  const HelpDestination({
+    required this.latitude,
+    required this.longitude,
+    this.label,
+  });
+
+  final double latitude;
+  final double longitude;
+  final String? label;
+}
+
 /// The helper's live position while on the way, as the server last reported.
 final class HelpTracking {
   const HelpTracking({

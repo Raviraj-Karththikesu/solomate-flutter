@@ -46,6 +46,37 @@ List<LatLng> decodePolyline(String encoded) {
   return points;
 }
 
+/// Encodes points as a Google encoded polyline (the inverse of [decodePolyline]).
+String encodePolyline(List<LatLng> points) {
+  final out = StringBuffer();
+  var lastLat = 0;
+  var lastLng = 0;
+
+  void put(int value) {
+    var v = value < 0 ? ~(value << 1) : value << 1;
+    while (v >= 0x20) {
+      out.writeCharCode((0x20 | (v & 0x1f)) + 63);
+      v >>= 5;
+    }
+    out.writeCharCode(v + 63);
+  }
+
+  for (final point in points) {
+    final lat = (point.latitude * 1e5).round();
+    final lng = (point.longitude * 1e5).round();
+    put(lat - lastLat);
+    put(lng - lastLng);
+    lastLat = lat;
+    lastLng = lng;
+  }
+
+  return out.toString();
+}
+
+/// True while the helper's turn-by-turn screen is open; it publishes the
+/// position itself (with distance and time left), so the plain sharing pauses.
+final helperNavigationActive = ValueNotifier<bool>(false);
+
 /// Helper side: while the assignment is "on the way", sends the device
 /// position to the server (at most every few seconds) and stops the moment the
 /// assignment moves on, the widget goes away, or the server says tracking is
@@ -127,7 +158,7 @@ class _HelperLocationSharingState extends State<HelperLocationSharing> {
   }
 
   Future<void> _onPosition(Position position) async {
-    if (_stopped) return;
+    if (_stopped || helperNavigationActive.value) return;
     final now = DateTime.now();
     if (now.difference(_lastSent) < const Duration(seconds: 3)) return;
     _lastSent = now;
