@@ -1,7 +1,15 @@
 import 'traveler_details_screen.dart';
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../app/solo_services_scope.dart';
+import '../../../../core/realtime/realtime_connection.dart';
+import '../../domain/connect_models.dart';
+import '../../infrastructure/connect_me_realtime.dart';
+import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 
 class ChatConversationScreen extends StatefulWidget {
@@ -19,7 +27,116 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
-  final List<({String text, DateTime createdAt})> _messages = [];
+  final List<({String text, DateTime createdAt, bool mine, bool read})>
+  _messages = [];
+
+  // Live mode (a signed-in session with a real connection). Without it the
+  // screen keeps its local preview behaviour.
+  ConnectMeController? _live;
+  String? _connectionId;
+  ConnectMeRealtime? _realtime;
+  Timer? _poll;
+  bool _liveStarted = false;
+  bool _sending = false;
+  int _markedThrough = 0;
+  int _ticks = 0;
+
+  ChatConversation? get _chat {
+    final id = widget.traveler.id;
+
+    return _live == null || id == null ? null : _live!.chatFor(id);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_liveStarted) return;
+    final live = ConnectMeScope.maybeOf(context);
+    final id = widget.traveler.id;
+    if (live == null || id == null) return;
+    final connectionId = live.connectionIdFor(id);
+    if (connectionId == null) return;
+
+    _liveStarted = true;
+    _live = live;
+    _connectionId = connectionId;
+    _isMuted = live.chatFor(id)?.isMuted ?? false;
+    _refreshMessages(initial: true);
+
+    final connection =
+        context
+            .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+            ?.services
+            .realtime ??
+        const DisabledRealtimeConnection();
+    final realtime = ConnectMeRealtime(connection);
+    _realtime = realtime;
+    realtime.start(
+      connectionId,
+      onRefresh: () {
+        if (mounted) _refreshMessages();
+      },
+    );
+    // Fallback: every 4 s without the hub, a safety net every 32 s with it.
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+      _ticks++;
+      if (!(realtime.isLive) || _ticks % 8 == 0) _refreshMessages();
+    });
+  }
+
+  Future<void> _refreshMessages({bool initial = false}) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) return;
+
+    try {
+      final latest = await live.repository.messages(connectionId);
+      if (!mounted) return;
+      latest.sort((a, b) => a.sequence.compareTo(b.sequence));
+
+      final mapped = [
+        for (final m in latest)
+          if (!m.isDeleted)
+            (
+              text: m.text ?? 'Message',
+              createdAt: m.sentAt,
+              mine: m.senderId == live.myUserId,
+              read: m.readAt != null,
+            ),
+      ];
+
+      if (initial || !listEquals(mapped, _messages)) {
+        final grew = mapped.length != _messages.length;
+        setState(() {
+          _messages
+            ..clear()
+            ..addAll(mapped);
+        });
+        if (initial || grew) _scrollToEnd();
+      }
+
+      final incoming = latest
+          .where((m) => m.senderId != live.myUserId && !m.isDeleted)
+          .toList();
+      if (incoming.isNotEmpty && incoming.last.sequence > _markedThrough) {
+        _markedThrough = incoming.last.sequence;
+        live.repository
+            .markRead(connectionId, _markedThrough)
+            .catchError((Object _) {});
+      }
+    } on Object catch (error) {
+      if (mounted && initial) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    });
+  }
 
   PopupMenuItem<String> _chatMenuItem(
     String value,
@@ -262,44 +379,84 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     if (!mounted || reason == null) return;
 
+    final live = _live;
+    final travelerId = widget.traveler.id;
     final confirmed = await _confirmChatAction(
       title: 'Report ${widget.traveler.name}?',
-      message:
-          'Selected reason: $reason. '
-          'No report will be submitted in this preview.',
+      message: live == null
+          ? 'Selected reason: $reason. '
+                'No report will be submitted in this preview.'
+          : 'Selected reason: $reason. Our team will review this report.',
       actionLabel: 'Report',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
 
-    _showChatFeedback('Report submission requires backend integration.');
+    if (live == null || travelerId == null) {
+      _showChatFeedback('Report submission requires backend integration.');
+      return;
+    }
+    try {
+      await live.report(travelerId, reason);
+      _showChatFeedback('Report sent. Thank you for keeping SoloMate safe.');
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    }
   }
 
   Future<void> _showBlockDialog() async {
     final confirmed = await _confirmChatAction(
       title: 'Block ${widget.traveler.name}?',
-      message:
-          'Blocking requires backend integration. '
-          'No account will be blocked in this preview.',
+      message: _live == null
+          ? 'Blocking requires backend integration. '
+                'No account will be blocked in this preview.'
+          : 'They will no longer be able to message you or find you in Connect Me.',
       actionLabel: 'Block',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
 
-    _showChatFeedback('Blocking requires backend integration.');
+    final live = _live;
+    final travelerId = widget.traveler.id;
+    if (live == null || travelerId == null) {
+      _showChatFeedback('Blocking requires backend integration.');
+      return;
+    }
+    try {
+      await live.block(travelerId);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    }
   }
 
   Future<void> _clearChat() async {
     final confirmed = await _confirmChatAction(
       title: 'Clear chat?',
-      message: 'Remove all messages from this local preview conversation?',
+      message: _live == null
+          ? 'Remove all messages from this local preview conversation?'
+          : 'Hide all messages in this chat for you only?',
       actionLabel: 'Clear',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
+
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.clearChat(chat);
+        await _refreshMessages();
+        _showChatFeedback('Chat cleared for you.');
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+      return;
+    }
 
     setState(() {
       _messages.clear();
@@ -312,14 +469,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   Future<void> _deleteChat() async {
     final confirmed = await _confirmChatAction(
       title: 'Delete chat?',
-      message:
-          'Clear this local preview conversation and close the screen? '
-          'No server conversation will be deleted.',
+      message: _live == null
+          ? 'Clear this local preview conversation and close the screen? '
+                'No server conversation will be deleted.'
+          : 'Remove this chat from your list? '
+                'It comes back if a new message arrives.',
       actionLabel: 'Delete',
       destructive: true,
     );
 
     if (!mounted || !confirmed) return;
+
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.deleteChat(chat);
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+        return;
+      }
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
 
     setState(() {
       _messages.clear();
@@ -332,8 +504,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   void _openProfile() {
     Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
+      connectMeRoute<void>(
+        context,
+        (_) =>
             TravelerDetailsScreen(traveler: widget.traveler, isConnected: true),
       ),
     );
@@ -344,8 +517,22 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     if (message.isEmpty) return;
 
+    if (_live != null) {
+      _sendLive(message);
+      return;
+    }
+    if (ConnectMeScope.maybeOf(context) != null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
     setState(() {
-      _messages.add((text: message, createdAt: DateTime.now()));
+      _messages.add((
+        text: message,
+        createdAt: DateTime.now(),
+        mine: true,
+        read: false,
+      ));
       _controller.clear();
     });
 
@@ -360,8 +547,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     });
   }
 
+  Future<void> _sendLive(String message) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null || _sending) return;
+
+    setState(() => _sending = true);
+    try {
+      await live.repository.sendText(connectionId: connectionId, text: message);
+      if (!mounted) return;
+      _controller.clear();
+      await _refreshMessages();
+      _scrollToEnd();
+    } on Object catch (error) {
+      _showChatFeedback(ConnectMeController.explain(error));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   void dispose() {
+    _poll?.cancel();
+    _realtime?.stop();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -568,10 +776,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             children: [
                               if (showDate)
                                 _messageDateDivider(message.createdAt),
-                              _outgoingMessageBubble(
-                                message.text,
-                                message.createdAt,
-                              ),
+                              if (message.mine)
+                                _outgoingMessageBubble(
+                                  message.text,
+                                  message.createdAt,
+                                  live: _live != null,
+                                  read: message.read,
+                                )
+                              else
+                                _incomingMessageBubble(
+                                  message.text,
+                                  message.createdAt,
+                                ),
                             ],
                           );
                         },
@@ -587,7 +803,22 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   bool _isMuted = false;
 
-  void _toggleMute() {
+  Future<void> _toggleMute() async {
+    final live = _live;
+    final chat = _chat;
+    if (live != null && chat != null) {
+      try {
+        await live.setMuted(chat, !chat.isMuted);
+        if (!mounted) return;
+        final muted = _chat?.isMuted ?? !chat.isMuted;
+        setState(() => _isMuted = muted);
+        _showChatFeedback(muted ? 'Chat muted' : 'Chat unmuted');
+      } on Object catch (error) {
+        _showChatFeedback(ConnectMeController.explain(error));
+      }
+      return;
+    }
+
     setState(() {
       _isMuted = !_isMuted;
     });
@@ -669,7 +900,54 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return '$hour:$minute $period';
   }
 
-  Widget _outgoingMessageBubble(String message, DateTime createdAt) {
+  Widget _incomingMessageBubble(String message, DateTime createdAt) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+        ),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(11, 8, 9, 6),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(3),
+            topRight: Radius.circular(10),
+            bottomLeft: Radius.circular(10),
+            bottomRight: Radius.circular(10),
+          ),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 7,
+          runSpacing: 3,
+          children: [
+            Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF111B21),
+                fontSize: 16,
+                height: 1.3,
+              ),
+            ),
+            Text(
+              _messageTimeLabel(createdAt),
+              style: const TextStyle(color: Color(0xFF667781), fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _outgoingMessageBubble(
+    String message,
+    DateTime createdAt, {
+    bool live = false,
+    bool read = false,
+  }) {
     return Align(
       alignment: Alignment.centerRight,
       child: Container(
@@ -719,13 +997,23 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
                 ),
                 const SizedBox(width: 3),
-                const Tooltip(
-                  message: 'Added locally - not delivered',
+                Tooltip(
+                  message: !live
+                      ? 'Added locally - not delivered'
+                      : read
+                      ? 'Read'
+                      : 'Sent',
                   child: Icon(
-                    Icons.check_rounded,
-                    color: Color(0xFF667781),
+                    live && read ? Icons.done_all_rounded : Icons.check_rounded,
+                    color: live && read
+                        ? const Color(0xFF159447)
+                        : const Color(0xFF667781),
                     size: 15,
-                    semanticLabel: 'Added locally',
+                    semanticLabel: !live
+                        ? 'Added locally'
+                        : read
+                        ? 'Read'
+                        : 'Sent',
                   ),
                 ),
               ],

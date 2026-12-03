@@ -2,6 +2,8 @@ import 'chat_conversation_screen.dart';
 
 import 'package:flutter/material.dart';
 
+import '../connect_me_controller.dart';
+import 'request_received_screen.dart';
 import '../widgets/traveler_card.dart';
 
 import 'request_sent_screen.dart';
@@ -21,7 +23,36 @@ class TravelerDetailsScreen extends StatefulWidget {
 }
 
 class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
-  TravelerCardData get traveler => widget.traveler;
+  TravelerCardData? _profile;
+  bool _profileRequested = false;
+
+  TravelerCardData get traveler => _profile ?? widget.traveler;
+
+  TravelerRelation? get _relation {
+    final id = widget.traveler.id;
+    final live = ConnectMeScope.maybeOf(context);
+
+    return live == null || id == null ? null : live.relationOf(id);
+  }
+
+  bool get _connected =>
+      widget.isConnected || _relation == TravelerRelation.connected;
+
+  bool get _requestReceived => _relation == TravelerRelation.requestReceived;
+
+  bool get _pending =>
+      _requestPending || _relation == TravelerRelation.requestSent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final live = ConnectMeScope.maybeOf(context);
+    if (live == null || _profileRequested || widget.traveler.id == null) return;
+    _profileRequested = true;
+    live.profile(widget.traveler).then((full) {
+      if (mounted) setState(() => _profile = full);
+    });
+  }
 
   static const Color forest = Color(0xFF073F2C);
   static const Color cream = Color(0xFFFAF8F1);
@@ -48,31 +79,72 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
     });
   }
 
-  Future<void> _sendRequest(BuildContext context) async {
-    if (widget.isConnected) {
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _sendRequest(BuildContext _) async {
+    final live = ConnectMeScope.maybeOf(context);
+    final id = traveler.id;
+
+    if (live != null && id != null) {
+      if (_requestReceived) {
+        await Navigator.of(context).push<bool>(
+          connectMeRoute<bool>(
+            context,
+            (_) => RequestReceivedScreen(traveler: traveler),
+          ),
+        );
+        return;
+      }
+      if (!_connected && !_pending) {
+        try {
+          await live.sendRequest(id);
+        } on Object catch (error) {
+          if (mounted) _say(ConnectMeController.explain(error));
+          return;
+        }
+        if (!mounted) return;
+      }
+    }
+
+    if (_connected) {
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => ChatConversationScreen(traveler: traveler),
+        connectMeRoute<void>(
+          context,
+          (_) => ChatConversationScreen(traveler: traveler),
         ),
       );
       return;
     }
-    if (!_requestPending) {
+    if (!_pending) {
       setState(() => _requestPending = true);
     }
 
     final cancelled = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => RequestSentScreen(traveler: traveler),
+      connectMeRoute<bool>(
+        context,
+        (_) => RequestSentScreen(traveler: traveler),
       ),
     );
 
     if (!mounted) return;
 
     if (cancelled == true) {
+      if (live != null && id != null) {
+        try {
+          await live.cancelRequestTo(id);
+        } on Object catch (error) {
+          if (mounted) _say(ConnectMeController.explain(error));
+          return;
+        }
+      }
+      if (!mounted) return;
       setState(() => _requestPending = false);
 
-      ScaffoldMessenger.of(this.context).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Connection request cancelled')),
       );
     }
@@ -238,15 +310,17 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      widget.isConnected
+                      _connected
                           ? const _ReferenceChatIcon(
                               color: Colors.white,
                               size: 27,
                             )
                           : Icon(
-                              widget.isConnected
+                              _connected
                                   ? Icons.chat_bubble_outline_rounded
-                                  : _requestPending
+                                  : _requestReceived
+                                  ? Icons.mark_email_unread_outlined
+                                  : _pending
                                   ? Icons.schedule_rounded
                                   : Icons.send_rounded,
                               color: Colors.white,
@@ -255,9 +329,11 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                       const SizedBox(width: 10),
                       Flexible(
                         child: Text(
-                          widget.isConnected
+                          _connected
                               ? 'Start Chat'
-                              : _requestPending
+                              : _requestReceived
+                              ? 'Review Request'
+                              : _pending
                               ? 'View Pending Request'
                               : 'Send Connection Request',
                           textAlign: TextAlign.center,

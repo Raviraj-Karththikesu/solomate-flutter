@@ -7,6 +7,7 @@ const _background = Color(0xFFFAFAF8);
 
 class MessageChatItem {
   const MessageChatItem({
+    this.id,
     required this.name,
     required this.photo,
     required this.lastMessage,
@@ -14,10 +15,14 @@ class MessageChatItem {
     this.unreadCount = 0,
     this.isVerified = false,
     this.isMuted = false,
+    this.isPinned = false,
+    this.isArchived = false,
     this.subtitle,
     this.interests,
   });
 
+  /// The traveler's account id for live items; null for preview fixtures.
+  final String? id;
   final String name;
   final String photo;
   final String lastMessage;
@@ -25,8 +30,18 @@ class MessageChatItem {
   final int unreadCount;
   final bool isVerified;
   final bool isMuted;
+  final bool isPinned;
+  final bool isArchived;
   final String? subtitle;
   final List<String>? interests;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessageChatItem && id != null && id == other.id);
+
+  @override
+  int get hashCode => id?.hashCode ?? identityHashCode(this);
 }
 
 class MessagesScreen extends StatefulWidget {
@@ -43,6 +58,9 @@ class MessagesScreen extends StatefulWidget {
     this.onCancelRequest,
     this.onOpenChat,
     this.onOpenProfile,
+    this.onChatAction,
+    this.onOpenArchived,
+    this.onOpenBlocked,
   });
 
   final List<MessageChatItem> chats;
@@ -57,6 +75,13 @@ class MessagesScreen extends StatefulWidget {
   final ValueChanged<MessageChatItem>? onCancelRequest;
   final ValueChanged<MessageChatItem>? onOpenChat;
   final ValueChanged<MessageChatItem>? onOpenProfile;
+
+  /// Runs [action] (pin, mute, archive, unread, clear, delete) on the chats
+  /// selected in the list. Null in preview mode, which hides the actions.
+  final Future<void> Function(String action, List<MessageChatItem> chats)?
+  onChatAction;
+  final VoidCallback? onOpenArchived;
+  final VoidCallback? onOpenBlocked;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -145,7 +170,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
       case 'muted':
         setState(() => _mutedOnly = true);
         break;
+
+      case 'archived':
+        widget.onOpenArchived?.call();
+        break;
+
+      case 'blocked':
+        widget.onOpenBlocked?.call();
+        break;
     }
+  }
+
+  Future<void> _runChatAction(String action) async {
+    final run = widget.onChatAction;
+    if (run == null || _selectedChats.isEmpty) return;
+
+    final chats = _selectedChats.toList();
+    _exitSelection();
+    await run(action, chats);
   }
 
   Widget _header() {
@@ -167,7 +209,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 Expanded(
                   child: Text(
                     _selecting
-                        ? '${_selectedChats.length} selected'
+                        ? (widget.onChatAction != null
+                              ? '${_selectedChats.length}'
+                              : '${_selectedChats.length} selected')
                         : 'Messages',
                     style: const TextStyle(
                       color: _ink,
@@ -176,13 +220,54 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ),
                   ),
                 ),
-                if (_selecting)
+                if (_selecting) ...[
+                  if (widget.onChatAction != null &&
+                      _selectedChats.isNotEmpty) ...[
+                    IconButton(
+                      onPressed: () => _runChatAction('pin'),
+                      icon: const Icon(Icons.push_pin_outlined),
+                      color: _forest,
+                      tooltip: 'Pin or unpin',
+                    ),
+                    IconButton(
+                      onPressed: () => _runChatAction('mute'),
+                      icon: const Icon(Icons.notifications_off_outlined),
+                      color: _forest,
+                      tooltip: 'Mute or unmute',
+                    ),
+                    IconButton(
+                      onPressed: () => _runChatAction('archive'),
+                      icon: const Icon(Icons.archive_outlined),
+                      color: _forest,
+                      tooltip: 'Archive',
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: 'More actions',
+                      color: Colors.white,
+                      icon: const Icon(Icons.more_vert, color: _forest),
+                      onSelected: _runChatAction,
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: 'unread',
+                          child: Text('Mark as unread'),
+                        ),
+                        PopupMenuItem(
+                          value: 'clear',
+                          child: Text('Clear chat'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete chat'),
+                        ),
+                      ],
+                    ),
+                  ],
                   IconButton(
                     onPressed: _exitSelection,
                     icon: const Icon(Icons.close),
                     tooltip: 'Cancel selection',
-                  )
-                else if (_selectedTab == 0) ...[
+                  ),
+                ] else if (_selectedTab == 0) ...[
                   IconButton(
                     onPressed: () {
                       setState(() {
@@ -204,8 +289,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     color: Colors.white,
                     icon: const Icon(Icons.more_vert, color: _forest),
                     onSelected: _handleMenu,
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
                         value: 'back',
                         child: ListTile(
                           leading: Icon(Icons.arrow_back),
@@ -213,7 +298,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'select',
                         child: ListTile(
                           leading: Icon(Icons.checklist_rounded),
@@ -221,9 +306,25 @@ class _MessagesScreenState extends State<MessagesScreen> {
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
-                      PopupMenuDivider(),
-                      PopupMenuItem(value: 'all', child: Text('All chats')),
-                      PopupMenuItem(value: 'muted', child: Text('Muted chats')),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem(
+                        value: 'all',
+                        child: Text('All chats'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'muted',
+                        child: Text('Muted chats'),
+                      ),
+                      if (widget.onOpenArchived != null)
+                        const PopupMenuItem(
+                          value: 'archived',
+                          child: Text('Archived chats'),
+                        ),
+                      if (widget.onOpenBlocked != null)
+                        const PopupMenuItem(
+                          value: 'blocked',
+                          child: Text('Blocked travelers'),
+                        ),
                     ],
                   ),
                 ],
@@ -473,6 +574,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       size: 20,
                       color: _muted,
                     ),
+                  if (chat.isPinned)
+                    const Icon(Icons.push_pin, size: 18, color: _muted),
                 ],
               ),
             ],

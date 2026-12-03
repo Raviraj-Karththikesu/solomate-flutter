@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'request_confirmed_screen.dart';
 
@@ -462,10 +463,28 @@ class RequestReceivedScreen extends StatelessWidget {
             ],
           ),
           child: FilledButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              final live = ConnectMeScope.maybeOf(context);
+              final id = traveler.id;
+              if (live != null && id != null) {
+                try {
+                  await live.accept(id);
+                } on Object catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(ConnectMeController.explain(error)),
+                      ),
+                    );
+                  }
+                  return;
+                }
+              }
+              if (!context.mounted) return;
               Navigator.of(context).pushReplacement<void, bool>(
-                MaterialPageRoute<void>(
-                  builder: (_) => RequestConfirmedScreen(traveler: traveler),
+                connectMeRoute<void>(
+                  context,
+                  (_) => RequestConfirmedScreen(traveler: traveler),
                 ),
                 result: true,
               );
@@ -489,7 +508,25 @@ class RequestReceivedScreen extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () async {
+              final live = ConnectMeScope.maybeOf(context);
+              final id = traveler.id;
+              if (live != null && id != null) {
+                try {
+                  await live.decline(id);
+                } on Object catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(ConnectMeController.explain(error)),
+                      ),
+                    );
+                  }
+                  return;
+                }
+              }
+              if (context.mounted) Navigator.of(context).pop(false);
+            },
             icon: const Icon(
               Icons.close_rounded,
               color: Color(0xFFD32F2F),
