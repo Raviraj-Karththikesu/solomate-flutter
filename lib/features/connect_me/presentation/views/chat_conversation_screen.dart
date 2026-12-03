@@ -9,14 +9,19 @@ import 'package:flutter/material.dart';
 import '../../../../app/solo_services_scope.dart';
 import '../../../../core/realtime/realtime_connection.dart';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../shared/api/uuid.dart';
+import '../../../../core/config/api_config.dart';
+import '../../../../core/errors/api_failure.dart';
 import '../../../help_me/infrastructure/device_location.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../domain/connect_models.dart';
+import '../../infrastructure/pdf_opener.dart';
 import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -49,6 +54,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       String? tripTitle,
       String? tripMeta,
       String messageId,
+      ChatAttachment? attachment,
     })
   >
   _messages = [];
@@ -134,7 +140,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 'Contact' => m.contactName ?? 'Shared contact',
                 'TripShare' => m.tripShare?.title ?? 'Shared trip plan',
                 'Image' => 'Photo',
-                'Pdf' => 'Document',
+                'Pdf' =>
+                  m.attachments.isEmpty ? 'Document' : m.attachments.first.name,
                 _ => m.text ?? 'Message',
               },
               createdAt: m.sentAt,
@@ -149,6 +156,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ? null
                   : '${m.tripShare!.dates} · ${m.tripShare!.placeCount} ${m.tripShare!.placeCount == 1 ? 'place' : 'places'}',
               messageId: m.messageId,
+              attachment: m.attachments.isEmpty ? null : m.attachments.first,
             ),
       ];
 
@@ -586,6 +594,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         tripTitle: null,
         tripMeta: null,
         messageId: '',
+        attachment: null,
       ));
       _controller.clear();
     });
@@ -1229,6 +1238,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       String? tripTitle,
       String? tripMeta,
       String messageId,
+      ChatAttachment? attachment,
     })
     m,
   ) {
@@ -1274,6 +1284,62 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               ),
             ],
           ),
+        ),
+      );
+    }
+
+    final attachment = m.attachment;
+    if (m.kind == 'Image' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_image_card'),
+        onTap: () => _showImage(attachment),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240, maxHeight: 260),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: _AttachmentImage(
+              attachmentId: attachment.id,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (m.kind == 'Pdf' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_pdf_card'),
+        onTap: () => _openPdf(attachment),
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  attachment.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+                Text(
+                  'PDF · ${attachment.sizeLabel}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         ),
       );
     }
@@ -1372,6 +1438,255 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
 
     return null;
+  }
+
+  Future<void> _openPdf(ChatAttachment attachment) async {
+    final live = _live;
+    if (live == null) return;
+
+    try {
+      final bytes = await live.repository.downloadAttachment(attachment.id);
+      if (!mounted) return;
+      final opened = await openPdf(attachment.name, bytes);
+      if (!opened) {
+        _showChatFeedback('No app on this device can open PDF files.');
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showChatFeedback(
+        error is ApiFailure && error.statusCode == 404
+            ? 'This document is no longer available.'
+            : 'The document could not be opened. Check your connection and try again.',
+      );
+    }
+  }
+
+  void _showImage(ChatAttachment attachment) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: _AttachmentImage(
+                attachmentId: attachment.id,
+                fit: BoxFit.contain,
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _mimeFromName(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+
+    return 'image/jpeg';
+  }
+
+  String _attachmentProblem(Object error) {
+    if (error is ApiFailure) {
+      switch (error.statusCode) {
+        case 413:
+          return 'That file is too large.';
+        case 415:
+          return 'That file type is not allowed. Use a photo (PNG, JPEG or WebP) or a PDF.';
+        case 429:
+          return 'Too many unsent files. Send or wait before adding more.';
+        case 403:
+          return 'You cannot send files in this conversation (the connection may have ended or one of you blocked the other).';
+        case 503:
+          return 'File sharing is not available right now.';
+      }
+
+      return ConnectMeController.explain(error);
+    }
+
+    return 'The file could not be sent. Check your connection and try again.';
+  }
+
+  /// Gallery, camera and PDF: pick, preview, then upload and send. A cancelled
+  /// picker or a denied permission ends quietly with a clear message. If the
+  /// upload worked but sending failed, Retry reuses the same upload and message
+  /// id, so the other traveler never gets two copies.
+  Future<void> _shareFile(String choice) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    Uint8List bytes;
+    String name;
+    String mime;
+    final kind = choice == 'Document' ? 'Pdf' : 'Image';
+
+    try {
+      if (choice == 'Document') {
+        final picked = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['pdf'],
+        );
+        if (picked == null) return;
+        bytes = await picked.xFile.readAsBytes();
+        name = picked.name;
+        mime = 'application/pdf';
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: choice == 'Camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 2048,
+          imageQuality: 85,
+        );
+        if (picked == null) return;
+        bytes = await picked.readAsBytes();
+        name = picked.name.isEmpty ? 'photo.jpg' : picked.name;
+        mime = picked.mimeType ?? _mimeFromName(name);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      final text = error.toString().toLowerCase();
+      _showChatFeedback(
+        text.contains('denied') || text.contains('permission')
+            ? 'Permission was denied, so nothing was shared. Allow access in your device settings.'
+            : 'The file could not be opened.',
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final clientMessageId = newUuid();
+    ChatAttachment? uploaded;
+    String? error;
+    var sending = false;
+    final size = bytes.length >= 1024 * 1024
+        ? '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB'
+        : '${(bytes.length / 1024).ceil()} KB';
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: Text(kind == 'Pdf' ? 'Send this PDF?' : 'Send this photo?'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (kind == 'Image')
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  )
+                else
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: Color(0xFFEF2424),
+                        size: 36,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  '$name · $size',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_file_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        uploaded ??= await live.repository.uploadAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          bytes: bytes,
+                          fileName: name,
+                          contentType: mime,
+                        );
+                        await live.repository.sendAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          attachmentId: uploaded!.id,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error = '${_attachmentProblem(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
   }
 
   /// A fixed pin on a map; it never moves after it was sent.
@@ -1718,6 +2033,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _handleAttachment(String attachmentType) async {
+    if ((attachmentType == 'Gallery' ||
+            attachmentType == 'Camera' ||
+            attachmentType == 'Document') &&
+        _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareFile(attachmentType);
+      return;
+    }
+
     if (attachmentType == 'Trip Plan' && _live != null) {
       setState(() => _attachmentsOpen = false);
       await _shareTrip();
@@ -1891,8 +2215,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Text(
             _live == null
                 ? 'Attachment sharing is not available yet.'
-                : 'You can share your location and a saved trip plan. '
-                      'Photos, files and contacts are not available yet.',
+                : 'You can share photos, a PDF, your location and a saved trip plan. '
+                      'Contacts are not available yet.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),
@@ -1996,6 +2320,56 @@ class _PinMap extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A chat photo, fetched with the traveler's session (the server only serves it to
+/// the two people in that conversation).
+class _AttachmentImage extends StatelessWidget {
+  const _AttachmentImage({required this.attachmentId, required this.fit});
+
+  final String attachmentId;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final config = ApiConfig.fromEnvironment();
+    final token = context
+        .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+        ?.services
+        .session
+        .accessTokenForRequest();
+
+    if (config == null || token == null) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.image_not_supported_outlined)),
+      );
+    }
+
+    final url = config.endpoint([
+      'v1',
+      'connect-me',
+      'chat',
+      'attachments',
+      attachmentId,
+    ]);
+
+    return Image.network(
+      url.toString(),
+      headers: {'Authorization': 'Bearer $token'},
+      fit: fit,
+      errorBuilder: (context, error, stack) => const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.broken_image_outlined)),
+      ),
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : const SizedBox(
+              height: 80,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
     );
   }
 }

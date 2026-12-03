@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
@@ -314,6 +316,65 @@ final class ConnectMeApiRepository {
     );
   }
 
+  /// Uploads one photo or PDF for a conversation and returns the attachment that the
+  /// next message of kind Image or Pdf refers to. The server checks everything again.
+  Future<ChatAttachment> uploadAttachment({
+    required String connectionId,
+    required String kind,
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final json = Json.map(
+      await _api.upload(
+        [..._base, 'chat', 'attachments'],
+        fields: {'connectionId': connectionId, 'kind': kind},
+        fileField: 'file',
+        fileName: fileName,
+        contentType: contentType,
+        bytes: bytes,
+      ),
+    );
+
+    return _attachment(json);
+  }
+
+  /// Sends an uploaded photo or PDF as a message. A retry with the same ids never
+  /// creates a second message.
+  Future<ChatMessage> sendAttachment({
+    required String connectionId,
+    required String kind,
+    required String attachmentId,
+    required String clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId,
+            'kind': kind,
+            'attachmentIds': [attachmentId],
+          },
+        ),
+      ),
+    );
+  }
+
+  /// The bytes of a photo or PDF in a conversation the signed-in traveler is part of.
+  Future<Uint8List> downloadAttachment(String attachmentId) =>
+      _api.download([..._base, 'chat', 'attachments', attachmentId]);
+
+  static ChatAttachment _attachment(Map<String, Object?> json) =>
+      ChatAttachment(
+        id: Json.string(json, 'attachmentId'),
+        name: Json.text(json, 'originalName'),
+        mimeType: Json.text(json, 'mimeType'),
+        sizeBytes: Json.integer(json, 'sizeBytes'),
+      );
+
   /// Shares one of the sender's own saved trips. The server builds the
   /// read-only snapshot, so only the trip id is sent.
   Future<ChatMessage> sendTripShare({
@@ -471,6 +532,9 @@ final class ConnectMeApiRepository {
     contactName: _contactText(json, 'displayName'),
     contactPhone: _contactText(json, 'phoneNumber'),
     tripShare: _tripShare(json['tripShare']),
+    attachments: json['attachments'] is List
+        ? Json.listOf(json['attachments'], _attachment)
+        : const [],
   );
 
   static SharedTrip? _tripShare(Object? raw) {

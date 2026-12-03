@@ -107,7 +107,9 @@ final class SignalRRealtimeConnection implements HubRealtimeConnection {
             logMessageContent: false,
           ),
         )
-        .withAutomaticReconnect(retryDelays: const [0, 2000, 5000, 10000, 30000])
+        .withAutomaticReconnect(
+          retryDelays: const [0, 2000, 5000, 10000, 30000],
+        )
         .build();
 
     for (final name in _eventNames) {

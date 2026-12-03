@@ -194,6 +194,33 @@ final class SharedTripPlace {
   final DateTime? arrival;
 }
 
+/// A photo or PDF attached to a chat message.
+final class ChatAttachment {
+  const ChatAttachment({
+    required this.id,
+    required this.name,
+    required this.mimeType,
+    required this.sizeBytes,
+  });
+
+  final String id;
+  final String name;
+  final String mimeType;
+  final int sizeBytes;
+
+  bool get isImage => mimeType.startsWith('image/');
+
+  @override
+  bool operator ==(Object other) => other is ChatAttachment && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+
+  String get sizeLabel => sizeBytes >= 1024 * 1024
+      ? '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : '${(sizeBytes / 1024).ceil()} KB';
+}
+
 final class ChatMessage {
   const ChatMessage({
     required this.messageId,
@@ -216,6 +243,7 @@ final class ChatMessage {
     this.contactName,
     this.contactPhone,
     this.tripShare,
+    this.attachments = const [],
   });
 
   final String messageId;
@@ -237,6 +265,9 @@ final class ChatMessage {
 
   /// A shared trip plan (kind `TripShare`): a read-only snapshot.
   final SharedTrip? tripShare;
+
+  /// Photos or a PDF (kinds `Image` and `Pdf`).
+  final List<ChatAttachment> attachments;
   final String? text;
   final String? replyToMessageId;
   final DateTime sentAt;
