@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
 import 'package:latlong2/latlong.dart';
 
 import '../../../../app/solo_services_scope.dart';
+import '../../../../core/config/maps_config.dart';
+import '../../../../core/realtime/realtime_connection.dart';
 import '../../../../core/realtime/signalr_realtime_connection.dart';
 import '../../domain/help_models.dart';
 import '../../infrastructure/help_me_api_repository.dart';
@@ -160,11 +163,247 @@ class _HelperLocationSharingState extends State<HelperLocationSharing> {
   }
 }
 
+/// The helper's latest position for one assignment. Updates arrive over the
+/// shared real-time channel (with a polling fallback). Used by the tracking
+/// card and by the Helper Matched screen.
+class HelpTrackingFeed extends ChangeNotifier {
+  HelpTrackingFeed({required this.repository, required this.assignmentId});
+
+  final HelpMeApiRepository repository;
+  final String assignmentId;
+
+  HelpTracking? tracking;
+  bool failed = false;
+
+  Timer? _poll;
+  Timer? _tick;
+  StreamSubscription<RealtimeEvent>? _events;
+  StreamSubscription<void>? _reconnected;
+  bool _joined = false;
+  bool _started = false;
+  bool _disposed = false;
+  int _ticks = 0;
+
+  /// Starts polling and, when a hub connection is available, live updates.
+  void start(RealtimeConnection? connection) {
+    if (_started) return;
+    _started = true;
+    refresh();
+    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+      _ticks++;
+      if (!_joined || _ticks % 6 == 0) refresh();
+    });
+    // Re-notify every few seconds so "updated N s ago" and the stale state age.
+    _tick = Timer.periodic(const Duration(seconds: 5), (_) => _notify());
+    if (connection is HubRealtimeConnection) _join(connection);
+  }
+
+  Future<void> _join(HubRealtimeConnection hub) async {
+    try {
+      await hub.connect();
+      await hub.invoke('JoinHelpTracking', [assignmentId]);
+      _joined = true;
+      _events = hub.events
+          .where((event) => event.name == 'HelpMeTrackingChanged')
+          .listen((_) => refresh());
+      _reconnected = hub.reconnected.listen((_) async {
+        try {
+          await hub.invoke('JoinHelpTracking', [assignmentId]);
+        } on Object {
+          _joined = false;
+        }
+        refresh();
+      });
+    } on Object {
+      _joined = false;
+    }
+  }
+
+  Future<void> refresh() async {
+    try {
+      final latest = await repository.tracking(assignmentId);
+      tracking = latest;
+      failed = false;
+    } on Object {
+      failed = true;
+    }
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  /// Seconds since the last position, or null without one.
+  int? get ageSeconds {
+    final at = tracking?.updatedAt;
+
+    return at == null ? null : DateTime.now().difference(at).inSeconds;
+  }
+
+  bool get isStale {
+    final current = tracking;
+    final age = ageSeconds;
+
+    return current != null && (current.isStale || (age != null && age > 30));
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _poll?.cancel();
+    _tick?.cancel();
+    _events?.cancel();
+    _reconnected?.cancel();
+    super.dispose();
+  }
+}
+
+String helpClock(DateTime at) {
+  final local = at.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+
+  return '$hour:$minute ${local.hour < 12 ? 'AM' : 'PM'}';
+}
+
+String helpDistance(int meters) =>
+    meters >= 1000 ? '${(meters / 1000).toStringAsFixed(1)} km' : '$meters m';
+
+/// The helper on a map: Google Maps when a key is configured, otherwise the
+/// labelled OpenStreetMap fallback. The camera follows the helper.
+class HelperLiveMap extends StatefulWidget {
+  const HelperLiveMap({
+    super.key,
+    required this.helper,
+    this.route = const [],
+    this.stale = false,
+    this.height = 220,
+  });
+
+  final LatLng helper;
+  final List<LatLng> route;
+  final bool stale;
+  final double height;
+
+  @override
+  State<HelperLiveMap> createState() => _HelperLiveMapState();
+}
+
+class _HelperLiveMapState extends State<HelperLiveMap> {
+  g.GoogleMapController? _google;
+  final MapController _osm = MapController();
+
+  @override
+  void didUpdateWidget(HelperLiveMap old) {
+    super.didUpdateWidget(old);
+    if (old.helper == widget.helper) return;
+    final at = widget.helper;
+    try {
+      if (MapsConfig.hasGoogleKey) {
+        _google?.animateCamera(
+          g.CameraUpdate.newLatLng(g.LatLng(at.latitude, at.longitude)),
+        );
+      } else {
+        _osm.move(at, _osm.camera.zoom);
+      }
+    } on Object {
+      // The map may not be laid out yet; the next update moves it.
+    }
+  }
+
+  @override
+  void dispose() {
+    _google?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final helper = widget.helper;
+    final colour = widget.stale
+        ? const Color(0xFF9E9E9E)
+        : const Color(0xFF075C2C);
+
+    final Widget map;
+    if (MapsConfig.hasGoogleKey) {
+      final at = g.LatLng(helper.latitude, helper.longitude);
+      map = g.GoogleMap(
+        key: const Key('helper_google_map'),
+        initialCameraPosition: g.CameraPosition(target: at, zoom: 15),
+        onMapCreated: (controller) => _google = controller,
+        myLocationButtonEnabled: false,
+        zoomControlsEnabled: false,
+        mapToolbarEnabled: false,
+        markers: {
+          g.Marker(
+            markerId: const g.MarkerId('helper'),
+            position: at,
+            infoWindow: const g.InfoWindow(title: 'Your helper'),
+            icon: g.BitmapDescriptor.defaultMarkerWithHue(
+              widget.stale ? g.BitmapDescriptor.hueYellow : 140,
+            ),
+          ),
+        },
+        polylines: {
+          if (widget.route.length > 1)
+            g.Polyline(
+              polylineId: const g.PolylineId('route'),
+              points: [
+                for (final p in widget.route) g.LatLng(p.latitude, p.longitude),
+              ],
+              width: 5,
+              color: const Color(0xFF075C2C),
+            ),
+        },
+      );
+    } else {
+      map = FlutterMap(
+        mapController: _osm,
+        options: MapOptions(initialCenter: helper, initialZoom: 15),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.solomate.solomate_flutter',
+          ),
+          if (widget.route.length > 1)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: widget.route,
+                  strokeWidth: 5,
+                  color: const Color(0xFF075C2C),
+                ),
+              ],
+            ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: helper,
+                width: 44,
+                height: 44,
+                child: Icon(Icons.directions_walk, color: colour, size: 40),
+              ),
+            ],
+          ),
+          const RichAttributionWidget(
+            attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+          ),
+        ],
+      );
+    }
+
+    return SizedBox(
+      height: widget.height,
+      child: ClipRRect(borderRadius: BorderRadius.circular(14), child: map),
+    );
+  }
+}
+
 /// Requester side: the helper's moving position, route when the helper's
 /// navigation sent one, remaining distance and minutes, the estimated arrival
-/// and the last update. Updates arrive over the shared real-time channel (with
-/// a polling fallback); when they stop the card says so instead of showing an
-/// old position as current.
+/// and the last update. When updates stop the card says so instead of showing
+/// an old position as current.
 class HelperTrackingCard extends StatefulWidget {
   const HelperTrackingCard({
     super.key,
@@ -180,105 +419,42 @@ class HelperTrackingCard extends StatefulWidget {
 }
 
 class _HelperTrackingCardState extends State<HelperTrackingCard> {
-  HelpTracking? _tracking;
-  bool _failed = false;
-  Timer? _poll;
-  Timer? _tick;
-  StreamSubscription<RealtimeEvent>? _events;
-  StreamSubscription<void>? _reconnected;
-  bool _joined = false;
-  int _ticks = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-    _poll = Timer.periodic(const Duration(seconds: 4), (_) {
-      _ticks++;
-      if (!_joined || _ticks % 6 == 0) _refresh();
-    });
-    // Re-render every few seconds so "updated N s ago" and the stale state age.
-    _tick = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() {});
-    });
-  }
+  late final HelpTrackingFeed _feed = HelpTrackingFeed(
+    repository: widget.repository,
+    assignmentId: widget.assignment.assignmentId,
+  );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_events != null) return;
-    final connection = context
-        .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
-        ?.services
-        .realtime;
-    if (connection is HubRealtimeConnection) _join(connection);
-  }
-
-  Future<void> _join(HubRealtimeConnection hub) async {
-    try {
-      await hub.connect();
-      await hub.invoke('JoinHelpTracking', [widget.assignment.assignmentId]);
-      _joined = true;
-      _events = hub.events
-          .where((event) => event.name == 'HelpMeTrackingChanged')
-          .listen((_) => _refresh());
-      _reconnected = hub.reconnected.listen((_) async {
-        try {
-          await hub.invoke('JoinHelpTracking', [
-            widget.assignment.assignmentId,
-          ]);
-        } on Object {
-          _joined = false;
-        }
-        _refresh();
-      });
-    } on Object {
-      _joined = false;
-    }
+    _feed.start(
+      context
+          .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+          ?.services
+          .realtime,
+    );
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
-    _tick?.cancel();
-    _events?.cancel();
-    _reconnected?.cancel();
+    _feed.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    try {
-      final latest = await widget.repository.tracking(
-        widget.assignment.assignmentId,
-      );
-      if (!mounted) return;
-      setState(() {
-        _tracking = latest;
-        _failed = false;
-      });
-    } on Object {
-      if (mounted) setState(() => _failed = true);
-    }
-  }
-
-  String _clock(DateTime at) {
-    final local = at.toLocal();
-    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final minute = local.minute.toString().padLeft(2, '0');
-
-    return '$hour:$minute ${local.hour < 12 ? 'AM' : 'PM'}';
-  }
-
-  String _distance(int meters) =>
-      meters >= 1000 ? '${(meters / 1000).toStringAsFixed(1)} km' : '$meters m';
-
   @override
   Widget build(BuildContext context) {
-    final tracking = _tracking;
+    return ListenableBuilder(
+      listenable: _feed,
+      builder: (context, _) => _content(),
+    );
+  }
+
+  Widget _content() {
+    final tracking = _feed.tracking;
 
     if (tracking == null) {
       return _note(
-        _failed
+        _feed.failed
             ? 'Live tracking is unavailable right now.'
             : 'Waiting for your helper\'s location...',
       );
@@ -294,8 +470,8 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
     }
 
     final helper = LatLng(tracking.latitude!, tracking.longitude!);
-    final age = DateTime.now().difference(tracking.updatedAt!).inSeconds;
-    final stale = tracking.isStale || age > 30;
+    final age = _feed.ageSeconds ?? 0;
+    final stale = _feed.isStale;
     final route = tracking.routePolyline == null
         ? const <LatLng>[]
         : decodePolyline(tracking.routePolyline!);
@@ -320,52 +496,7 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
               style: TextStyle(fontSize: 13),
             ),
           ),
-        SizedBox(
-          height: 220,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: FlutterMap(
-              options: MapOptions(initialCenter: helper, initialZoom: 15),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.solomate.solomate_flutter',
-                ),
-                if (route.length > 1)
-                  PolylineLayer(
-                    polylines: [
-                      Polyline(
-                        points: route,
-                        strokeWidth: 5,
-                        color: const Color(0xFF075C2C),
-                      ),
-                    ],
-                  ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: helper,
-                      width: 44,
-                      height: 44,
-                      child: Icon(
-                        Icons.directions_walk,
-                        color: stale
-                            ? const Color(0xFF9E9E9E)
-                            : const Color(0xFF075C2C),
-                        size: 40,
-                      ),
-                    ),
-                  ],
-                ),
-                const RichAttributionWidget(
-                  attributions: [
-                    TextSourceAttribution('OpenStreetMap contributors'),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
+        HelperLiveMap(helper: helper, route: route, stale: stale),
         const SizedBox(height: 8),
         Wrap(
           spacing: 16,
@@ -373,7 +504,7 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
           children: [
             if (tracking.remainingMeters != null)
               Text(
-                'Distance left: ${_distance(tracking.remainingMeters!)}',
+                'Distance left: ${helpDistance(tracking.remainingMeters!)}',
                 key: const Key('tracking_distance'),
               ),
             if (tracking.remainingSeconds != null)
@@ -383,7 +514,7 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
               ),
             if (tracking.estimatedArrival != null)
               Text(
-                'Arrives around ${_clock(tracking.estimatedArrival!)}',
+                'Arrives around ${helpClock(tracking.estimatedArrival!)}',
                 key: const Key('tracking_eta'),
               ),
           ],
