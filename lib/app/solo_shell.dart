@@ -31,9 +31,8 @@ import '../features/profile_settings/presentation/views/change_password_screen.d
 import '../features/profile_settings/presentation/views/interest_picker_screen.dart';
 import '../features/profile_settings/presentation/views/profile_screen.dart';
 import '../features/trip_planning/infrastructure/trip_planning_api_repository.dart';
-import '../features/trip_planning/presentation/trip_detail_screen.dart';
-import '../features/trip_planning/presentation/trip_wizard_screen.dart';
-import '../features/trip_planning/presentation/trips_tab.dart';
+import '../features/trip_planning/presentation/planner/trip_planner_screen.dart';
+import '../features/trip_planning/presentation/planner/trip_start_screen.dart';
 import '../shared/widgets/solo_navigation_bar.dart';
 import 'solo_services_scope.dart';
 
@@ -254,13 +253,14 @@ final class _SoloShellState extends State<SoloShell> {
 
   Future<void> _planTrip() => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => TripWizardScreen(repository: _trips),
+      builder: (_) => TripPlannerScreen(repository: _trips, saved: _saved),
     ),
   );
 
   Future<void> _openTrip(String tripId) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => TripDetailScreen(tripId: tripId, repository: _trips),
+      builder: (_) =>
+          TripStartScreen(tripId: tripId, repository: _trips, saved: _saved),
     ),
   );
 
@@ -297,7 +297,11 @@ final class _SoloShellState extends State<SoloShell> {
           localLens: _localLens,
         );
       case SoloRoutes.tripPlanning:
-        return TripsTab(repository: _trips);
+        return TripPlannerScreen(
+          repository: _trips,
+          saved: _saved,
+          isRoot: true,
+        );
       case SoloRoutes.connectMe:
         return ConnectMeHome(
           repository: _connect,
