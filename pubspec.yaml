@@ -43,7 +43,11 @@ dependencies:
   signalr_netcore: ^1.4.4
   geolocator: ^14.1.2
   google_sign_in: ^7.2.0
-
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  http_parser: ^4.1.2
+  open_filex: ^5.0.0
+  path_provider: ^2.1.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

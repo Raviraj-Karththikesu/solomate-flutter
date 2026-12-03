@@ -1,4 +1,5 @@
 import 'traveler_details_screen.dart';
+import 'shared_trip_screen.dart';
 
 import 'dart:async';
 
@@ -7,7 +8,20 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/solo_services_scope.dart';
 import '../../../../core/realtime/realtime_connection.dart';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../../shared/api/uuid.dart';
+import '../../../../core/config/api_config.dart';
+import '../../../../core/errors/api_failure.dart';
+import '../../../help_me/infrastructure/device_location.dart';
+import '../../../trip_planning/domain/trip_models.dart';
 import '../../domain/connect_models.dart';
+import '../../infrastructure/pdf_opener.dart';
 import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -27,11 +41,27 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
-  final List<({String text, DateTime createdAt, bool mine, bool read})>
+  final List<
+    ({
+      String text,
+      DateTime createdAt,
+      bool mine,
+      bool read,
+      String kind,
+      double? lat,
+      double? lng,
+      String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
+      ChatAttachment? attachment,
+    })
+  >
   _messages = [];
 
   // Live mode (a signed-in session with a real connection). Without it the
   // screen keeps its local preview behaviour.
+  final Map<String, SharedTrip> _sharedTrips = {};
   ConnectMeController? _live;
   String? _connectionId;
   ConnectMeRealtime? _realtime;
@@ -94,14 +124,39 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       if (!mounted) return;
       latest.sort((a, b) => a.sequence.compareTo(b.sequence));
 
+      _sharedTrips
+        ..clear()
+        ..addEntries([
+          for (final m in latest)
+            if (m.tripShare != null) MapEntry(m.messageId, m.tripShare!),
+        ]);
+
       final mapped = [
         for (final m in latest)
           if (!m.isDeleted)
             (
-              text: m.text ?? 'Message',
+              text: switch (m.kind) {
+                'Location' => m.locationLabel ?? 'Shared location',
+                'Contact' => m.contactName ?? 'Shared contact',
+                'TripShare' => m.tripShare?.title ?? 'Shared trip plan',
+                'Image' => 'Photo',
+                'Pdf' =>
+                  m.attachments.isEmpty ? 'Document' : m.attachments.first.name,
+                _ => m.text ?? 'Message',
+              },
               createdAt: m.sentAt,
               mine: m.senderId == live.myUserId,
               read: m.readAt != null,
+              kind: m.kind,
+              lat: m.latitude,
+              lng: m.longitude,
+              phone: m.contactPhone,
+              tripTitle: m.tripShare?.title,
+              tripMeta: m.tripShare == null
+                  ? null
+                  : '${m.tripShare!.dates} · ${m.tripShare!.placeCount} ${m.tripShare!.placeCount == 1 ? 'place' : 'places'}',
+              messageId: m.messageId,
+              attachment: m.attachments.isEmpty ? null : m.attachments.first,
             ),
       ];
 
@@ -532,6 +587,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         createdAt: DateTime.now(),
         mine: true,
         read: false,
+        kind: 'Text',
+        lat: null,
+        lng: null,
+        phone: null,
+        tripTitle: null,
+        tripMeta: null,
+        messageId: '',
+        attachment: null,
       ));
       _controller.clear();
     });
@@ -782,11 +845,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                   message.createdAt,
                                   live: _live != null,
                                   read: message.read,
+                                  card: _cardFor(message),
                                 )
                               else
                                 _incomingMessageBubble(
                                   message.text,
                                   message.createdAt,
+                                  card: _cardFor(message),
                                 ),
                             ],
                           );
@@ -900,7 +965,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return '$hour:$minute $period';
   }
 
-  Widget _incomingMessageBubble(String message, DateTime createdAt) {
+  Widget _incomingMessageBubble(
+    String message,
+    DateTime createdAt, {
+    Widget? card,
+  }) {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
@@ -924,14 +993,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           spacing: 7,
           runSpacing: 3,
           children: [
-            Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF111B21),
-                fontSize: 16,
-                height: 1.3,
-              ),
-            ),
+            card ??
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF111B21),
+                    fontSize: 16,
+                    height: 1.3,
+                  ),
+                ),
             Text(
               _messageTimeLabel(createdAt),
               style: const TextStyle(color: Color(0xFF667781), fontSize: 12),
@@ -947,6 +1017,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     DateTime createdAt, {
     bool live = false,
     bool read = false,
+    Widget? card,
   }) {
     return Align(
       alignment: Alignment.centerRight,
@@ -978,14 +1049,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           spacing: 7,
           runSpacing: 3,
           children: [
-            Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF111B21),
-                fontSize: 16,
-                height: 1.3,
-              ),
-            ),
+            card ??
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF111B21),
+                    fontSize: 16,
+                    height: 1.3,
+                  ),
+                ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1152,7 +1224,836 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     );
   }
 
+  /// A card for location and contact messages; null for plain text.
+  Widget? _cardFor(
+    ({
+      String text,
+      DateTime createdAt,
+      bool mine,
+      bool read,
+      String kind,
+      double? lat,
+      double? lng,
+      String? phone,
+      String? tripTitle,
+      String? tripMeta,
+      String messageId,
+      ChatAttachment? attachment,
+    })
+    m,
+  ) {
+    if (m.kind == 'Location' && m.lat != null && m.lng != null) {
+      final lat = m.lat!;
+      final lng = m.lng!;
+
+      return InkWell(
+        key: const Key('chat_location_card'),
+        onTap: () => _showPin(lat, lng, m.text),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.location_on, color: Color(0xFFD93636)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      m.text,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF111B21),
+                      ),
+                    ),
+                    Text(
+                      '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF53645A),
+                      ),
+                    ),
+                    const Text(
+                      'Tap to view pin',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF075C2C)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final attachment = m.attachment;
+    if (m.kind == 'Image' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_image_card'),
+        onTap: () => _showImage(attachment),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240, maxHeight: 260),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: _AttachmentImage(
+              attachmentId: attachment.id,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (m.kind == 'Pdf' && attachment != null) {
+      return InkWell(
+        key: const Key('chat_pdf_card'),
+        onTap: () => _openPdf(attachment),
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  attachment.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+                Text(
+                  'PDF · ${attachment.sizeLabel}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        ),
+      );
+    }
+
+    if (m.kind == 'TripShare' && m.tripTitle != null) {
+      return Column(
+        key: const Key('chat_trip_card'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.luggage_outlined, color: Color(0xFF075C2C)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  m.tripTitle!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111B21),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (m.tripMeta != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 32),
+              child: Text(
+                m.tripMeta!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF53645A)),
+              ),
+            ),
+          const SizedBox(height: 6),
+          OutlinedButton(
+            key: const Key('chat_trip_view'),
+            onPressed: () {
+              final trip = _sharedTrips[m.messageId];
+              if (trip == null) return;
+              Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => SharedTripScreen(
+                    trip: trip,
+                    sharedBy: m.mine ? null : widget.traveler.name,
+                  ),
+                ),
+              );
+            },
+            child: const Text('View Plan'),
+          ),
+        ],
+      );
+    }
+
+    if (m.kind == 'Contact') {
+      final phone = m.phone ?? '';
+
+      return InkWell(
+        key: const Key('chat_contact_card'),
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(text: phone));
+          _showChatFeedback('Phone number copied');
+        },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.contact_phone_outlined, color: Color(0xFF075C2C)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    m.text,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF111B21),
+                    ),
+                  ),
+                  Text(
+                    phone,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF53645A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return null;
+  }
+
+  Future<void> _openPdf(ChatAttachment attachment) async {
+    final live = _live;
+    if (live == null) return;
+
+    try {
+      final bytes = await live.repository.downloadAttachment(attachment.id);
+      if (!mounted) return;
+      final opened = await openPdf(attachment.name, bytes);
+      if (!opened) {
+        _showChatFeedback('No app on this device can open PDF files.');
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      _showChatFeedback(
+        error is ApiFailure && error.statusCode == 404
+            ? 'This document is no longer available.'
+            : 'The document could not be opened. Check your connection and try again.',
+      );
+    }
+  }
+
+  void _showImage(ChatAttachment attachment) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(12),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: _AttachmentImage(
+                attachmentId: attachment.id,
+                fit: BoxFit.contain,
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _mimeFromName(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.pdf')) return 'application/pdf';
+
+    return 'image/jpeg';
+  }
+
+  String _attachmentProblem(Object error) {
+    if (error is ApiFailure) {
+      switch (error.statusCode) {
+        case 413:
+          return 'That file is too large.';
+        case 415:
+          return 'That file type is not allowed. Use a photo (PNG, JPEG or WebP) or a PDF.';
+        case 429:
+          return 'Too many unsent files. Send or wait before adding more.';
+        case 403:
+          return 'You cannot send files in this conversation (the connection may have ended or one of you blocked the other).';
+        case 503:
+          return 'File sharing is not available right now.';
+      }
+
+      return ConnectMeController.explain(error);
+    }
+
+    return 'The file could not be sent. Check your connection and try again.';
+  }
+
+  /// Gallery, camera and PDF: pick, preview, then upload and send. A cancelled
+  /// picker or a denied permission ends quietly with a clear message. If the
+  /// upload worked but sending failed, Retry reuses the same upload and message
+  /// id, so the other traveler never gets two copies.
+  Future<void> _shareFile(String choice) async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    Uint8List bytes;
+    String name;
+    String mime;
+    final kind = choice == 'Document' ? 'Pdf' : 'Image';
+
+    try {
+      if (choice == 'Document') {
+        final picked = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['pdf'],
+        );
+        if (picked == null) return;
+        bytes = await picked.xFile.readAsBytes();
+        name = picked.name;
+        mime = 'application/pdf';
+      } else {
+        final picked = await ImagePicker().pickImage(
+          source: choice == 'Camera' ? ImageSource.camera : ImageSource.gallery,
+          maxWidth: 2048,
+          imageQuality: 85,
+        );
+        if (picked == null) return;
+        bytes = await picked.readAsBytes();
+        name = picked.name.isEmpty ? 'photo.jpg' : picked.name;
+        mime = picked.mimeType ?? _mimeFromName(name);
+      }
+    } on Object catch (error) {
+      if (!mounted) return;
+      final text = error.toString().toLowerCase();
+      _showChatFeedback(
+        text.contains('denied') || text.contains('permission')
+            ? 'Permission was denied, so nothing was shared. Allow access in your device settings.'
+            : 'The file could not be opened.',
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final clientMessageId = newUuid();
+    ChatAttachment? uploaded;
+    String? error;
+    var sending = false;
+    final size = bytes.length >= 1024 * 1024
+        ? '${(bytes.length / (1024 * 1024)).toStringAsFixed(1)} MB'
+        : '${(bytes.length / 1024).ceil()} KB';
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: Text(kind == 'Pdf' ? 'Send this PDF?' : 'Send this photo?'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (kind == 'Image')
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: Image.memory(bytes, fit: BoxFit.contain),
+                  )
+                else
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: Color(0xFFEF2424),
+                        size: 36,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  '$name · $size',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF53645A),
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_file_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        uploaded ??= await live.repository.uploadAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          bytes: bytes,
+                          fileName: name,
+                          contentType: mime,
+                        );
+                        await live.repository.sendAttachment(
+                          connectionId: connectionId,
+                          kind: kind,
+                          attachmentId: uploaded!.id,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error = '${_attachmentProblem(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
+  /// A fixed pin on a map; it never moves after it was sent.
+  Future<void> _showPin(double lat, double lng, String title) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        title: Text(title),
+        content: SizedBox(
+          width: 300,
+          height: 260,
+          child: _PinMap(lat: lat, lng: lng),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _locationProblem(DeviceLocationProblem problem) => switch (problem) {
+    DeviceLocationProblem.permissionDenied =>
+      'Location permission was denied, so no pin was shared.',
+    DeviceLocationProblem.permissionDeniedForever => 'Location is blocked for SoloMate. Allow it in your device settings to share a pin.',
+    DeviceLocationProblem.serviceDisabled =>
+      'Turn on location services to share a pin.',
+    DeviceLocationProblem.timeout =>
+      'Your location took too long to find. Try again outdoors.',
+    DeviceLocationProblem.unavailable =>
+      'Your location is not available right now.',
+  };
+
+  String _tripDate(DateTime d) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
+  }
+
+  /// Share Trip Plan: My Trips -> choose a saved trip -> preview -> send.
+  /// The server builds the snapshot from the traveler's own trip, so only the
+  /// id travels; a retry reuses the same message id (no duplicate card).
+  Future<void> _shareTrip() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+    final load = live.loadTrips;
+    if (load == null) {
+      _showChatFeedback('Trip plans cannot be shared in this build.');
+      return;
+    }
+
+    List<TripListItem> trips;
+    try {
+      trips = (await load())
+          .where(
+            (t) =>
+                t.status == 'Saved' ||
+                t.status == 'Active' ||
+                t.status == 'Completed',
+          )
+          .toList();
+    } on Object catch (error) {
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      return;
+    }
+    if (!mounted) return;
+    if (trips.isEmpty) {
+      _showChatFeedback('You have no saved trips to share yet.');
+      return;
+    }
+
+    final chosen = await showModalBottomSheet<TripListItem>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  'My Trips',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF073F2C),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final trip in trips)
+                      ListTile(
+                        key: Key('share_trip_${trip.tripId}'),
+                        leading: const Icon(Icons.luggage_outlined),
+                        title: Text(trip.title),
+                        subtitle: Text(
+                          '${_tripDate(trip.startDate)} to '
+                          '${_tripDate(trip.endDate)} · ${trip.totalStops} '
+                          '${trip.totalStops == 1 ? 'place' : 'places'}',
+                        ),
+                        onTap: () => Navigator.of(sheetContext).pop(trip),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share this trip plan?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                chosen.title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_tripDate(chosen.startDate)} to '
+                '${_tripDate(chosen.endDate)}\n${chosen.totalStops} '
+                '${chosen.totalStops == 1 ? 'place' : 'places'}',
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'They get a read-only copy of the places and dates. '
+                'Your private notes are not shared.',
+                style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFD32F2F),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_trip_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendTripShare(
+                          connectionId: connectionId,
+                          tripId: chosen.tripId,
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
+  /// Location attachment: read the position once, preview it, then send it as
+  /// a fixed pin. Retrying after a failed send reuses the same message id, so
+  /// the server never stores two copies.
+  Future<void> _shareLocation() async {
+    final live = _live;
+    final connectionId = _connectionId;
+    if (live == null || connectionId == null) {
+      _showChatFeedback('You are not connected with this traveler yet.');
+      return;
+    }
+
+    final fix = await const GeolocatorLocationProvider().current();
+    if (!mounted) return;
+    if (!fix.hasFix) {
+      _showChatFeedback(_locationProblem(fix.problem!));
+      return;
+    }
+
+    final lat = fix.latitude!;
+    final lng = fix.longitude!;
+    final clientMessageId = newUuid();
+    String? error;
+    var sending = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          title: const Text('Share your location'),
+          content: SizedBox(
+            width: 300,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 200,
+                  child: _PinMap(lat: lat, lng: lng),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'This sends a pin of where you are now. It will not follow you.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('chat_location_send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      setLocal(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await live.repository.sendLocation(
+                          connectionId: connectionId,
+                          latitude: lat,
+                          longitude: lng,
+                          label: 'My location',
+                          clientMessageId: clientMessageId,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on Object catch (e) {
+                        setLocal(() {
+                          sending = false;
+                          error =
+                              '${ConnectMeController.explain(e)} Tap Send to retry.';
+                        });
+                      }
+                    },
+              child: Text(
+                sending ? 'Sending...' : (error == null ? 'Send' : 'Retry'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true && mounted) {
+      await _refreshMessages();
+      _scrollToEnd();
+    }
+  }
+
   Future<void> _handleAttachment(String attachmentType) async {
+    if ((attachmentType == 'Gallery' ||
+            attachmentType == 'Camera' ||
+            attachmentType == 'Document') &&
+        _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareFile(attachmentType);
+      return;
+    }
+
+    if (attachmentType == 'Trip Plan' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareTrip();
+      return;
+    }
+
+    if (attachmentType == 'Location' && _live != null) {
+      setState(() => _attachmentsOpen = false);
+      await _shareLocation();
+      return;
+    }
+
     final description = switch (attachmentType) {
       'Gallery' => 'Select photos from your device gallery.',
       'Camera' => 'Capture a new photo using your device camera.',
@@ -1297,13 +2198,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     width: itemWidth,
                     onTap: () => _handleAttachment('Contact'),
                   ),
+                  if (_live != null)
+                    _attachmentOption(
+                      label: 'Trip Plan',
+                      icon: Icons.luggage_rounded,
+                      background: const Color(0xFFD9F3EC),
+                      foreground: const Color(0xFF00785A),
+                      width: itemWidth,
+                      onTap: () => _handleAttachment('Trip Plan'),
+                    ),
                 ],
               );
             },
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Attachment sharing is not available yet.',
+          Text(
+            _live == null
+                ? 'Attachment sharing is not available yet.'
+                : 'You can share photos, a PDF, your location and a saved trip plan. '
+                      'Contacts are not available yet.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),
@@ -1358,6 +2271,105 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A small map with one fixed pin (OpenStreetMap tiles).
+class _PinMap extends StatelessWidget {
+  const _PinMap({required this.lat, required this.lng});
+
+  final double lat;
+  final double lng;
+
+  @override
+  Widget build(BuildContext context) {
+    final point = LatLng(lat, lng);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: FlutterMap(
+        options: MapOptions(
+          initialCenter: point,
+          initialZoom: 15,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+          ),
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.solomate.solomate_flutter',
+          ),
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: point,
+                width: 40,
+                height: 40,
+                child: const Icon(
+                  Icons.location_on,
+                  color: Color(0xFFD93636),
+                  size: 40,
+                ),
+              ),
+            ],
+          ),
+          const RichAttributionWidget(
+            attributions: [TextSourceAttribution('OpenStreetMap contributors')],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A chat photo, fetched with the traveler's session (the server only serves it to
+/// the two people in that conversation).
+class _AttachmentImage extends StatelessWidget {
+  const _AttachmentImage({required this.attachmentId, required this.fit});
+
+  final String attachmentId;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    final config = ApiConfig.fromEnvironment();
+    final token = context
+        .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+        ?.services
+        .session
+        .accessTokenForRequest();
+
+    if (config == null || token == null) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.image_not_supported_outlined)),
+      );
+    }
+
+    final url = config.endpoint([
+      'v1',
+      'connect-me',
+      'chat',
+      'attachments',
+      attachmentId,
+    ]);
+
+    return Image.network(
+      url.toString(),
+      headers: {'Authorization': 'Bearer $token'},
+      fit: fit,
+      errorBuilder: (context, error, stack) => const SizedBox(
+        height: 80,
+        child: Center(child: Icon(Icons.broken_image_outlined)),
+      ),
+      loadingBuilder: (context, child, progress) => progress == null
+          ? child
+          : const SizedBox(
+              height: 80,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
     );
   }
 }
