@@ -23,6 +23,8 @@ final class LocalLensListing {
     required this.currencyCode,
     this.attractionId,
     this.imageMediaId,
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -42,6 +44,10 @@ final class LocalLensListing {
 
   /// The listing's first image, when it has one.
   final String? imageMediaId;
+
+  /// Map pin: the provider's own point, otherwise the linked place.
+  final double? latitude;
+  final double? longitude;
 
   /// "LKR 3,500 - 5,000", "From LKR 3,500", or null when no price was given.
   String? get priceLabel {

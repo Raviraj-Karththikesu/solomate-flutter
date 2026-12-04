@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 import '../widgets/traveler_card.dart';
 
 class SendConnectionRequestScreen extends StatelessWidget {
@@ -34,7 +36,7 @@ class SendConnectionRequestScreen extends StatelessWidget {
                     ? null
                     : photo.startsWith('assets/')
                     ? AssetImage(photo) as ImageProvider
-                    : NetworkImage(photo),
+                    : apiImage(photo),
                 child: const Icon(
                   Icons.person_outline,
                   size: 50,

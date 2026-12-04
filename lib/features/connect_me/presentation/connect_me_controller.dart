@@ -154,6 +154,8 @@ final class ConnectMeController extends ChangeNotifier {
       isVerified: verified,
       biography: bio,
       tripMatchPercentage: match,
+      // Served only to signed-in travelers; a 404 falls back to the initial.
+      photoUrl: '/api/v1/users/$id/photo',
     );
   }
 

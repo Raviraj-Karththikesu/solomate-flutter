@@ -7,6 +7,19 @@ import '../../domain/entities/traveler_preferences.dart';
 
 enum ProfileScreenStatus { idle, loading, ready, missing, failed }
 
+/// A picture chosen in the profile editor, uploaded after the profile is saved.
+final class ProfilePhotoUpload {
+  const ProfilePhotoUpload({
+    required this.bytes,
+    required this.fileName,
+    required this.contentType,
+  });
+
+  final Uint8List bytes;
+  final String fileName;
+  final String contentType;
+}
+
 /// Feature-only state owner. Session, transport and route activation remain central.
 final class ProfileSettingsViewModel extends ChangeNotifier {
   ProfileSettingsViewModel(this._actions);
@@ -56,7 +69,7 @@ final class ProfileSettingsViewModel extends ChangeNotifier {
   }
 
   /// Returns false on server validation/conflict; never auto-replays a mutation.
-  Future<bool> save(ProfileDraft draft) async {
+  Future<bool> save(ProfileDraft draft, {ProfilePhotoUpload? photo}) async {
     if (_disposed ||
         _saving ||
         (_status != ProfileScreenStatus.ready &&
@@ -81,6 +94,16 @@ final class ProfileSettingsViewModel extends ChangeNotifier {
       if (_disposed) return false;
       _profile = next;
       _status = ProfileScreenStatus.ready;
+      if (photo != null) {
+        // The profile must exist before its picture can be stored.
+        await _actions.uploadPhoto(
+          photo.bytes,
+          photo.fileName,
+          photo.contentType,
+        );
+        if (_disposed) return false;
+        _profile = await _actions.getProfile();
+      }
       return true;
     } on ApiFailure catch (failure) {
       if (!_disposed) _failure = failure;

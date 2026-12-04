@@ -224,6 +224,7 @@ final class TripPlanningApiRepository {
         Json.stringOrNull(json, 'openingHours') ??
         Json.stringOrNull(json, 'hoursSource'),
     interestIds: Json.strings(json, 'interestIds'),
+    imageUrl: Json.stringOrNull(json, 'imageUrl'),
   );
 
   static TripDetails _details(Map<String, Object?> json) {

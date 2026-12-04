@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../../connect_me/infrastructure/connect_me_api_repository.dart';
@@ -313,28 +314,22 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     child: Column(children: children),
   );
 
-  Widget _header(BuildContext context, ProfileDetails profile, ColorScheme scheme) {
+  Widget _header(
+    BuildContext context,
+    ProfileDetails profile,
+    ColorScheme scheme,
+  ) {
     final flag = _flag(profile.countryCode);
-    final place = [
-      if ((profile.city ?? '').isNotEmpty) profile.city!,
-    ].join();
+    final place = [if ((profile.city ?? '').isNotEmpty) profile.city!].join();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        CircleAvatar(
+        SoloAvatar(
+          key: const Key('profile_avatar'),
+          name: profile.displayName,
+          photoUrl: profile.photoUrl,
           radius: 42,
-          backgroundColor: scheme.primaryContainer,
-          child: Text(
-            profile.displayName.isEmpty
-                ? '?'
-                : profile.displayName.substring(0, 1).toUpperCase(),
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              color: scheme.primary,
-            ),
-          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -414,7 +409,10 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 value,
                 key: valueKey,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               Text(label, style: const TextStyle(fontSize: 12)),
             ],
@@ -428,7 +426,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     return Card(
       margin: EdgeInsets.zero,
       child: ListenableBuilder(
-        listenable: Listenable.merge([_tripCount, _connectionCount, widget.saved]),
+        listenable: Listenable.merge([
+          _tripCount,
+          _connectionCount,
+          widget.saved,
+        ]),
         builder: (context, _) => Row(
           children: [
             _stat(
@@ -453,7 +455,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               valueKey: const Key('stat_saved'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => SavedPlacesView(viewModel: widget.collections),
+                  builder: (_) =>
+                      SavedPlacesView(viewModel: widget.collections),
                 ),
               ),
             ),
@@ -690,8 +693,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Change Password',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    ChangePasswordScreen(onChange: widget.changePassword.change),
+                builder: (_) => ChangePasswordScreen(
+                  onChange: widget.changePassword.change,
+                ),
               ),
             ),
           ),

@@ -470,12 +470,14 @@ final class PlannerPhoto extends StatelessWidget {
     this.district = '',
     this.width = 84,
     this.height = 66,
+    this.imageUrl,
   });
 
   final String name;
   final String district;
   final double width;
   final double height;
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -484,7 +486,11 @@ final class PlannerPhoto extends StatelessWidget {
       child: SizedBox(
         width: width,
         height: height,
-        child: DestinationPhoto(name: name, district: district),
+        child: DestinationPhoto(
+          name: name,
+          district: district,
+          imageUrl: imageUrl,
+        ),
       ),
     );
   }
@@ -500,6 +506,7 @@ final class PlannerPlaceRow extends StatelessWidget {
     this.number,
     this.trailing,
     this.onTap,
+    this.imageUrl,
   });
 
   final String name;
@@ -507,6 +514,7 @@ final class PlannerPlaceRow extends StatelessWidget {
   final String district;
   final int? number;
   final Widget? trailing;
+  final String? imageUrl;
   final VoidCallback? onTap;
 
   @override
@@ -534,6 +542,7 @@ final class PlannerPlaceRow extends StatelessWidget {
           PlannerPhoto(
             name: name,
             district: district,
+            imageUrl: imageUrl,
             width: number == null ? 84 : 70,
           ),
           const SizedBox(width: 10),

@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'chat_conversation_screen.dart';
@@ -166,7 +168,7 @@ class RequestConfirmedScreen extends StatelessWidget {
         ? null
         : photo.startsWith('assets/')
         ? AssetImage(photo)
-        : NetworkImage(photo);
+        : apiImage(photo);
 
     return Container(
       width: double.infinity,
@@ -193,6 +195,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                     radius: 34,
                     backgroundColor: const Color(0xFFE8F3E7),
                     foregroundImage: image,
+                    onForegroundImageError: image == null ? null : (_, _) {},
                     child: const Icon(
                       Icons.person_rounded,
                       color: forest,

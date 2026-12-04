@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 import '../../../../app/solo_services_scope.dart';
 import '../../../../core/realtime/realtime_connection.dart';
 
@@ -688,7 +690,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         ? null
                         : photo.startsWith('assets/')
                         ? AssetImage(photo)
-                        : NetworkImage(photo),
+                        : apiImage(photo),
                     child: const Icon(Icons.person_rounded, color: forest),
                   ),
                   if (traveler.isOnline)
@@ -1311,35 +1313,35 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         key: const Key('chat_pdf_card'),
         onTap: () => _openPdf(attachment),
         child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  attachment.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF111B21),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFFEF2424)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    attachment.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF111B21),
+                    ),
                   ),
-                ),
-                Text(
-                  'PDF · ${attachment.sizeLabel}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF53645A),
+                  Text(
+                    'PDF · ${attachment.sizeLabel}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF53645A),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       );
     }
@@ -2346,9 +2348,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            _live == null
-                ? 'Attachment sharing is not available yet.'
-                : 'You can share photos, a PDF, your location, a contact and a saved trip plan.',
+            _live == null ? 'Attachment sharing is not available yet.' : 'You can share photos, a PDF, your location, a contact and a saved trip plan.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
           ),

@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'request_confirmed_screen.dart';
@@ -24,7 +26,7 @@ class RequestReceivedScreen extends StatelessWidget {
       return AssetImage(photo);
     }
 
-    return NetworkImage(photo);
+    return apiImage(photo);
   }
 
   String get countryFlag {
@@ -121,6 +123,9 @@ class RequestReceivedScreen extends StatelessWidget {
                 radius: 48,
                 backgroundColor: sage,
                 foregroundImage: travelerPhoto,
+                onForegroundImageError: travelerPhoto == null
+                    ? null
+                    : (_, _) {},
                 child: const Icon(
                   Icons.person_rounded,
                   color: forest,
@@ -225,6 +230,9 @@ class RequestReceivedScreen extends StatelessWidget {
                     radius: 32,
                     backgroundColor: sage,
                     foregroundImage: travelerPhoto,
+                    onForegroundImageError: travelerPhoto == null
+                        ? null
+                        : (_, _) {},
                     child: const Icon(Icons.person_outline),
                   ),
                   if (traveler.isOnline)

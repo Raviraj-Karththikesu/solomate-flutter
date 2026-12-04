@@ -802,6 +802,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     key: Key('planner_place_${a.attractionId}'),
     name: a.name,
     district: _districtName,
+    imageUrl: a.imageUrl,
     subtitle: _placeLine(a),
     onTap: () => _openDetail(a),
     trailing: PlannerAddChip(
@@ -1095,6 +1096,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           PlannerPlaceRow(
             name: stops[i].attraction.name,
             district: _districtName,
+            imageUrl: stops[i].attraction.imageUrl,
             subtitle: _placeLine(
               _lookup(stops[i].attraction.attractionId) ?? stops[i].attraction,
             ),
@@ -1180,6 +1182,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           PlannerPlaceRow(
             name: a.name,
             district: _districtName,
+            imageUrl: a.imageUrl,
             subtitle: _placeLine(a),
             onTap: () => _openDetail(a),
             trailing: PlannerAddChip(
@@ -1491,6 +1494,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           PlannerPhoto(
             name: first?.name ?? _districtName,
             district: _districtName,
+            imageUrl: first?.imageUrl,
             width: photoWidth,
             height: photoHeight,
           ),
@@ -1667,6 +1671,9 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       ? _districtName
                       : _draft.stops.first.attraction.name,
                   district: _districtName,
+                  imageUrl: _draft.stops.isEmpty
+                      ? null
+                      : _draft.stops.first.attraction.imageUrl,
                 ),
               ),
             ),
@@ -1963,6 +1970,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 number: i + 1,
                 name: stops[i].attraction.name,
                 district: _districtName,
+                imageUrl: stops[i].attraction.imageUrl,
                 subtitle: 'Visit ${visitLabel(stops[i].visitMinutes)}',
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,

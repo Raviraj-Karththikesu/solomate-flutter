@@ -7,6 +7,7 @@ import '../features/authentication/infrastructure/google_id_token_provider.dart'
 import '../features/authentication/application/use_cases/login_use_case.dart';
 import '../features/authentication/domain/entities/auth_flow_models.dart';
 import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
+import '../shared/widgets/api_image.dart';
 import '../shared/services/solo_services.dart';
 import '../features/onboarding/presentation/onboarding_flow.dart';
 import '../features/authentication/presentation/views/login_screen.dart';
@@ -69,6 +70,7 @@ class _SoloAppState extends State<SoloApp> {
 
   @override
   Widget build(BuildContext context) {
+    ApiImageAuth.token = _services.session.accessTokenForRequest;
     return SoloServicesScope(
       services: _services,
       child: SoloSessionScope(
