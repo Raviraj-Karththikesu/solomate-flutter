@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../shared/state/loadable.dart';
@@ -53,6 +54,96 @@ final class TripDraft extends ChangeNotifier {
   ApiFailure? saveFailure;
 
   bool _disposed = false;
+  int _estimateRevision = 0;
+  int _catalogueRevision = 0;
+  double radiusKm = 400;
+  // Private device coordinates are held in memory only, never sent to the API.
+  (double, double)? discoveryCenter;
+  String get discoveryCenterLabel =>
+      discoveryCenter == null ? start.name : 'your location';
+
+  static double distanceFrom(double lat, double lng, Attraction place) =>
+      Geolocator.distanceBetween(lat, lng, place.latitude!, place.longitude!) /
+      1000;
+
+  static Attraction withDistance(Attraction a, double distance) => Attraction(
+    attractionId: a.attractionId,
+    districtId: a.districtId,
+    name: a.name,
+    description: a.description,
+    latitude: a.latitude,
+    longitude: a.longitude,
+    distanceKm: distance,
+    defaultVisitMinutes: a.defaultVisitMinutes,
+    openingHours: a.openingHours,
+    interestIds: a.interestIds,
+    googlePlaceId: a.googlePlaceId,
+    address: a.address,
+    category: a.category,
+    photoName: a.photoName,
+    photoAuthors: a.photoAuthors,
+    providerAttributions: a.providerAttributions,
+  );
+
+  // Request public catalogue data using an approved public anchor. If a user
+  // opts into device location, compute the exact radius locally instead.
+  static Future<List<Attraction>> searchNear({
+    required TripPlanningApiRepository repository,
+    required String districtId,
+    required TripAnchor origin,
+    required double radiusKm,
+    (double, double)? center,
+    String? search,
+    bool allPages = false,
+  }) async {
+    final offset = center == null
+        ? 0.0
+        : Geolocator.distanceBetween(
+                origin.latitude,
+                origin.longitude,
+                center.$1,
+                center.$2,
+              ) /
+              1000;
+    final queryRadius = (radiusKm + offset + (center == null ? 0 : 1))
+        .clamp(1.0, 500.0)
+        .toDouble();
+    final items = await repository.searchAttractions(
+      districtId: districtId,
+      origin: origin,
+      radiusKm: queryRadius,
+      search: search,
+      allPages: allPages,
+    );
+    if (center == null) {
+      return [...items]..sort(
+        (a, b) => (a.distanceKm ?? double.infinity).compareTo(
+          b.distanceKm ?? double.infinity,
+        ),
+      );
+    }
+    final result = <Attraction>[];
+    for (final a in items) {
+      if (a.latitude == null || a.longitude == null) continue;
+      final km = distanceFrom(center.$1, center.$2, a);
+      if (km <= radiusKm) result.add(withDistance(a, km));
+    }
+    result.sort((a, b) => a.distanceKm!.compareTo(b.distanceKm!));
+    return result;
+  }
+
+  void _invalidateEstimate() {
+    _estimateRevision++;
+    estimate = null;
+    estimateFailure = null;
+    estimating = false;
+  }
+
+  void setRadius(double value) {
+    if (radiusKm == value) return;
+    radiusKm = value;
+    loadCatalogue();
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -106,11 +197,12 @@ final class TripDraft extends ChangeNotifier {
         for (final day in trip.days)
           for (final stop in day.stops)
             DraftStop(
-              Attraction(
-                attractionId: stop.attractionId,
-                districtId: trip.districtId,
-                name: stop.attractionName,
-              ),
+              stop.attraction ??
+                  Attraction(
+                    attractionId: stop.attractionId,
+                    districtId: trip.districtId,
+                    name: stop.attractionName,
+                  ),
               visitMinutes: stop.visitMinutes,
             ),
       ]);
@@ -128,7 +220,9 @@ final class TripDraft extends ChangeNotifier {
       // A different district invalidates the picked places and any estimate.
       stops.clear();
       catalogue = const [];
-      estimate = null;
+      _catalogueRevision++;
+      catalogueLoading = false;
+      _invalidateEstimate();
     }
     district = value;
     _notify();
@@ -142,19 +236,22 @@ final class TripDraft extends ChangeNotifier {
   void setDates(DateTime from, DateTime to) {
     startDate = DateTime(from.year, from.month, from.day);
     endDate = DateTime(to.year, to.month, to.day);
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
   void setStart(TripAnchor value) {
     start = value;
-    estimate = null;
+    catalogue = const [];
+    _catalogueRevision++;
+    catalogueLoading = false;
+    _invalidateEstimate();
     _notify();
   }
 
   void setDestination(TripAnchor value) {
     destination = value;
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
@@ -223,17 +320,35 @@ final class TripDraft extends ChangeNotifier {
     final current = district;
     if (current == null) return;
 
+    final revision = ++_catalogueRevision;
     catalogueLoading = true;
     catalogueFailure = null;
     _notify();
 
     try {
-      catalogue = await repository.searchAttractions(
+      final result = await searchNear(
+        repository: repository,
         districtId: current.id,
         origin: start,
+        radiusKm: radiusKm,
+        center: discoveryCenter,
         search: search,
       );
+      if (_disposed || revision != _catalogueRevision) return;
+      catalogue = result;
+      // Saved trips only contain stop identifiers/names. Restore their map
+      // coordinates from the catalogue without changing the chosen visit time.
+      for (var i = 0; i < stops.length; i++) {
+        final old = stops[i];
+        final match = result
+            .where((a) => a.attractionId == old.attraction.attractionId)
+            .firstOrNull;
+        if (match != null) {
+          stops[i] = DraftStop(match, visitMinutes: old.visitMinutes);
+        }
+      }
     } on Object catch (error) {
+      if (_disposed || revision != _catalogueRevision) return;
       catalogueFailure = failureOf(error);
     }
 
@@ -274,7 +389,7 @@ final class TripDraft extends ChangeNotifier {
     } else {
       stops.add(DraftStop(attraction));
     }
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
@@ -282,26 +397,30 @@ final class TripDraft extends ChangeNotifier {
 
   void removeStop(int index) {
     stops.removeAt(index);
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
   void moveStop(int from, int to) {
     // ReorderableListView.onReorderItem already compensates for the removed item.
     stops.insert(to, stops.removeAt(from));
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
   void adjustMinutes(int index, int delta) {
     final stop = stops[index];
     stop.visitMinutes = (stop.visitMinutes + delta).clamp(15, 480);
-    estimate = null;
+    _invalidateEstimate();
     _notify();
   }
 
-  String? get stopsError =>
-      stops.isEmpty ? 'Pick at least one place to visit.' : null;
+  String? get stopsError {
+    if (stops.isEmpty) return 'Pick at least one place to visit.';
+    if (stops.length > 25)
+      return 'Choose at most 25 places for Google routing.';
+    return null;
+  }
 
   // ---- Step 4 -------------------------------------------------------------
 
@@ -311,21 +430,28 @@ final class TripDraft extends ChangeNotifier {
     final current = district;
     if (from == null || to == null || current == null || stops.isEmpty) return;
 
+    final revision = ++_estimateRevision;
     estimating = true;
     estimateFailure = null;
     estimate = null;
     _notify();
 
     try {
-      estimate = await repository.estimate(
+      final result = await repository.estimate(
         districtId: current.id,
         start: start,
         destination: destination,
         startDate: from,
         endDate: to,
-        stops: stops,
+        stops: [
+          for (final s in stops)
+            DraftStop(s.attraction, visitMinutes: s.visitMinutes),
+        ],
       );
+      if (_disposed || revision != _estimateRevision) return;
+      estimate = result;
     } on Object catch (error) {
+      if (_disposed || revision != _estimateRevision) return;
       estimateFailure = failureOf(error);
     }
 
@@ -334,10 +460,21 @@ final class TripDraft extends ChangeNotifier {
   }
 
   /// A plan can be saved only from a fully available route (no partial result).
-  bool get canSave {
+  bool get hasLiveStops =>
+      stops.any((stop) => stop.attraction.googlePlaceId != null);
+
+  bool get canReview {
     final result = estimate;
-    return result != null && result.isAvailable && result.days.isNotEmpty;
+    return !estimating &&
+        !saving &&
+        result != null &&
+        result.isAvailable &&
+        !result.isConflict &&
+        result.days.isNotEmpty;
   }
+
+  // Preserve the existing one scheduled-day persistence policy.
+  bool get canSave => canReview && estimate?.days.length == 1;
 
   // ---- Step 5 -------------------------------------------------------------
 
@@ -366,6 +503,11 @@ final class TripDraft extends ChangeNotifier {
       startDate: from,
       endDate: to,
       days: result.days,
+      googlePlaceIds: {
+        for (final stop in stops)
+          if (stop.attraction.googlePlaceId != null)
+            stop.attraction.attractionId: stop.attraction.googlePlaceId!,
+      },
       interestIds: interestIds.toList(growable: false),
     );
 

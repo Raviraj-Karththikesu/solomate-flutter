@@ -28,7 +28,66 @@ final class TripAnchor {
     TripAnchor('Trincomalee', 8.5874, 81.2152),
     TripAnchor('Jaffna', 9.6615, 80.0255),
     TripAnchor('Mirissa', 5.9480, 80.4590),
+    TripAnchor('Ampara', 7.287608, 81.664803),
+    TripAnchor('Badulla', 6.984758, 81.056478),
+    TripAnchor('Batticaloa', 7.717226, 81.702046),
+    TripAnchor('Gampaha', 7.089961, 79.999430),
+    TripAnchor('Hambantota', 6.123372, 81.120508),
+    TripAnchor('Kalutara', 6.579320, 79.964755),
+    TripAnchor('Kegalle', 7.251508, 80.346358),
+    TripAnchor('Kilinochchi', 9.383380, 80.400167),
+    TripAnchor('Kurunegala', 7.483636, 80.366614),
+    TripAnchor('Mannar', 8.977802, 79.909308),
+    TripAnchor('Matale', 7.467594, 80.623205),
+    TripAnchor('Matara', 5.949419, 80.535314),
+    TripAnchor('Monaragala', 6.869520, 81.345384),
+    TripAnchor('Mullaitivu', 9.269853, 80.814535),
+    TripAnchor('Polonnaruwa', 7.932938, 81.008198),
+    TripAnchor('Puttalam', 8.034214, 79.835236),
+    TripAnchor('Ratnapura', 6.693136, 80.386484),
+    TripAnchor('Vavuniya', 8.759352, 80.500078),
   ];
+
+  /// Default public town centre for the chosen administrative district.
+  /// Return the same constant object used by the dropdown.
+  static TripAnchor? forDistrict(String districtName) {
+    final name = switch (districtName.trim().toLowerCase()) {
+      'ampara' => 'Ampara',
+      'anuradhapura' => 'Anuradhapura',
+      'badulla' => 'Badulla',
+      'batticaloa' => 'Batticaloa',
+      'colombo' => 'Colombo Fort',
+      'galle' => 'Galle Fort',
+      'gampaha' => 'Gampaha',
+      'hambantota' => 'Hambantota',
+      'jaffna' => 'Jaffna',
+      'kalutara' => 'Kalutara',
+      'kandy' => 'Kandy city',
+      'kegalle' => 'Kegalle',
+      'kilinochchi' => 'Kilinochchi',
+      'kurunegala' => 'Kurunegala',
+      'mannar' => 'Mannar',
+      'matale' => 'Matale',
+      'matara' => 'Matara',
+      'monaragala' => 'Monaragala',
+      'mullaitivu' => 'Mullaitivu',
+      'nuwara eliya' => 'Nuwara Eliya',
+      'polonnaruwa' => 'Polonnaruwa',
+      'puttalam' => 'Puttalam',
+      'ratnapura' => 'Ratnapura',
+      'trincomalee' => 'Trincomalee',
+      'vavuniya' => 'Vavuniya',
+      'digamadulla' => 'Ampara',
+      'killinochchi' => 'Kilinochchi',
+      'moneragala' => 'Monaragala',
+      'mullaittivu' => 'Mullaitivu',
+      'nuwara-eliya' => 'Nuwara Eliya',
+      'ratnapure' => 'Ratnapura',
+      'kegalla' => 'Kegalle',
+      _ => null,
+    };
+    return all.where((anchor) => anchor.name == name).firstOrNull;
+  }
 
   /// Finds the anchor closest to a saved coordinate (used when editing a trip).
   static TripAnchor nearest(double latitude, double longitude) {
@@ -63,6 +122,12 @@ final class Attraction {
     this.openingHours,
     this.interestIds = const [],
     this.imageUrl,
+    this.googlePlaceId,
+    this.address,
+    this.category,
+    this.photoName,
+    this.photoAuthors = const [],
+    this.providerAttributions = const [],
   });
 
   final String attractionId;
@@ -78,6 +143,13 @@ final class Attraction {
 
   /// First photo an administrator added (`/api/v1/attractions/{id}/photos/{mediaId}`).
   final String? imageUrl;
+  /// Non-null only for a live provider stop in the current draft.
+  final String? googlePlaceId;
+  final String? address;
+  final String? category;
+  final String? photoName;
+  final List<Map<String, Object?>> photoAuthors;
+  final List<Map<String, Object?>> providerAttributions;
 }
 
 final class TripListItem {
@@ -116,8 +188,18 @@ final class TripStop {
     this.arrival,
     this.departure,
     this.notes,
+    this.attraction,
+    this.stopStatus = 'Pending',
   });
 
+  final Attraction? attraction;
+  final String stopStatus;
+
+  TripStop withStatus(String value) => TripStop(
+    tripStopId: tripStopId, attractionId: attractionId, attractionName: attractionName,
+    sortOrder: sortOrder, visitMinutes: visitMinutes, arrival: arrival, departure: departure,
+    notes: notes, attraction: attraction, stopStatus: value,
+  );
   final String tripStopId;
   final String attractionId;
   final String attractionName;

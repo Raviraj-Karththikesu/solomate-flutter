@@ -32,8 +32,12 @@ final class TripPlanningApiRepository {
     required TripAnchor origin,
     double radiusKm = 400,
     String? search,
+    bool allPages = false,
   }) async {
-    final body = await _api.request(
+    final items = <String, Attraction>{};
+    const pageSize = 100;
+    for (var page = 1; ; page++) {
+      final body = await _api.request(
       ApiMethod.get,
       const ['v1', 'attractions'],
       query: {
@@ -41,22 +45,73 @@ final class TripPlanningApiRepository {
         'StartLat': origin.latitude.toString(),
         'StartLng': origin.longitude.toString(),
         'RadiusKm': radiusKm.toString(),
-        'PageSize': '100',
+        'PageSize': '$pageSize',
+        'Page': '$page',
         if (search != null && search.trim().isNotEmpty) 'Search': search.trim(),
       },
     );
 
-    return Json.listOf(Json.map(body)['items'], _attraction);
+      final json = Json.map(body);
+      final batch = Json.listOf(json['items'], _attraction);
+      final previousCount = items.length;
+      for (final item in batch) {
+        items[item.attractionId] = item;
+      }
+      final total = json['totalCount'];
+      if (!allPages || batch.length < pageSize || items.length == previousCount ||
+          (total is num && items.length >= total)) break;
+    }
+    return items.values.toList(growable: false);
+  }
+
+  Future<Map<String, Object?>> discoverPlaces({
+    required String districtId,
+    required TripAnchor origin,
+    required double radiusKm,
+    String? interestId,
+    String? pageToken,
+    String? search,
+  }) async {
+    return Json.map(await _api.request(
+      ApiMethod.get,
+      const ['v1', 'attractions', 'discover'],
+      query: {
+        'districtId': districtId,
+        'startLat': origin.latitude.toString(),
+        'startLng': origin.longitude.toString(),
+        'radiusKm': radiusKm.toString(),
+        if (interestId != null) 'interestId': interestId,
+        if (pageToken != null) 'pageToken': pageToken,
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      },
+    ));
+  }
+
+  /// Immediate-use photo and attribution for a public catalogue attraction.
+  Future<Map<String, Object?>> cataloguePhoto(String attractionId) async {
+    return Json.map(await _api.request(
+      ApiMethod.get, ['v1', 'attractions', attractionId, 'photo'],
+    ));
+  }
+
+  Future<String?> discoverPhoto(String name) async {
+    final body = await _api.request(ApiMethod.get,
+      const ['v1', 'attractions', 'discover', 'photo'], query: {'name': name});
+    return Json.stringOrNull(Json.map(body), 'photoUri');
   }
 
   Future<List<TripListItem>> trips() async {
-    final body = await _api.request(
-      ApiMethod.get,
-      const ['v1', 'trips'],
-      query: const {'PageSize': '50'},
-    );
-
-    return Json.listOf(Json.map(body)['items'], (json) {
+    // Read every server page so My Trips counts are not limited to the first 50.
+    final items = <String, TripListItem>{};
+    const pageSize = 50;
+    for (var page = 1; ; page++) {
+      final body = await _api.request(
+        ApiMethod.get,
+        const ['v1', 'trips'],
+        query: {'PageSize': '$pageSize', 'Page': '$page'},
+      );
+      final json = Json.map(body);
+      final batch = Json.listOf(json['items'], (json) {
       return TripListItem(
         tripId: Json.string(json, 'tripId'),
         title: Json.text(json, 'title'),
@@ -72,7 +127,18 @@ final class TripPlanningApiRepository {
           'totalTravelDurationSeconds',
         ),
       );
-    });
+      });
+      final previousCount = items.length;
+      for (final trip in batch) {
+        items[trip.tripId] = trip;
+      }
+      if (batch.isEmpty || items.length == previousCount ||
+          json['hasNextPage'] == false ||
+          (json['hasNextPage'] == null && batch.length < pageSize)) {
+        break;
+      }
+    }
+    return items.values.toList(growable: false);
   }
 
   Future<TripDetails> trip(String tripId) async {
@@ -139,6 +205,8 @@ final class TripPlanningApiRepository {
           for (final stop in stops)
             {
               'attractionId': stop.attraction.attractionId,
+              if (stop.attraction.googlePlaceId != null)
+                'googlePlaceId': stop.attraction.googlePlaceId,
               'visitMinutes': stop.visitMinutes,
             },
         ],
@@ -170,6 +238,14 @@ final class TripPlanningApiRepository {
       ['v1', 'trips', tripId],
       body: {...plan.toJson(), 'rowVersion': rowVersion},
     );
+  }
+
+  Future<String> saveStopProgress(String tripId, String stopId, String status, String rowVersion) async {
+    final body = Json.map(await _api.request(ApiMethod.put,
+      ['v1', 'trips', tripId, 'stops', stopId, 'progress'],
+      body: {'status': status, 'rowVersion': rowVersion},
+    ));
+    return Json.string(body, 'rowVersion');
   }
 
   Future<void> start(String tripId, String rowVersion) =>
@@ -225,7 +301,17 @@ final class TripPlanningApiRepository {
         Json.stringOrNull(json, 'hoursSource'),
     interestIds: Json.strings(json, 'interestIds'),
     imageUrl: Json.stringOrNull(json, 'imageUrl'),
+    googlePlaceId: Json.stringOrNull(json, 'googlePlaceId'),
+    address: Json.stringOrNull(json, 'address'),
+    category: Json.stringOrNull(json, 'category'),
+    photoName: _optionalMap(json['photo'])['name'] as String?,
+    photoAuthors: _mapList(_optionalMap(json['photo'])['authors']),
+    providerAttributions: _mapList(json['attributions']),
   );
+
+  static Map<String, Object?> _optionalMap(Object? value) => value is Map ? Map<String, Object?>.from(value) : const {};
+  static List<Map<String, Object?>> _mapList(Object? value) => value is List
+      ? value.whereType<Map>().map((row) => Map<String, Object?>.from(row)).toList() : const [];
 
   static TripDetails _details(Map<String, Object?> json) {
     final start = Json.map(json['startPoint']);
@@ -271,6 +357,15 @@ final class TripPlanningApiRepository {
               arrival: Json.date(stop, 'plannedArrivalUtc'),
               departure: Json.date(stop, 'plannedDepartureUtc'),
               notes: Json.stringOrNull(stop, 'notes'),
+              stopStatus: Json.stringOrNull(stop, 'stopStatus') ?? 'Pending',
+              attraction: stop['attraction'] is Map
+                  ? _attraction(_optionalMap(stop['attraction']))
+                  : stop['googlePlaceId'] is String ? Attraction(
+                      attractionId: Json.string(stop, 'attractionId'),
+                      districtId: Json.string(json, 'districtId'),
+                      name: Json.text(stop, 'attractionName'),
+                      googlePlaceId: stop['googlePlaceId'] as String,
+                    ) : null,
             );
           }),
         );
@@ -330,8 +425,10 @@ final class TripSavePlan {
     required this.endDate,
     required this.days,
     this.interestIds = const [],
+    this.googlePlaceIds = const {},
   });
 
+  final Map<String, String> googlePlaceIds;
   final String title;
   final String districtId;
   final TripAnchor start;
@@ -355,6 +452,7 @@ final class TripSavePlan {
         for (final stop in day.stops)
           {
             'attractionId': stop.attractionId,
+            if (googlePlaceIds.containsKey(stop.attractionId)) 'googlePlaceId': googlePlaceIds[stop.attractionId],
             'dayNumber': day.dayNumber,
             'sortOrder': stop.sortOrder,
             'visitMinutes': stop.visitMinutes,

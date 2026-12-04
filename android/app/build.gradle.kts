@@ -1,44 +1,43 @@
+
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
 android {
     namespace = "com.solomate.solomate_flutter"
-    // The Google Navigation SDK needs compileSdk 36 and minSdk 24.
-    compileSdk = maxOf(flutter.compileSdkVersion, 36)
+    compileSdk = maxOf(36, flutter.compileSdkVersion)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         // Required by the Google Navigation SDK.
         isCoreLibraryDesugaringEnabled = true
     }
 
-    defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.solomate.solomate_flutter"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = maxOf(flutter.minSdkVersion, 24)
-        targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
-        // Google Maps key from the Gradle property GOOGLE_MAPS_API_KEY (never committed).
-        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] =
-            (project.findProperty("GOOGLE_MAPS_API_KEY") as String?) ?: ""
-    }
+    
+defaultConfig {
+    applicationId = "com.solomate.solomate_flutter"
+    minSdk = maxOf(24, flutter.minSdkVersion)
+    targetSdk = flutter.targetSdkVersion
+
+    versionCode = flutter.versionCode
+    versionName = flutter.versionName
+
+   
+manifestPlaceholders["GOOGLE_MAPS_API_KEY"] =
+    providers.environmentVariable("ORG_GRADLE_PROJECT_GOOGLE_MAPS_API_KEY")
+        .orElse(providers.gradleProperty("GOOGLE_MAPS_API_KEY"))
+        .getOrElse("")
+        .trim()
+
+}
+
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -55,5 +54,14 @@ flutter {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    coreLibraryDesugaring(
+        "com.android.tools:desugar_jdk_libs_nio:2.1.5"
+    )
+}
+
+configurations.configureEach {
+    exclude(
+        group = "com.google.android.gms",
+        module = "play-services-maps"
+    )
 }
