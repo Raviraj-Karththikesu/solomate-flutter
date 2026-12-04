@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
@@ -5,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/config/maps_config.dart';
 import 'route_map_preview.dart' show decodePolyline;
+import 'trip_ui.dart';
 
 /// One numbered place on the trip map.
 final class MapStop {
@@ -13,12 +16,14 @@ final class MapStop {
     required this.latitude,
     required this.longitude,
     this.day = 1,
+    this.markerText,
   });
 
   final String label;
   final double latitude;
   final double longitude;
   final int day;
+  final String? markerText;
 
   LatLng get point => LatLng(latitude, longitude);
 }
@@ -41,10 +46,8 @@ const _dayColors = [
 
 Color dayColor(int day) => _dayColors[(day - 1).abs() % _dayColors.length];
 
-/// A real, pannable and zoomable map (OpenStreetMap tiles). Stops are numbered
-/// pins coloured by day. The line follows the server's driving route when one
-/// exists; otherwise a dashed straight line joins the stops in order and says
-/// so, so an outline is never presented as a driving route.
+/// A real interactive map. Markers show the chosen stop order. Only a valid
+/// road polyline returned by the server is rendered as a route.
 final class TripMap extends StatelessWidget {
   const TripMap({
     super.key,
@@ -55,10 +58,12 @@ final class TripMap extends StatelessWidget {
     this.onStopTap,
     this.controller,
     this.mapPadding = EdgeInsets.zero,
+    this.terrain = false,
   });
 
   /// Space the Google map keeps clear (for example under a bottom sheet).
   final EdgeInsets mapPadding;
+  final bool terrain;
   final List<MapStop> stops;
   final String? encodedPolyline;
   final double height;
@@ -79,6 +84,7 @@ final class TripMap extends StatelessWidget {
             onStopTap: onStopTap,
             controller: controller,
             padding: mapPadding,
+            terrain: terrain,
           )
         : _OsmTripMap(
             stops: stops,
@@ -155,12 +161,10 @@ final class _OsmTripMapState extends State<_OsmTripMap> {
     final onStopTap = widget.onStopTap;
     final controller = _map;
 
-    final line =
-        TripMap.routeOf(encodedPolyline) ??
-        [for (final stop in stops) stop.point];
-    final hasDrivingRoute =
-        encodedPolyline != null && encodedPolyline.isNotEmpty;
+    final route = TripMap.routeOf(encodedPolyline);
+    final hasDrivingRoute = route != null;
     final points = [for (final stop in stops) stop.point];
+    final line = route ?? points;
     final single = points.length == 1;
 
     return Semantics(
@@ -198,7 +202,9 @@ final class _OsmTripMapState extends State<_OsmTripMap> {
                     Polyline(
                       points: line,
                       strokeWidth: 4,
-                      color: const Color(0xFF073F2C),
+                      color: hasDrivingRoute
+                          ? const Color(0xFF1769EA)
+                          : const Color(0xFF62766D),
                       pattern: hasDrivingRoute
                           ? const StrokePattern.solid()
                           : StrokePattern.dashed(segments: const [10, 8]),
@@ -230,7 +236,7 @@ final class _OsmTripMapState extends State<_OsmTripMap> {
                               ],
                             ),
                             child: Text(
-                              '${i + 1}',
+                              stops[i].markerText ?? '${i + 1}',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -273,6 +279,7 @@ final class _GoogleTripMap extends StatefulWidget {
     required this.onStopTap,
     required this.controller,
     required this.padding,
+    required this.terrain,
   });
 
   final List<MapStop> stops;
@@ -282,6 +289,7 @@ final class _GoogleTripMap extends StatefulWidget {
   final ValueChanged<MapStop>? onStopTap;
   final TripMapController? controller;
   final EdgeInsets padding;
+  final bool terrain;
 
   @override
   State<_GoogleTripMap> createState() => _GoogleTripMapState();
@@ -289,11 +297,101 @@ final class _GoogleTripMap extends StatefulWidget {
 
 final class _GoogleTripMapState extends State<_GoogleTripMap> {
   g.GoogleMapController? _map;
+  final Map<String, g.BitmapDescriptor> _icons = {};
+  final Set<String> _pendingIcons = {};
+
+  String _iconKey(MapStop stop, int index) =>
+      '${widget.terrain}:${stop.day}:${stop.markerText ?? (index + 1)}';
+
+  Color _markerColor(MapStop stop) => !widget.terrain
+      ? dayColor(stop.day)
+      : (int.tryParse(stop.markerText ?? '') != null
+            ? const Color(0xFFEA3838)
+            : const Color(0xFF159447));
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIcons();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GoogleTripMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadIcons();
+    final before = oldWidget.stops.map((s) => s.point).toList();
+    final after = widget.stops.map((s) => s.point).toList();
+    final changed =
+        before.length != after.length ||
+        List.generate(
+          before.length < after.length ? before.length : after.length,
+          (i) => before[i] != after[i],
+        ).any((v) => v);
+    if (changed || oldWidget.encodedPolyline != widget.encodedPolyline) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fit();
+      });
+    }
+  }
+
+  Future<void> _loadIcons() async {
+    for (var i = 0; i < widget.stops.length; i++) {
+      final stop = widget.stops[i];
+      final key = _iconKey(stop, i);
+      if (_icons.containsKey(key) || !_pendingIcons.add(key)) continue;
+      try {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        final color = _markerColor(stop);
+        canvas.drawCircle(
+          const Offset(36, 36),
+          34,
+          Paint()..color = Colors.white,
+        );
+        canvas.drawCircle(const Offset(36, 36), 30, Paint()..color = color);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: stop.markerText ?? '${i + 1}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        painter.paint(
+          canvas,
+          Offset((72 - painter.width) / 2, (72 - painter.height) / 2),
+        );
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(72, 72);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        picture.dispose();
+        painter.dispose();
+        if (!mounted) return;
+        if (bytes != null) {
+          setState(
+            () => _icons[key] = g.BitmapDescriptor.bytes(
+              bytes.buffer.asUint8List(),
+              width: 36,
+              height: 36,
+            ),
+          );
+        }
+      } catch (_) {
+        // The standard pin still identifies the place if image creation fails.
+      } finally {
+        _pendingIcons.remove(key);
+      }
+    }
+  }
 
   /// Bounds of the whole route when there is one, otherwise of the stops.
   g.LatLngBounds _bounds() {
     final route = TripMap.routeOf(widget.encodedPolyline);
-    final points = route ?? [for (final stop in widget.stops) stop.point];
+    final points = [for (final stop in widget.stops) stop.point, ...?route];
     var south = points.first.latitude;
     var north = south;
     var west = points.first.longitude;
@@ -335,7 +433,7 @@ final class _GoogleTripMapState extends State<_GoogleTripMap> {
   Widget build(BuildContext context) {
     final stops = widget.stops;
     final route = TripMap.routeOf(widget.encodedPolyline);
-    final points = route ?? [for (final stop in stops) stop.point];
+    final points = route ?? <LatLng>[];
 
     return Semantics(
       label: 'Google map of your trip with ${stops.length} places',
@@ -344,6 +442,7 @@ final class _GoogleTripMapState extends State<_GoogleTripMap> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: g.GoogleMap(
+            mapType: widget.terrain ? g.MapType.terrain : g.MapType.normal,
             initialCameraPosition: g.CameraPosition(
               target: g.LatLng(stops.first.latitude, stops.first.longitude),
               zoom: stops.length == 1 ? 13 : 9,
@@ -362,30 +461,43 @@ final class _GoogleTripMapState extends State<_GoogleTripMap> {
                   markerId: g.MarkerId('stop_$i'),
                   position: g.LatLng(stops[i].latitude, stops[i].longitude),
                   infoWindow: g.InfoWindow(
-                    title: '${i + 1}. ${stops[i].label}',
+                    title:
+                        '${stops[i].markerText ?? (i + 1)}. ${stops[i].label}',
                     snippet: 'Day ${stops[i].day}',
                   ),
-                  icon: g.BitmapDescriptor.defaultMarkerWithHue(
-                    HSVColor.fromColor(dayColor(stops[i].day)).hue,
-                  ),
+                  anchor: _icons.containsKey(_iconKey(stops[i], i))
+                      ? const Offset(0.5, 0.5)
+                      : const Offset(0.5, 1),
+                  icon:
+                      _icons[_iconKey(stops[i], i)] ??
+                      g.BitmapDescriptor.defaultMarkerWithHue(
+                        HSVColor.fromColor(_markerColor(stops[i])).hue,
+                      ),
                   onTap: widget.onStopTap == null
                       ? null
                       : () => widget.onStopTap!(stops[i]),
                 ),
             },
             polylines: {
+              if (widget.terrain && points.length >= 2)
+                g.Polyline(
+                  polylineId: const g.PolylineId('route_border'),
+                  points: [
+                    for (final p in points) g.LatLng(p.latitude, p.longitude),
+                  ],
+                  width: 9,
+                  color: Colors.white,
+                  zIndex: 0,
+                ),
               if (points.length >= 2)
                 g.Polyline(
                   polylineId: const g.PolylineId('route'),
                   points: [
                     for (final p in points) g.LatLng(p.latitude, p.longitude),
                   ],
-                  width: 4,
-                  color: const Color(0xFF073F2C),
-                  // A dashed line means a straight outline, never a driving route.
-                  patterns: route == null
-                      ? [g.PatternItem.dash(18), g.PatternItem.gap(12)]
-                      : const [],
+                  width: 5,
+                  zIndex: 1,
+                  color: const Color(0xFF1769EA),
                 ),
             },
             padding: widget.padding,
@@ -429,93 +541,95 @@ final class TripMapScreen extends StatelessWidget {
       byDay.putIfAbsent(stop.day, () => []).add(stop);
     }
     final days = byDay.keys.toList()..sort();
-    var number = 0;
+    final numbers = {for (var i = 0; i < stops.length; i++) stops[i]: i + 1};
 
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: TripMap(
-              stops: stops,
-              encodedPolyline: encodedPolyline,
-              height: double.infinity,
-              controller: controller,
-              mapPadding: EdgeInsets.only(
-                bottom: MediaQuery.sizeOf(context).height * 0.34,
+    return Theme(
+      data: tripPlanningTheme(),
+      child: Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: TripMap(
+                stops: stops,
+                encodedPolyline: encodedPolyline,
+                height: double.infinity,
+                controller: controller,
+                mapPadding: EdgeInsets.only(
+                  bottom: MediaQuery.sizeOf(context).height * 0.34,
+                ),
+                onStopTap: (stop) =>
+                    controller.move(stop.latitude, stop.longitude),
               ),
-              onStopTap: (stop) =>
-                  controller.move(stop.latitude, stop.longitude),
             ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SafeArea(
-              child: Card(
-                margin: const EdgeInsets.all(12),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.38,
-                  ),
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.all(14),
-                    children: [
-                      Text(
-                        'Trip Route (${stops.length} ${stops.length == 1 ? 'place' : 'places'})',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
-                      if (summary != null) Text(summary!),
-                      const SizedBox(height: 8),
-                      for (final day in days) ...[
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                child: Card(
+                  margin: const EdgeInsets.all(12),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.38,
+                    ),
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.all(14),
+                      children: [
                         Text(
-                          'Day $day',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: dayColor(day),
+                          'Trip Route (${stops.length} ${stops.length == 1 ? 'place' : 'places'})',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
                           ),
                         ),
-                        for (final stop in byDay[day]!)
-                          Builder(
-                            builder: (context) {
-                              number++;
-                              return ListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                leading: CircleAvatar(
-                                  radius: 13,
-                                  backgroundColor: dayColor(day),
-                                  child: Text(
-                                    '$number',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
+                        if (summary != null) Text(summary!),
+                        const SizedBox(height: 8),
+                        for (final day in days) ...[
+                          Text(
+                            'Day $day',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: dayColor(day),
+                            ),
+                          ),
+                          for (final stop in byDay[day]!)
+                            Builder(
+                              builder: (context) {
+                                return ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: dayColor(day),
+                                    child: Text(
+                                      stop.markerText ?? '${numbers[stop]}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                title: Text(stop.label),
-                                trailing: const Icon(
-                                  Icons.my_location,
-                                  size: 18,
-                                ),
-                                onTap: () => controller.move(
-                                  stop.latitude,
-                                  stop.longitude,
-                                ),
-                              );
-                            },
-                          ),
+                                  title: Text(stop.label),
+                                  trailing: const Icon(
+                                    Icons.my_location,
+                                    size: 18,
+                                  ),
+                                  onTap: () => controller.move(
+                                    stop.latitude,
+                                    stop.longitude,
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
