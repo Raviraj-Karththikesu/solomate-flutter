@@ -1,0 +1,104 @@
+import 'package:flutter/material.dart';
+
+import '../../../../shared/widgets/api_image.dart';
+
+import '../widgets/traveler_card.dart';
+
+class SendConnectionRequestScreen extends StatelessWidget {
+  const SendConnectionRequestScreen({super.key, required this.traveler});
+
+  final TravelerCardData traveler;
+
+  @override
+  Widget build(BuildContext context) {
+    const forest = Color(0xFF073F2C);
+    const cream = Color(0xFFFAF8F1);
+
+    final photo = traveler.photoUrl;
+
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        title: const Text('Connection Request'),
+        backgroundColor: cream,
+        foregroundColor: forest,
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              const Spacer(),
+              CircleAvatar(
+                radius: 52,
+                backgroundColor: const Color(0xFFE8F3E7),
+                foregroundImage: photo == null || photo.isEmpty
+                    ? null
+                    : photo.startsWith('assets/')
+                    ? AssetImage(photo) as ImageProvider
+                    : apiImage(photo),
+                child: const Icon(
+                  Icons.person_outline,
+                  size: 50,
+                  color: forest,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                traveler.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: forest,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Send a connection request?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: forest,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'You can start chatting after your '
+                'connection request is accepted.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  color: Colors.black54,
+                  height: 1.5,
+                ),
+              ),
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).pop(true),
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Send Request'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: forest,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/solo_palette.dart';
+import '../../../../core/theme/solo_tokens.dart';
+import '../../../../shared/state/loadable.dart';
+import '../../../../shared/widgets/loadable_view.dart';
+import '../../../../shared/widgets/solo_feedback_widgets.dart';
+import '../../../trip_planning/domain/trip_models.dart';
+import '../view_models/profile_collections_view_model.dart';
+
+/// Pick travel interests from the server's catalogue. Interests feed Connect Me
+/// matching, so changes here change who you are matched with.
+final class InterestPickerScreen extends StatefulWidget {
+  const InterestPickerScreen({
+    super.key,
+    required this.viewModel,
+    required this.loadCatalogue,
+  });
+
+  final ProfileCollectionsViewModel viewModel;
+  final Future<List<CatalogueItem>> Function() loadCatalogue;
+
+  @override
+  State<InterestPickerScreen> createState() => _InterestPickerScreenState();
+}
+
+final class _InterestPickerScreenState extends State<InterestPickerScreen> {
+  late final Loadable<List<CatalogueItem>> _catalogue = Loadable(
+    widget.loadCatalogue,
+  );
+  Set<String>? _selected;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.viewModel.loadInterests();
+      if (!mounted) return;
+      setState(
+        () => _selected = widget.viewModel.interests
+            .map((interest) => interest.interestId)
+            .toSet(),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _catalogue.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final ids = _selected;
+    if (ids == null) return;
+
+    setState(() => _saving = true);
+    final saved = await widget.viewModel.replaceInterests(ids.toList());
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    if (saved) {
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.viewModel.mutationError?.userMessage ??
+                'Unable to save interests.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Travel interests')),
+      body: SafeArea(
+        child: _selected == null
+            ? const SoloLoadingIndicator(message: 'Loading your interests...')
+            : LoadableView<List<CatalogueItem>>(
+                source: _catalogue,
+                isEmpty: (items) => items.isEmpty,
+                emptyTitle: 'No interests available',
+                emptyMessage: 'The interest list is empty right now.',
+                builder: (context, items) => ListView(
+                  padding: const EdgeInsets.all(SoloDimensions.screenPadding),
+                  children: [
+                    const Text(
+                      'Choose what you enjoy. Connect Me uses this to show how well you match other travelers.',
+                    ),
+                    const SizedBox(height: SoloSpacing.md),
+                    Wrap(
+                      spacing: SoloSpacing.sm,
+                      runSpacing: SoloSpacing.xs,
+                      children: [
+                        for (final item in items)
+                          FilterChip(
+                            label: Text(item.name),
+                            selected: _selected!.contains(item.id),
+                            selectedColor: SoloPalette.sage,
+                            onSelected: (on) => setState(() {
+                              on
+                                  ? _selected!.add(item.id)
+                                  : _selected!.remove(item.id);
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: SoloSpacing.lg),
+                    SoloButton(
+                      label: 'Save interests',
+                      isLoading: _saving,
+                      onPressed: _save,
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}

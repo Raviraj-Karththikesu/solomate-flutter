@@ -35,6 +35,20 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   http: 1.6.0
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  url_launcher: ^6.3.3
+  google_maps_flutter: ^2.20.0
+  web: ^1.1.2
+  signalr_netcore: ^1.4.4
+  geolocator: ^14.1.2
+  google_sign_in: ^7.2.0
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  http_parser: ^4.1.2
+  open_filex: ^5.0.0
+  path_provider: ^2.1.6
+  google_navigation_flutter: 0.13.0
 
 dev_dependencies:
   flutter_test:
@@ -52,6 +66,22 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/authentication/
+    - assets/branding/logo/
+    - assets/images/home/
+    - assets/pack_checker/
+    - assets/images/connect_me/
+    - assets/onboarding/
+    - assets/help_me/headers/
+    - assets/help_me/emergency/
+    - assets/help_me/illustrations/
+    - assets/fonts/OFL-DancingScript.txt
+
+  fonts:
+    - family: SoloMateDancingScript
+      fonts:
+        - asset: assets/fonts/solomate_onboarding.ttf
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

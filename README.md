@@ -2,6 +2,17 @@
 
 SoloMate - Solo Travel Mobile Application
 
+## Run it locally (team)
+
+The app needs the local backend. Clone `solomate-backend` next to this repo (same parent folder,
+both on `develop`; clone `solomate-angular` there too), then double-click
+`solomate-backend\local-dev\START-SOLOMATE.cmd`. The first time, it sets up your local database. Then it
+starts the backend, the admin web and this app (http://localhost:8080). Demo accounts are ready
+(password `Demo@12345`). Android phone and troubleshooting: `solomate-backend/local-dev/README.md`.
+
+Running `flutter run` by hand? Always pass `--dart-define=SOLOMATE_API_ORIGIN=https://localhost:7120`,
+otherwise the app shows "No internet connection".
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.
