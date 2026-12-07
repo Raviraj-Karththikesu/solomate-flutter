@@ -70,6 +70,7 @@ flutter:
     - assets/authentication/
     - assets/branding/logo/
     - assets/images/home/
+    - assets/pack_checker/
     - assets/images/connect_me/
     - assets/onboarding/
     - assets/help_me/headers/
