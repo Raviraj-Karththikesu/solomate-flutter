@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../core/errors/api_failure.dart';
+import 'pack_api.dart';
 import 'pack_models.dart';
 import 'storage_native.dart'
     if (dart.library.js_interop) 'storage_web.dart'
@@ -14,8 +16,15 @@ class PackStore extends ChangeNotifier {
     this.traveler, {
     this.read = disk.readPack,
     this.write = disk.writePack,
+    this.api,
   });
   final String traveler;
+  final PackApi? api;
+  int revision = 0, _edit = 0;
+  bool _dirty = false;
+  RemotePackList? conflict;
+  String? syncMessage;
+  Future<void>? _syncing;
   final Future<String?> Function(String) read;
   final Future<void> Function(String, String) write;
   String get key => base64Url.encode(utf8.encode(traveler));
@@ -41,10 +50,14 @@ class PackStore extends ChangeNotifier {
     _notify();
     try {
       final raw = await read(key);
-      trip = raw == null
+      final data = raw == null ? null : jsonDecode(raw) as JsonMap;
+      trip = data == null
           ? PackTrip.sample(DateTime.now())
-          : PackTrip.read(jsonDecode(raw));
-      if (raw == null) save();
+          : PackTrip.read(data);
+      revision = data?['syncRevision'] as int? ?? 0;
+      _dirty = data?['syncPending'] as bool? ?? (data != null);
+      if (raw == null) _persist();
+      unawaited(sync());
     } on Object {
       loadError = 'Your packing list could not be opened.';
     }
@@ -52,7 +65,18 @@ class PackStore extends ChangeNotifier {
   }
 
   void save() {
-    final snapshot = jsonEncode(trip!.toJson());
+    _edit++;
+    _dirty = true;
+    _persist();
+    unawaited(sync());
+  }
+
+  void _persist() {
+    final snapshot = jsonEncode({
+      ...trip!.toJson(),
+      'syncRevision': revision,
+      'syncPending': _dirty,
+    });
     _writes = _writes.then((_) async {
       try {
         await write(key, snapshot);
@@ -63,6 +87,71 @@ class PackStore extends ChangeNotifier {
       _notify();
     });
     _notify();
+  }
+
+  Future<void> sync() {
+    if (api == null || trip == null || _closed || conflict != null) {
+      return Future.value();
+    }
+    return _syncing ??= _synchronize().whenComplete(() => _syncing = null);
+  }
+
+  Future<void> _synchronize() async {
+    try {
+      final remote = await api!.fetch();
+      if (_closed) return;
+      if (!_dirty && remote.trip != null && remote.revision != revision) {
+        trip = remote.trip;
+        revision = remote.revision;
+        _persist();
+      } else if (_dirty && remote.revision != revision) {
+        // A response can be lost after the server has already committed the write.
+        if (jsonEncode(remote.trip?.toJson()) == jsonEncode(trip!.toJson())) {
+          _dirty = false;
+          revision = remote.revision;
+          _persist();
+        } else {
+          conflict = remote;
+          syncMessage = 'Another device changed this list.';
+          return;
+        }
+      }
+      while (_dirty && !_closed) {
+        final edit = _edit;
+        final saved = await api!.put(revision, trip!);
+        if (_closed) return;
+        revision = saved.revision;
+        _dirty = _edit != edit;
+        _persist();
+      }
+      syncMessage = null;
+    } on ApiFailure catch (e) {
+      if (e.kind == ApiErrorKind.conflict && !_closed) {
+        try {
+          conflict = await api!.fetch();
+        } on Object {
+          // A fresh read on retry will detect the conflict.
+        }
+      }
+      syncMessage = conflict != null
+          ? 'Another device changed this list.'
+          : 'Sync pending. ${e.userMessage}';
+    } on Object {
+      syncMessage = 'Sync pending. Could not read the server list.';
+    } finally {
+      _notify();
+    }
+  }
+
+  Future<void> resolveConflict({required bool keepDevice}) async {
+    final other = conflict;
+    if (other == null) return;
+    conflict = null;
+    revision = other.revision;
+    if (!keepDevice) trip = other.trip ?? PackTrip.sample(DateTime.now());
+    _dirty = keepDevice;
+    _persist();
+    await sync();
   }
 
   void add(

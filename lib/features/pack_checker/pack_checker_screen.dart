@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../core/auth/solo_session_scope.dart';
+import '../../app/solo_services_scope.dart';
+import 'pack_api.dart';
 import 'item_sheets.dart';
 import 'pack_alerts.dart';
 import 'pack_dashboard.dart';
@@ -18,6 +20,17 @@ void openPackChecker(BuildContext context) {
   final id = session.identity?.userId;
   if (id == null) return;
   final generation = session.generation;
+  final services = context
+      .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+      ?.services;
+  final api = services == null
+      ? null
+      : PackApi(
+          services.protectedApi,
+          () =>
+              session.generation == generation &&
+              session.identity?.userId == id,
+        );
   final localNavigator = GlobalKey<NavigatorState>();
   Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -32,6 +45,7 @@ void openPackChecker(BuildContext context) {
                   onGenerateRoute: (_) => MaterialPageRoute<void>(
                     builder: (_) => PackCheckerScreen(
                       traveler: id,
+                      api: api,
                       onExit: () => Navigator.of(c).pop(),
                     ),
                   ),
@@ -50,10 +64,12 @@ class PackCheckerScreen extends StatefulWidget {
     super.key,
     required this.traveler,
     this.store,
+    this.api,
     this.onExit,
   });
   final String traveler;
   final PackStore? store;
+  final PackApi? api;
   final VoidCallback? onExit;
   @override
   State<PackCheckerScreen> createState() => _PackCheckerScreenState();
@@ -61,7 +77,8 @@ class PackCheckerScreen extends StatefulWidget {
 
 class _PackCheckerScreenState extends State<PackCheckerScreen>
     with WidgetsBindingObserver {
-  late final store = widget.store ?? PackStore(widget.traveler);
+  late final store =
+      widget.store ?? PackStore(widget.traveler, api: widget.api);
   int tab = 0, gpsGeneration = 0;
   bool locating = false, canExit = false;
   String gpsStatus = '';
@@ -89,6 +106,7 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(store.sync());
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       gpsGeneration++;
@@ -257,6 +275,12 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 actions: [
+                  if (store.api != null)
+                    IconButton(
+                      tooltip: 'Sync packing list',
+                      onPressed: store.sync,
+                      icon: const Icon(Icons.sync),
+                    ),
                   IconButton(
                     tooltip: 'Smart alerts',
                     onPressed: () => go(3),
@@ -276,6 +300,50 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
               body: SafeArea(
                 child: Column(
                   children: [
+                    if (store.syncMessage != null)
+                      MaterialBanner(
+                        content: Text(store.syncMessage!),
+                        actions: [
+                          if (store.conflict == null)
+                            TextButton(
+                              onPressed: store.sync,
+                              child: const Text('Retry sync'),
+                            )
+                          else
+                            TextButton(
+                              onPressed: () async {
+                                final keep = await showDialog<bool>(
+                                  context: ctx,
+                                  builder: (c) => AlertDialog(
+                                    title: const Text('Choose a packing list'),
+                                    content: const Text(
+                                      'Keeping this device replaces the server list. Using the server replaces the pending edits on this device.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(c),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(c, false),
+                                        child: const Text('Use server'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () => Navigator.pop(c, true),
+                                        child: const Text('Keep this device'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (keep != null && mounted) {
+                                  await store.resolveConflict(keepDevice: keep);
+                                }
+                              },
+                              child: const Text('Review'),
+                            ),
+                        ],
+                      ),
                     if (store.saveError != null)
                       MaterialBanner(
                         content: Text(store.saveError!),

@@ -89,11 +89,11 @@ class PackItem {
     'important': important,
     'departed': departed,
     'status': status.name,
-    'updated': updated.toIso8601String(),
+    'updated': updated.toUtc().toIso8601String(),
     'location': location,
     'point': point?.toJson(),
     'holder': holder,
-    'due': due?.toIso8601String(),
+    'due': due?.toUtc().toIso8601String(),
     'photo': photo,
   };
   factory PackItem.read(JsonMap j) => PackItem(
@@ -104,11 +104,11 @@ class PackItem {
     important: j['important'],
     departed: j['departed'],
     status: PackStatus.values.byName(j['status']),
-    updated: DateTime.parse(j['updated']),
+    updated: DateTime.parse(j['updated']).toLocal(),
     location: j['location'],
     point: PackPoint.read(j['point']),
     holder: j['holder'],
-    due: DateTime.tryParse(j['due'] ?? ''),
+    due: DateTime.tryParse(j['due'] ?? '')?.toLocal(),
     photo: j['photo'],
   );
 }
@@ -176,8 +176,8 @@ class PackTrip {
     'mode': mode.name,
     'stay': stay,
     'stayPoint': stayPoint?.toJson(),
-    'checkout': checkout.toIso8601String(),
-    'start': start.toIso8601String(),
+    'checkout': checkout.toUtc().toIso8601String(),
+    'start': start.toUtc().toIso8601String(),
     'manualPlace': manualPlace,
     'items': items.map((i) => i.toJson()).toList(),
   };
@@ -187,8 +187,8 @@ class PackTrip {
     }
     return PackTrip(
       [for (final row in j['items']) PackItem.read(row)],
-      DateTime.parse(j['checkout']),
-      start: DateTime.parse(j['start']),
+      DateTime.parse(j['checkout']).toLocal(),
+      start: DateTime.parse(j['start']).toLocal(),
       mode: TravelMode.values.byName(j['mode']),
       stay: j['stay'],
       stayPoint: PackPoint.read(j['stayPoint']),
