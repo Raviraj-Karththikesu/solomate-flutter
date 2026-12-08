@@ -136,10 +136,14 @@ final class HttpApiTransport implements ApiTransport {
 
     final bytes = BytesBuilder(copy: false);
 
+    // A packing snapshot may include multiple small photos (6 MiB request limit).
+    final packingList =
+        request.uri.path == '/api/v1/me/pack-checker' &&
+        (request.method == ApiMethod.get || request.method == ApiMethod.put);
+    final limit = response.statusCode == 200 && (request.binary || packingList)
+        ? maxDownloadBytes
+        : maxResponseBytes;
     await for (final chunk in response.stream) {
-      final limit = request.binary && response.statusCode == 200
-          ? maxDownloadBytes
-          : maxResponseBytes;
       if (bytes.length + chunk.length > limit) {
         throw const FormatException('API response exceeds allowed size.');
       }
@@ -148,11 +152,7 @@ final class HttpApiTransport implements ApiTransport {
     }
 
     if (request.binary && response.statusCode == 200) {
-      return ApiResponse(
-        statusCode: 200,
-        body: '',
-        bytes: bytes.takeBytes(),
-      );
+      return ApiResponse(statusCode: 200, body: '', bytes: bytes.takeBytes());
     }
 
     return ApiResponse(

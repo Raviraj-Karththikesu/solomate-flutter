@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../pack_checker/pack_checker_screen.dart';
+import '../../../pack_checker/pack_dashboard.dart';
 import '../../../../shared/widgets/api_image.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../application/destination_catalog.dart';
@@ -199,6 +201,8 @@ final class _HomeScreenState extends State<HomeScreen> {
                       color: scheme.primary,
                     ),
                   ),
+                  const SizedBox(height: 20),
+                  PackFeatureCard(onOpen: () => openPackChecker(context)),
                 ],
               ],
             ),
