@@ -10,6 +10,10 @@ import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
+import '../../../app/solo_services_scope.dart';
+import '../../local_lens/domain/local_lens_models.dart';
+import '../../local_lens/infrastructure/local_lens_api_repository.dart';
+import 'trip_local_lens.dart';
 import 'trip_map.dart';
 import 'trip_wizard_screen.dart';
 import 'trip_ui.dart';
@@ -85,6 +89,23 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
   String? _placesKey;
   Future<RouteEstimate>? _roadRoute;
   String? _roadKey;
+  Future<List<LocalLensListing>>? _services;
+  String? _servicesKey;
+
+  /// Local Lens services within 3 km of the trip's places, nearest first. A
+  /// failure only hides the section; the trip itself is unaffected.
+  Future<List<LocalLensListing>> _servicesNear(List<MapStop> stops) {
+    final key = stops.map((s) => '${s.latitude},${s.longitude}').join('|');
+    if (_servicesKey == key && _services != null) return _services!;
+    final api = context
+        .dependOnInheritedWidgetOfExactType<SoloServicesScope>()
+        ?.services
+        .protectedApi;
+    _servicesKey = key;
+    return _services = api == null
+        ? Future.value(const [])
+        : nearbyServices(LocalLensApiRepository(api), stops);
+  }
 
   String _tripKey(TripDetails trip) => '${trip.tripId}:${trip.rowVersion}';
 
@@ -377,11 +398,34 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    TripMap(
-                      stops: stops,
-                      encodedPolyline: line,
-                      height: 200,
-                      interactive: false,
+                    FutureBuilder<List<LocalLensListing>>(
+                      future: _servicesNear(stops),
+                      builder: (context, servicesSnapshot) {
+                        final services =
+                            servicesSnapshot.data ?? const <LocalLensListing>[];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TripMap(
+                              stops: stops,
+                              encodedPolyline: line,
+                              height: 200,
+                              interactive: false,
+                              services: [
+                                for (final s in services)
+                                  MapServicePin(
+                                    id: s.id,
+                                    label: s.title,
+                                    latitude: s.latitude!,
+                                    longitude: s.longitude!,
+                                  ),
+                              ],
+                            ),
+                            if (services.isNotEmpty)
+                              ServicesAlongTrip(services: services),
+                          ],
+                        );
+                      },
                     ),
                     if (!valid)
                       const Text(

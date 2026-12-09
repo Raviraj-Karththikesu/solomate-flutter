@@ -28,6 +28,25 @@ final class MapStop {
   LatLng get point => LatLng(latitude, longitude);
 }
 
+/// A Local Lens service shown on the map next to the trip stops.
+final class MapServicePin {
+  const MapServicePin({
+    required this.id,
+    required this.label,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final String id;
+  final String label;
+  final double latitude;
+  final double longitude;
+
+  LatLng get point => LatLng(latitude, longitude);
+}
+
+const serviceColor = Color(0xFFE9A200);
+
 /// Moves the camera of whichever map is showing (Google or the fallback).
 final class TripMapController {
   void Function(double latitude, double longitude, double zoom)? _move;
@@ -59,6 +78,8 @@ final class TripMap extends StatelessWidget {
     this.controller,
     this.mapPadding = EdgeInsets.zero,
     this.terrain = false,
+    this.services = const [],
+    this.onServiceTap,
   });
 
   /// Space the Google map keeps clear (for example under a bottom sheet).
@@ -70,6 +91,10 @@ final class TripMap extends StatelessWidget {
   final bool interactive;
   final ValueChanged<MapStop>? onStopTap;
   final TripMapController? controller;
+
+  /// Local Lens services near the trip; they never change the camera fit.
+  final List<MapServicePin> services;
+  final ValueChanged<MapServicePin>? onServiceTap;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +110,8 @@ final class TripMap extends StatelessWidget {
             controller: controller,
             padding: mapPadding,
             terrain: terrain,
+            services: services,
+            onServiceTap: onServiceTap,
           )
         : _OsmTripMap(
             stops: stops,
@@ -93,6 +120,8 @@ final class TripMap extends StatelessWidget {
             interactive: interactive,
             onStopTap: onStopTap,
             controller: controller,
+            services: services,
+            onServiceTap: onServiceTap,
           );
   }
 
@@ -122,6 +151,8 @@ final class _OsmTripMap extends StatefulWidget {
     required this.interactive,
     required this.onStopTap,
     required this.controller,
+    required this.services,
+    required this.onServiceTap,
   });
 
   final List<MapStop> stops;
@@ -130,6 +161,8 @@ final class _OsmTripMap extends StatefulWidget {
   final bool interactive;
   final ValueChanged<MapStop>? onStopTap;
   final TripMapController? controller;
+  final List<MapServicePin> services;
+  final ValueChanged<MapServicePin>? onServiceTap;
 
   @override
   State<_OsmTripMap> createState() => _OsmTripMapState();
@@ -213,6 +246,36 @@ final class _OsmTripMapState extends State<_OsmTripMap> {
                 ),
               MarkerLayer(
                 markers: [
+                  for (final service in widget.services)
+                    Marker(
+                      point: service.point,
+                      width: 30,
+                      height: 30,
+                      child: GestureDetector(
+                        key: Key('map_service_${service.id}'),
+                        onTap: widget.onServiceTap == null
+                            ? null
+                            : () => widget.onServiceTap!(service),
+                        child: Tooltip(
+                          message: service.label,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: serviceColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: const [
+                                BoxShadow(blurRadius: 4, color: Colors.black38),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.storefront,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   for (var i = 0; i < stops.length; i++)
                     Marker(
                       point: stops[i].point,
@@ -280,6 +343,8 @@ final class _GoogleTripMap extends StatefulWidget {
     required this.controller,
     required this.padding,
     required this.terrain,
+    required this.services,
+    required this.onServiceTap,
   });
 
   final List<MapStop> stops;
@@ -290,6 +355,8 @@ final class _GoogleTripMap extends StatefulWidget {
   final TripMapController? controller;
   final EdgeInsets padding;
   final bool terrain;
+  final List<MapServicePin> services;
+  final ValueChanged<MapServicePin>? onServiceTap;
 
   @override
   State<_GoogleTripMap> createState() => _GoogleTripMapState();
@@ -476,6 +543,22 @@ final class _GoogleTripMapState extends State<_GoogleTripMap> {
                   onTap: widget.onStopTap == null
                       ? null
                       : () => widget.onStopTap!(stops[i]),
+                ),
+              for (final service in widget.services)
+                g.Marker(
+                  markerId: g.MarkerId('service_${service.id}'),
+                  position: g.LatLng(service.latitude, service.longitude),
+                  infoWindow: g.InfoWindow(
+                    title: service.label,
+                    snippet: 'Local Lens service',
+                    onTap: widget.onServiceTap == null
+                        ? null
+                        : () => widget.onServiceTap!(service),
+                  ),
+                  icon: g.BitmapDescriptor.defaultMarkerWithHue(
+                    g.BitmapDescriptor.hueOrange,
+                  ),
+                  zIndexInt: -1,
                 ),
             },
             polylines: {

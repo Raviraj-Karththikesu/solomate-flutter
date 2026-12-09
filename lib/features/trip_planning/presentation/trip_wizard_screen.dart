@@ -2015,7 +2015,16 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   Future<void> _showPlace(BuildContext context, Attraction place) async {
     final scope = context
         .dependOnInheritedWidgetOfExactType<SoloServicesScope>();
-    final localLens = scope == null || place.googlePlaceId != null
+    // Catalogue places show the services linked to them; Google places show the
+    // services within 2 km of them.
+    final linkedId = place.googlePlaceId == null ? place.attractionId : null;
+    final localLens =
+        scope == null ||
+            !PlaceLocalLensSection.canShow(
+              attractionId: linkedId,
+              latitude: place.latitude,
+              longitude: place.longitude,
+            )
         ? null
         : LocalLensApiRepository(scope.services.protectedApi);
     final district = _draft.districts
@@ -2041,7 +2050,9 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               ? null
               : PlaceLocalLensSection(
                   repository: localLens,
-                  attractionId: place.attractionId,
+                  attractionId: linkedId,
+                  latitude: place.latitude,
+                  longitude: place.longitude,
                 ),
         ),
       ),
