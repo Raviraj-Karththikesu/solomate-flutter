@@ -25,9 +25,16 @@ import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../../../../core/theme/solo_colors.dart';
 
 class ChatConversationScreen extends StatefulWidget {
-  const ChatConversationScreen({super.key, required this.traveler});
+  const ChatConversationScreen({
+    super.key,
+    required this.traveler,
+    this.headerSubtitle,
+  });
 
   final TravelerCardData traveler;
+
+  /// Replaces the "Online"/"Traveler" line under the name (the support chat uses it).
+  final String? headerSubtitle;
 
   @override
   State<ChatConversationScreen> createState() => _ChatConversationScreenState();
@@ -750,7 +757,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      traveler.isOnline ? 'Online' : 'Traveler',
+                      widget.headerSubtitle ??
+                          (traveler.isOnline ? 'Online' : 'Traveler'),
                       style: TextStyle(
                         color: forest,
                         fontSize: 14,

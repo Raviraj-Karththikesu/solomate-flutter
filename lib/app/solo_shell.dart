@@ -224,6 +224,7 @@ final class _SoloShellState extends State<SoloShell> {
         notifications: _notifications,
         trips: _trips,
         connect: _connect,
+        myUserId: _myUserId,
         changePassword: ChangePasswordRepository(_api),
         onSignOut: () {
           Navigator.of(profileContext).pop();
