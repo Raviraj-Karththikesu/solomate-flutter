@@ -54,7 +54,7 @@ class _NearbyAttractionPhotoState extends State<NearbyAttractionPhoto> {
     }
   }
 
-  Widget _placeholder() => const ColoredBox(
+  Widget _placeholder() => ColoredBox(
     color: tripMint,
     child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.landscape_outlined, color: tripGreen, size: 25),
@@ -93,7 +93,7 @@ class _NearbyAttractionPhotoState extends State<NearbyAttractionPhoto> {
     future: _photo,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return _frame(const ColoredBox(color: tripMint, child: Center(
+        return _frame(ColoredBox(color: tripMint, child: Center(
           child: SizedBox(width: 22, height: 22,
             child: CircularProgressIndicator(strokeWidth: 2)),
         )));

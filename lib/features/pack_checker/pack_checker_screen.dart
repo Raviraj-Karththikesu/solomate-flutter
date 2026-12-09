@@ -5,6 +5,8 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../core/auth/solo_session_scope.dart';
 import '../../app/solo_services_scope.dart';
+import '../../core/theme/solo_colors.dart';
+import '../../core/theme/solo_palette.dart';
 import 'pack_api.dart';
 import 'item_sheets.dart';
 import 'pack_alerts.dart';
@@ -13,7 +15,6 @@ import 'pack_items.dart';
 import 'pack_map.dart';
 import 'pack_models.dart';
 import 'pack_store.dart';
-import 'pack_style.dart';
 
 void openPackChecker(BuildContext context) {
   final session = SoloSessionScope.of(context);
@@ -225,27 +226,11 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: forest,
-        primary: forest,
-        surface: paper,
-      ),
-      scaffoldBackgroundColor: paper,
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
+    // The app theme (light or dark, Home palette); only input corners differ.
+    final app = Theme.of(context);
+    final theme = app.copyWith(
+      inputDecorationTheme: app.inputDecorationTheme.copyWith(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: paper,
-        foregroundColor: ink,
-        centerTitle: false,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
-        indicatorColor: tint(emerald),
       ),
     );
     return Theme(
@@ -265,14 +250,13 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                   icon: const Icon(Icons.arrow_back),
                   onPressed: back,
                 ),
-                title: Text(
-                  [
-                    'Pack Checker',
-                    'My Items',
-                    'Trip Mode',
-                    'Smart Alerts',
-                  ][tab],
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                title: const Text(
+                  'Pack Checker',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(60),
+                  child: _PackSections(selected: tab, onSelected: go),
                 ),
                 actions: [
                   if (store.api != null)
@@ -390,30 +374,96 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                   ],
                 ),
               ),
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: tab,
-                onDestinationSelected: go,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.backpack_outlined),
-                    label: 'Dashboard',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.checklist),
-                    label: 'My Items',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.map_outlined),
-                    label: 'Trip Mode',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.notifications_none),
-                    label: 'Alerts',
-                  ),
-                ],
-              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pack Checker's four sections as a segmented pill row under the header, in
+/// the Home navigation style (lime pill on the selected section). Pack Checker
+/// is a page opened from Home, so it keeps no bottom bar of its own.
+class _PackSections extends StatelessWidget {
+  const _PackSections({required this.selected, required this.onSelected});
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  static const _items = [
+    (Icons.backpack_outlined, Icons.backpack, 'Dashboard'),
+    (Icons.checklist_outlined, Icons.checklist, 'My Items'),
+    (Icons.map_outlined, Icons.map, 'Trip Mode'),
+    (Icons.notifications_none, Icons.notifications, 'Alerts'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = SoloColors.isDark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: SoloColors.surface,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: SoloColors.border),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < _items.length; i++)
+              Expanded(
+                child: Semantics(
+                  selected: i == selected,
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () => onSelected(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: i == selected
+                            ? (dark
+                                  ? SoloColors.surfaceMuted
+                                  : SoloPalette.lime.withValues(alpha: .7))
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            i == selected ? _items[i].$2 : _items[i].$1,
+                            size: 18,
+                            color: i == selected
+                                ? SoloColors.text
+                                : SoloColors.textMuted,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              _items[i].$3,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: i == selected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: i == selected
+                                    ? SoloColors.text
+                                    : SoloColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

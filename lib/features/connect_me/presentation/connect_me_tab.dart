@@ -14,6 +14,7 @@ import '../infrastructure/connect_me_api_repository.dart';
 import 'chat_inbox_view.dart';
 import 'chat_screen.dart';
 import 'traveler_profile_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// The Connect Me tab: Discover, Requests and Chats.
 final class ConnectMeTab extends StatelessWidget {
@@ -166,7 +167,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
               ),
               decoration: BoxDecoration(
                 color: prefs.discoveryEnabled
-                    ? SoloPalette.sage
+                    ? SoloColors.surfaceMuted
                     : SoloPalette.warningSurface,
                 borderRadius: BorderRadius.circular(SoloRadius.md),
               ),
@@ -338,7 +339,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
                       Text(
                         '${flagFor(traveler.country)} ${traveler.country!}'
                             .trim(),
-                        style: const TextStyle(color: SoloPalette.mutedText),
+                        style: TextStyle(color: SoloColors.textMuted),
                       ),
                     const SizedBox(height: SoloSpacing.xs),
                     Wrap(
@@ -635,7 +636,7 @@ final class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: SoloSpacing.xs),
-    child: Text(text, style: const TextStyle(color: SoloPalette.mutedText)),
+    child: Text(text, style: TextStyle(color: SoloColors.textMuted)),
   );
 }
 

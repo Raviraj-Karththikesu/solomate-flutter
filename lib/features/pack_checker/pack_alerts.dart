@@ -55,7 +55,7 @@ class PackAlerts extends StatelessWidget {
           PackBox(
             Column(
               children: [
-                const PackBadge(Icons.check_circle, forest, size: 72),
+                PackBadge(Icons.check_circle, forest, size: 72),
                 const PackHeading('All Set!'),
                 const Text(
                   'Your belongings are ready. Have a safe journey!',

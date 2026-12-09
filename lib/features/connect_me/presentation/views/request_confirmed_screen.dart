@@ -8,14 +8,15 @@ import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'chat_conversation_screen.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class RequestConfirmedScreen extends StatelessWidget {
   const RequestConfirmedScreen({super.key, required this.traveler});
 
   final TravelerCardData traveler;
 
-  static const forest = Color(0xFF073F2C);
-  static const cream = Color(0xFFFAF8F1);
+  static Color get forest => SoloColors.brand;
+  static Color get cream => SoloColors.background;
 
   Widget confirmationIllustration() {
     return SizedBox(
@@ -173,7 +174,7 @@ class RequestConfirmedScreen extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoloColors.surface,
         borderRadius: BorderRadius.circular(21),
         border: Border.all(color: const Color(0xFFE8E9DF)),
         boxShadow: [
@@ -193,9 +194,9 @@ class RequestConfirmedScreen extends StatelessWidget {
                   ProfilePhotoAvatar(
                     travelerId: traveler.id,
                     radius: 34,
-                    backgroundColor: const Color(0xFFE8F3E7),
+                    backgroundColor: SoloColors.surfaceMuted,
                     previewImage: image,
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_rounded,
                       color: forest,
                       size: 35,
@@ -227,7 +228,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                         Flexible(
                           child: Text(
                             traveler.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: forest,
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -267,7 +268,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                             child: Text(
                               '${traveler.rating!.toStringAsFixed(1)}'
                               '${traveler.reviewCount == null ? '' : ' (${traveler.reviewCount})'}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: forest,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -307,7 +308,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                 Text(
                   tripLabel,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: forest,
                     fontSize: 13,
                     height: 1.3,
@@ -410,7 +411,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                           ),
                           child: Column(
                             children: [
-                              const Text(
+                              Text(
                                 'Request Confirmed!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -453,7 +454,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                   vertical: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: SoloColors.surface,
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
                                     color: const Color(0xFFE8E9DF),
@@ -487,20 +488,20 @@ class RequestConfirmedScreen extends StatelessWidget {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F3E7),
+                                  color: SoloColors.surfaceMuted,
                                   borderRadius: BorderRadius.circular(17),
                                   border: Border.all(
                                     color: const Color(0xFFD8E9D4),
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   children: [
                                     CircleAvatar(
                                       radius: 21,
                                       backgroundColor: Color(0xFFD7EACB),
                                       child: Icon(
                                         Icons.info_outline_rounded,
-                                        color: Color(0xFF073F2C),
+                                        color: SoloColors.brand,
                                         size: 25,
                                       ),
                                     ),
@@ -732,7 +733,7 @@ class _ConnectionStage extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: isReady ? const Color(0xFF343434) : const Color(0xFF073F2C),
+            color: isReady ? const Color(0xFF343434) : SoloColors.brand,
             fontSize: 13,
             fontWeight: FontWeight.w700,
           ),

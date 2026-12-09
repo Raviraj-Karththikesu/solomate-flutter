@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/solo_colors.dart';
+
 class HelpMeCompletedScreen extends StatefulWidget {
   const HelpMeCompletedScreen({
     super.key,
@@ -30,10 +32,10 @@ class HelpMeCompletedScreen extends StatefulWidget {
 }
 
 class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
-  static const forest = Color(0xFF073F2C);
+  static Color get forest => SoloColors.brand;
   static const green = Color(0xFF008B29);
   static const mint = Color(0xFFE6F5D9);
-  static const cream = Color(0xFFFAF8F1);
+  static Color get cream => SoloColors.background;
 
   final _feedback = TextEditingController();
 
@@ -101,7 +103,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F3),
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
@@ -190,7 +192,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Help Request Completed!',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -261,14 +263,14 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
               children: [
                 Text(
                   widget.helperName ?? 'Helper details',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: forest,
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
+                Text(
                   'SoloMate Helper',
                   style: TextStyle(
                     color: forest,
@@ -338,7 +340,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
       decoration: _panel(cream),
       child: Column(
         children: [
-          const Text(
+          Text(
             'Rate Your Helper',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -394,7 +396,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
         hintText: 'Share your feedback (optional)...',
         hintStyle: const TextStyle(fontSize: 13),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: SoloColors.surface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
       ),
     );

@@ -157,7 +157,7 @@ final class _TripListCoverState extends State<TripListCover> {
       child: loading
           ? const SizedBox(width: 22, height: 22,
               child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.landscape_outlined, color: tripGreen, size: 32),
+          : Icon(Icons.landscape_outlined, color: tripGreen, size: 32),
     ),
   );
 

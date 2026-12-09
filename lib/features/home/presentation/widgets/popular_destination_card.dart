@@ -5,6 +5,7 @@ import '../../application/destination_catalog.dart';
 import '../../application/popular_destination.dart';
 import '../../application/saved_places_store.dart';
 import 'destination_widgets.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 final class PopularDestinationCard extends StatefulWidget {
   const PopularDestinationCard({super.key, required this.place, required this.catalog,
@@ -78,8 +79,8 @@ final class _PopularDestinationCardState extends State<PopularDestinationCard> {
     return uri == null ? label : InkWell(onTap: () => openTripLink(context, uri), child: label);
   }
 
-  Widget _placeholder() => const ColoredBox(color: Color(0xFFE0F1E9),
-    child: Center(child: Icon(Icons.landscape_outlined, color: Color(0xFF00695C), size: 32)));
+  Widget _placeholder() => ColoredBox(color: Color(0xFFE0F1E9),
+    child: Center(child: Icon(Icons.landscape_outlined, color: SoloColors.brand, size: 32)));
 
   @override
   Widget build(BuildContext context) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/solo_logo_badge.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/errors/api_failure.dart';
@@ -15,13 +16,14 @@ import 'trip_ui.dart';
 import 'place_detail_screen.dart';
 import 'trip_plan_details_view.dart';
 import 'trip_navigation_view.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// Colours for a trip status chip.
 (Color, Color) tripStatusColors(String status) => switch (status) {
   'InProgress' => (SoloPalette.informationSurface, SoloPalette.information),
   'Completed' => (SoloPalette.successSurface, SoloPalette.success),
   'Cancelled' => (SoloPalette.dangerSurface, SoloPalette.danger),
-  _ => (SoloPalette.sage, SoloPalette.forest),
+  _ => (SoloColors.surfaceMuted, SoloColors.brand),
 };
 
 final class TripStatusChip extends StatelessWidget {
@@ -285,9 +287,9 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: tripPlanningTheme(),
+      data: tripPlanningTheme(context),
       child: Scaffold(
-        appBar: AppBar(title: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.terrain), SizedBox(width: 6), Flexible(child: Text('SoloMate | Trip Planner', style: TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis))])),
+        appBar: AppBar(title: const Row(mainAxisSize: MainAxisSize.min, children: [SoloLogoBadge(), SizedBox(width: 6), Flexible(child: Text('SoloMate | Trip Planner', style: TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis))])),
         body: SafeArea(
           child: LoadableView<TripDetails>(
             source: _trip,
@@ -369,7 +371,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                   children: [
                     Text(
                       valid ? 'Road route (fresh estimate)' : 'Trip locations',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: tripGreen,
                         fontWeight: FontWeight.w800,
                       ),

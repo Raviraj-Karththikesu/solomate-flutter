@@ -11,6 +11,7 @@ import 'saved_places_view.dart';
 import 'travel_interests_view.dart';
 import '../view_models/profile_collections_view_model.dart';
 import 'traveler_preferences_view.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Profile-first screen. Feature route registration remains lead-owned.
 final class ProfileSettingsView extends StatefulWidget {
@@ -89,10 +90,10 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.account_circle_outlined,
             size: 56,
-            color: SoloPalette.forest,
+            color: SoloColors.brand,
           ),
           const SizedBox(height: SoloSpacing.md),
           const Text('Your traveler profile is not set up yet.'),
@@ -122,20 +123,20 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
       Container(
         padding: const EdgeInsets.all(SoloSpacing.lg),
         decoration: BoxDecoration(
-          color: SoloPalette.white,
+          color: SoloColors.surface,
           borderRadius: BorderRadius.circular(SoloRadius.xl),
-          border: Border.all(color: SoloPalette.border),
+          border: Border.all(color: SoloColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             CircleAvatar(
               radius: 44,
-              backgroundColor: SoloPalette.sage,
+              backgroundColor: SoloColors.surfaceMuted,
               child: Text(
                 profile.displayName.substring(0, 1).toUpperCase(),
                 style: Theme.of(context).textTheme.headlineLarge
-                    ?.copyWith(color: SoloPalette.forest),
+                    ?.copyWith(color: SoloColors.brand),
               ),
             ),
             const SizedBox(height: SoloSpacing.md),
@@ -149,7 +150,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
             Text(
               profile.fullName,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: SoloPalette.mutedText),
+              style: TextStyle(color: SoloColors.textMuted),
             ),
             const SizedBox(height: SoloSpacing.sm),
             if (profile.isEmailVerified)
@@ -183,9 +184,9 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.sm),
         Card(
           child: ListTile(
-            leading: const Icon(
+            leading: Icon(
               Icons.contact_emergency_outlined,
-              color: SoloPalette.forest,
+              color: SoloColors.brand,
             ),
             title: const Text('Emergency contacts'),
             subtitle: const Text('Manage your trusted contacts'),
@@ -203,10 +204,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.sm),
         Card(
           child: ListTile(
-            leading: const Icon(
-              Icons.bookmarks_outlined,
-              color: SoloPalette.forest,
-            ),
+            leading: Icon(Icons.bookmarks_outlined, color: SoloColors.brand),
             title: const Text('Saved places'),
             subtitle: const Text('View your saved attractions'),
             trailing: const Icon(Icons.chevron_right),
@@ -221,10 +219,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.sm),
         Card(
           child: ListTile(
-            leading: const Icon(
-              Icons.interests_outlined,
-              color: SoloPalette.forest,
-            ),
+            leading: Icon(Icons.interests_outlined, color: SoloColors.brand),
             title: const Text('Travel interests'),
             subtitle: const Text('Review your saved interests'),
             trailing: const Icon(Icons.chevron_right),
@@ -248,7 +243,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
       const SizedBox(height: SoloSpacing.sm),
       Card(
         child: ListTile(
-          leading: const Icon(Icons.tune, color: SoloPalette.forest),
+          leading: Icon(Icons.tune, color: SoloColors.brand),
           title: const Text('Language & appearance'),
           subtitle: const Text('Save your preferences'),
           trailing: const Icon(Icons.chevron_right),
@@ -261,9 +256,9 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         ),
       ),
       const SizedBox(height: SoloSpacing.sm),
-      const Card(
+      Card(
         child: ListTile(
-          leading: Icon(Icons.lock_outline, color: SoloPalette.forest),
+          leading: Icon(Icons.lock_outline, color: SoloColors.brand),
           title: Text('Privacy & account'),
           subtitle: Text('Additional controls require approved integration'),
         ),

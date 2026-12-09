@@ -185,7 +185,20 @@ abstract final class SoloTheme {
           outlineVariant: outline,
         );
 
-    final base = light;
+    // A real dark base, so defaults ThemeData derives from brightness (icon
+    // colour, chips, dialogs, canvas) are dark; only shared shapes come from light.
+    final light = SoloTheme.light;
+    final base =
+        ThemeData(
+          useMaterial3: true,
+          colorScheme: scheme,
+          scaffoldBackgroundColor: background,
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+        ).copyWith(
+          elevatedButtonTheme: light.elevatedButtonTheme,
+          inputDecorationTheme: light.inputDecorationTheme,
+        );
 
     return base.copyWith(
       colorScheme: scheme,

@@ -6,6 +6,7 @@ import '../view_models/profile_collections_view_model.dart';
 import 'emergency_contacts_view.dart';
 import 'saved_places_view.dart';
 import 'travel_interests_view.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Feature-local navigation. Shared app router and bottom navigation remain lead-owned.
 final class ProfileCollectionsHubView extends StatelessWidget {
@@ -37,9 +38,9 @@ final class ProfileCollectionsHubView extends StatelessWidget {
           ],
           Card(
             child: ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.contact_emergency_outlined,
-                color: SoloPalette.forest,
+                color: SoloColors.brand,
               ),
               title: const Text('Emergency contacts'),
               subtitle: const Text('View and manage your trusted contacts'),
@@ -57,10 +58,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
           const SizedBox(height: SoloSpacing.sm),
           Card(
             child: ListTile(
-              leading: const Icon(
-                Icons.bookmarks_outlined,
-                color: SoloPalette.forest,
-              ),
+              leading: Icon(Icons.bookmarks_outlined, color: SoloColors.brand),
               title: const Text('Saved places'),
               subtitle: const Text(
                 'View saved attractions and remove bookmarks',
@@ -76,10 +74,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
           const SizedBox(height: SoloSpacing.sm),
           Card(
             child: ListTile(
-              leading: const Icon(
-                Icons.interests_outlined,
-                color: SoloPalette.forest,
-              ),
+              leading: Icon(Icons.interests_outlined, color: SoloColors.brand),
               title: const Text('Travel interests'),
               subtitle: const Text('Review existing interest selections'),
               trailing: const Icon(Icons.chevron_right),

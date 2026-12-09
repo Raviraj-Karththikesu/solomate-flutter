@@ -16,6 +16,7 @@ import 'change_password_screen.dart';
 import 'emergency_contacts_view.dart';
 import 'profile_editor_view.dart';
 import 'saved_places_view.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// The Profile screen from the approved design. Every row is wired to a real
 /// feature or says plainly that it is not available yet; nothing is faked.
@@ -284,9 +285,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 _card([
                   ListTile(
                     key: const Key('profile_edit_options'),
-                    leading: const CircleAvatar(
+                    leading: CircleAvatar(
                       backgroundColor: Color(0xFFC9EC74),
-                      child: Icon(Icons.edit, color: Color(0xFF073F2C)),
+                      child: Icon(Icons.edit, color: SoloColors.brand),
                     ),
                     title: const Text(
                       'Profile Editing Options',

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../application/destination_catalog.dart';
 import '../../application/saved_places_store.dart';
 import 'destination_photo.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// A heart that reads and writes the shared [SavedPlacesStore], so every screen
 /// agrees. A failed save is rolled back and explained, never shown as success.
@@ -25,7 +26,7 @@ final class SaveHeart extends StatelessWidget {
               ? 'Remove ${destination.name} from saved places'
               : 'Save ${destination.name}',
           child: Material(
-            color: Colors.white,
+            color: SoloColors.surface,
             shape: const CircleBorder(),
             elevation: 2,
             child: InkWell(

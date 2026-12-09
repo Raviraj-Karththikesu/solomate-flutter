@@ -7,6 +7,7 @@ import '../../../../shared/widgets/loadable_view.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../view_models/profile_collections_view_model.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Pick travel interests from the server's catalogue. Interests feed Connect Me
 /// matching, so changes here change who you are matched with.
@@ -117,7 +118,7 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
                           FilterChip(
                             label: Text(item.name),
                             selected: _selected!.contains(item.id),
-                            selectedColor: SoloPalette.sage,
+                            selectedColor: SoloColors.surfaceMuted,
                             onSelected: (on) => setState(() {
                               on
                                   ? _selected!.add(item.id)

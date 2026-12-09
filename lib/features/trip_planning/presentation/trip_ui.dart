@@ -1,49 +1,43 @@
 import 'package:flutter/material.dart';
 
-const tripGreen = Color(0xFF00695C);
-const tripMint = Color(0xFFE1F3E8);
-const tripCream = Color(0xFFFAF8F1);
+import '../../../core/theme/solo_colors.dart';
 
-/// Local to Trip Planning. Never changes the application's global theme.
-ThemeData tripPlanningTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: tripGreen,
-    brightness: Brightness.light,
-    primary: tripGreen,
-    surface: Colors.white,
-    onSurface: const Color(0xFF142D28),
+// Home palette, light/dark aware (see SoloColors).
+Color get tripGreen => SoloColors.brand;
+Color get tripMint => SoloColors.surfaceMuted;
+Color get tripCream => SoloColors.background;
+
+/// Trip Planning look on top of the app theme (light or dark). Local to Trip
+/// Planning; never changes the application's global theme.
+ThemeData tripPlanningTheme(BuildContext context) {
+  final app = Theme.of(context);
+  final field = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: SoloColors.border),
   );
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: tripCream,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: tripGreen,
+  return app.copyWith(
+    appBarTheme: app.appBarTheme.copyWith(
+      backgroundColor: SoloColors.brand,
       foregroundColor: Colors.white,
-      elevation: 0,
       centerTitle: true,
     ),
-    cardTheme: CardThemeData(
-      color: Colors.white,
+    cardTheme: app.cardTheme.copyWith(
+      color: SoloColors.surface,
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE2E8DF)),
+        side: BorderSide(color: SoloColors.border),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFC4D9CC)),
-      ),
+    inputDecorationTheme: app.inputDecorationTheme.copyWith(
+      fillColor: SoloColors.surface,
+      border: field,
+      enabledBorder: field,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.white,
-      selectedColor: tripMint,
-      side: const BorderSide(color: Color(0xFFC4D9CC)),
+      backgroundColor: SoloColors.surface,
+      selectedColor: SoloColors.surfaceMuted,
+      side: BorderSide(color: SoloColors.border),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
   );
@@ -76,11 +70,11 @@ class TripHero extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: tripGreen),
+        ColoredBox(color: tripGreen),
         Image.asset(
           imageFor(district),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
@@ -156,7 +150,7 @@ class TripActionButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           foregroundColor: tripGreen,
-          side: const BorderSide(color: tripGreen),
+          side: BorderSide(color: tripGreen),
           shape: const StadiumBorder(),
         ),
         child: content,

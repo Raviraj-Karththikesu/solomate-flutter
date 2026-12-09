@@ -5,6 +5,7 @@ import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../domain/entities/profile_collections.dart';
 import '../view_models/profile_collections_view_model.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 final class EmergencyContactsView extends StatefulWidget {
   const EmergencyContactsView({
@@ -77,9 +78,9 @@ final class _EmergencyContactsViewState extends State<EmergencyContactsView> {
           return ListView(
             padding: const EdgeInsets.all(SoloSpacing.md),
             children: [
-              const Text(
+              Text(
                 'Only your own emergency contacts are displayed.',
-                style: TextStyle(color: SoloPalette.mutedText),
+                style: TextStyle(color: SoloColors.textMuted),
               ),
               const SizedBox(height: SoloSpacing.md),
               if (widget.allowMutations) ...[
@@ -104,9 +105,9 @@ final class _EmergencyContactsViewState extends State<EmergencyContactsView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ListTile(
-                            leading: const Icon(
+                            leading: Icon(
                               Icons.contact_emergency_outlined,
-                              color: SoloPalette.forest,
+                              color: SoloColors.brand,
                             ),
                             title: Text(contact.name),
                             subtitle: Text(

@@ -59,10 +59,9 @@ class HelpMeHomeHeader extends StatelessWidget {
                         child: Image.asset(
                           'assets/branding/logo/'
                           'solomate_logo_transparent.png',
-                          height: 30,
+                          height: 58,
                           fit: BoxFit.contain,
-                          color: Colors.white,
-                          colorBlendMode: BlendMode.srcIn,
+
                           filterQuality: FilterQuality.high,
                         ),
                       ),

@@ -135,7 +135,7 @@ class _PackMapState extends State<PackMap> {
                       t.mode == TravelMode.stay
                           ? 'Safe Stay Active'
                           : t.mode.label,
-                      style: const TextStyle(color: forest),
+                      style: TextStyle(color: forest),
                     ),
                   ],
                 ),
@@ -213,7 +213,7 @@ class _PackMapState extends State<PackMap> {
         if (selected != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.place, color: forest),
+            leading: Icon(Icons.place, color: forest),
             title: Text(selected.$1),
             subtitle: Text(
               '${selected.$2.lat.toStringAsFixed(4)}, ${selected.$2.lng.toStringAsFixed(4)}',

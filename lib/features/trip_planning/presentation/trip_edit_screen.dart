@@ -5,6 +5,7 @@ import '../infrastructure/trip_planning_api_repository.dart';
 import 'place_detail_screen.dart';
 import 'trip_draft.dart';
 import 'trip_ui.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// Reference 13: a single saved-trip editor, using the wizard's draft.
 /// The server still assigns arrival times and validates the final stop order.
@@ -196,7 +197,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    const Icon(Icons.calendar_month, color: tripGreen),
+                    Icon(Icons.calendar_month, color: tripGreen),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -306,7 +307,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
 
   ButtonStyle _outline() => OutlinedButton.styleFrom(
     foregroundColor: tripGreen,
-    side: const BorderSide(color: tripGreen),
+    side: BorderSide(color: tripGreen),
     shape: const StadiumBorder(),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
   );
@@ -320,7 +321,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
         Image.asset(
           TripHero.imageFor(d.district?.name),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
@@ -397,7 +398,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
                   child: Image.asset(
                     TripHero.imageFor(d.district?.name),
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const ColoredBox(
+                    errorBuilder: (_, _, _) => ColoredBox(
                       color: tripMint,
                       child: Icon(Icons.landscape, color: tripGreen),
                     ),
@@ -414,9 +415,9 @@ class _TripEditScreenState extends State<TripEditScreen> {
                       initialValue: d.title,
                       maxLength: 140,
                       onChanged: d.setTitle,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        fillColor: Color(0xFFEDF6EC),
+                        fillColor: SoloColors.surfaceMuted,
                         counterText: '',
                         hintText: 'Trip title',
                       ),
@@ -464,9 +465,9 @@ class _TripEditScreenState extends State<TripEditScreen> {
                           ? d.district?.id
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         isDense: true,
-                        fillColor: Color(0xFFEDF6EC),
+                        fillColor: SoloColors.surfaceMuted,
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 9,
                           vertical: 10,
@@ -578,11 +579,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
               width: 57,
               child: Column(
                 children: [
-                  const Icon(
-                    Icons.radio_button_checked,
-                    color: tripGreen,
-                    size: 19,
-                  ),
+                  Icon(Icons.radio_button_checked, color: tripGreen, size: 19),
                   const SizedBox(height: 3),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -596,7 +593,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
                     child: Text(
                       _clock(schedule[place.attractionId]?.$2),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         color: tripGreen,
                         fontWeight: FontWeight.w800,
@@ -686,7 +683,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
                           if (dragIndex != null)
                             ReorderableDragStartListener(
                               index: dragIndex,
-                              child: const Padding(
+                              child: Padding(
                                 padding: EdgeInsets.only(top: 13),
                                 child: Icon(
                                   Icons.drag_indicator,

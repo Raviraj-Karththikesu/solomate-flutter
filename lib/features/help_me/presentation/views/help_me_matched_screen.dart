@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/help_me_cancel_sheet.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class HelpMeMatchedScreen extends StatelessWidget {
   const HelpMeMatchedScreen({
@@ -12,7 +13,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
   final bool previewMode;
   final VoidCallback? onCancel;
 
-  static const forest = Color(0xFF073F2C);
+  static Color get forest => SoloColors.brand;
   static const green = Color(0xFF009C35);
   static const mint = Color(0xFFE7FAEF);
   static const muted = Color(0xFF607570);
@@ -147,7 +148,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         Text(
           previewMode ? "We've found your helper!" : 'Helper match status',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 23,
             color: forest,
             fontWeight: FontWeight.w900,
@@ -168,7 +169,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: SoloColors.surface,
       borderRadius: BorderRadius.circular(21),
       boxShadow: const [
         BoxShadow(
@@ -200,7 +201,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
 
               const SizedBox(width: 10),
 
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -264,7 +265,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: forest,
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -282,7 +283,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.my_location_rounded, color: green, size: 23),
               SizedBox(width: 6),
@@ -309,7 +310,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(17),
             ),
-            child: const Column(
+            child: Column(
               children: [
                 Icon(Icons.location_searching_rounded, color: green, size: 30),
                 SizedBox(height: 5),
@@ -391,7 +392,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: forest,
                   fontWeight: FontWeight.w900,
@@ -415,7 +416,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Request Progress',
           style: TextStyle(
             fontSize: 17,

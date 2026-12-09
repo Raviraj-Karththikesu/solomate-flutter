@@ -72,7 +72,7 @@ class HelpMeHeader extends StatelessWidget {
                         child: Center(
                           child: Image.asset(
                             'assets/branding/logo/solomate_logo_transparent.png',
-                            height: 32,
+                            height: 58,
                             fit: BoxFit.contain,
                             filterQuality: FilterQuality.high,
                           ),

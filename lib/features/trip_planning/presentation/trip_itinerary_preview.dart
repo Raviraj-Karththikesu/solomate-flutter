@@ -119,11 +119,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
               if (!_mapMode)
                 Row(
                   children: [
-                    const Icon(
-                      Icons.calendar_month,
-                      color: tripGreen,
-                      size: 25,
-                    ),
+                    Icon(Icons.calendar_month, color: tripGreen, size: 25),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
@@ -202,7 +198,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                   Card(
                     child: ExpansionTile(
                       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                      leading: const Icon(Icons.info_outline, color: tripGreen),
+                      leading: Icon(Icons.info_outline, color: tripGreen),
                       title: const Text(
                         'Plan notes & warnings',
                         style: TextStyle(
@@ -251,7 +247,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
         Text(
           '${draft.start.name} → ${draft.destination.name}',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             color: tripGreen,
             fontWeight: FontWeight.w700,
             fontSize: 12,
@@ -282,7 +278,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                     color: active == day ? Colors.white : tripGreen,
                     fontWeight: FontWeight.w800,
                   ),
-                  side: const BorderSide(color: tripGreen),
+                  side: BorderSide(color: tripGreen),
                   shape: const StadiumBorder(),
                   onSelected: (_) => setState(() => _selectedDay = day),
                 ),
@@ -292,7 +288,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
         const SizedBox(height: 10),
         Row(
           children: [
-            const Icon(Icons.calendar_month, color: tripGreen, size: 25),
+            Icon(Icons.calendar_month, color: tripGreen, size: 25),
             const SizedBox(width: 7),
             Expanded(
               child: Text(
@@ -320,7 +316,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               formatDay(selected.localDate),
-              style: const TextStyle(color: tripGreen, fontSize: 12),
+              style: TextStyle(color: tripGreen, fontSize: 12),
             ),
           ),
         if (selected == null || selected.stops.isEmpty)
@@ -352,7 +348,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
         Image.asset(
           'assets/images/home/dest_ella.jpg',
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
@@ -410,7 +406,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                       children: [
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_month,
                               color: tripGreen,
                               size: 20,
@@ -521,7 +517,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
           borderRadius: BorderRadius.circular(30),
           border: Border.all(color: tripGreen),
           gradient: selected
-              ? const LinearGradient(
+              ? LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [Color(0xFF009C83), tripGreen],
@@ -558,10 +554,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
           padding: const EdgeInsets.fromLTRB(2, 8, 2, 6),
           child: Text(
             'Day ${day.dayNumber} · ${formatDay(day.localDate)}',
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              color: tripGreen,
-            ),
+            style: TextStyle(fontWeight: FontWeight.w800, color: tripGreen),
           ),
         ),
       for (final (index, stop) in day.stops.indexed)
@@ -597,7 +590,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.schedule, color: tripGreen, size: 13),
+          Icon(Icons.schedule, color: tripGreen, size: 13),
           const SizedBox(width: 3),
           Text(
             _clock(stop.arrival),
@@ -651,11 +644,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.location_on,
-                            color: tripGreen,
-                            size: 13,
-                          ),
+                          Icon(Icons.location_on, color: tripGreen, size: 13),
                           const SizedBox(width: 2),
                           Expanded(
                             child: Text(
@@ -727,7 +716,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (driving)
-                    const SizedBox(
+                    SizedBox(
                       width: 24,
                       height: 24,
                       child: Icon(
@@ -777,13 +766,13 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
       children: [
         Container(
           padding: const EdgeInsets.all(10),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: tripMint,
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.layers_outlined, color: tripGreen),
+              Icon(Icons.layers_outlined, color: tripGreen),
               const SizedBox(width: 7),
               Text(
                 _mapMode ? 'Trip Summary' : 'Plan Summary',

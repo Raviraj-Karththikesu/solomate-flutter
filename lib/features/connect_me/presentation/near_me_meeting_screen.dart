@@ -7,6 +7,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import '../infrastructure/connect_me_api_repository.dart';
+import '../../../core/theme/solo_colors.dart';
 
 Future<Position> _currentFix() async {
   if (!kIsWeb) {
@@ -1009,9 +1010,9 @@ class _NativeMeetingNavigationScreenState extends State<_NativeMeetingNavigation
   Widget build(BuildContext context) {
     final mode = _mode == nav.NavigationTravelMode.walking ? 'Walking' : _mode == nav.NavigationTravelMode.driving ? 'Driving' : 'Cycling';
     return Scaffold(
-      appBar: AppBar(backgroundColor: const Color(0xff00695c), foregroundColor: Colors.white, title: const Text('SoloMate | Live Navigation')),
+      appBar: AppBar(backgroundColor: SoloColors.brand, foregroundColor: Colors.white, title: const Text('SoloMate | Live Navigation')),
       body: SafeArea(child: Column(children: [
-        ListTile(leading: const Icon(Icons.navigation, color: Color(0xff00695c)),
+        ListTile(leading: Icon(Icons.navigation, color: SoloColors.brand),
           title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text(_running ? '$mode guidance active · fixed meeting point' : 'Confirmed meeting point')),
         if (_ready && !_closed) ...[

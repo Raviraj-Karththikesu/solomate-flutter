@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/solo_logo_badge.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/maps_config.dart';
@@ -6,6 +9,7 @@ import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_map.dart';
 import 'trip_ui.dart';
+import '../../../core/theme/solo_colors.dart';
 
 const tripInk = Color(0xFF101C32);
 
@@ -70,7 +74,7 @@ class _TripPlacePhotoState extends State<TripPlacePhoto> {
     }
   }
 
-  Widget _placeholder() => const ColoredBox(
+  Widget _placeholder() => ColoredBox(
     color: tripMint,
     child: Center(
       child: Column(
@@ -104,7 +108,7 @@ class _TripPlacePhotoState extends State<TripPlacePhoto> {
               future: _photo,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done)
-                  return const ColoredBox(
+                  return ColoredBox(
                     color: tripMint,
                     child: Center(
                       child: CircularProgressIndicator(strokeWidth: 2),
@@ -207,13 +211,13 @@ class PlaceDetailScreen extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Theme(
-    data: tripPlanningTheme(),
+    data: tripPlanningTheme(context),
     child: Scaffold(
       appBar: AppBar(
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.terrain, size: 26),
+            SoloLogoBadge(),
             SizedBox(width: 7),
             Flexible(
               child: Text(
@@ -270,8 +274,8 @@ class PlaceDetailScreen extends StatelessWidget {
                 Container(
                   transform: Matrix4.translationValues(0, -8, 0),
                   padding: const EdgeInsets.fromLTRB(13, 14, 13, 10),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: SoloColors.surface,
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(22),
                     ),
@@ -292,7 +296,7 @@ class PlaceDetailScreen extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.location_on, color: tripGreen),
+                          Icon(Icons.location_on, color: tripGreen),
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(
@@ -375,13 +379,13 @@ class PlaceDetailScreen extends StatelessWidget {
                           children: [
                             Container(
                               padding: const EdgeInsets.all(10),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: tripMint,
                                 borderRadius: BorderRadius.vertical(
                                   top: Radius.circular(16),
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
                                   Icon(Icons.info_outline, color: tripGreen),
                                   SizedBox(width: 7),
@@ -460,7 +464,7 @@ class PlaceDetailScreen extends StatelessWidget {
                               ),
                               Text(
                                 _distance,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: tripGreen,
                                   fontWeight: FontWeight.w900,
                                   fontSize: 21,

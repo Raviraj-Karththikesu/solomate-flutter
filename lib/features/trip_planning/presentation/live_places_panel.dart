@@ -7,6 +7,7 @@ import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_ui.dart';
 import 'place_detail_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 // Google may omit optional photo, attribution and address fields. Treat them
 // as absent, not as a malformed entire result card.
@@ -186,14 +187,14 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoloColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFD5E4DB)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Live attractions',
             style: TextStyle(
               fontSize: 20,
@@ -258,7 +259,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Icon(Icons.explore_outlined, color: tripGreen, size: 27),
+          Icon(Icons.explore_outlined, color: tripGreen, size: 27),
           const SizedBox(width: 6),
           Expanded(
             child: Column(
@@ -302,7 +303,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                 border: Border.all(color: tripGreen),
                 borderRadius: BorderRadius.circular(22),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.swap_vert, size: 17, color: tripGreen),
@@ -623,8 +624,8 @@ class _LivePhotoState extends State<_LivePhoto> {
     }
   }
 
-  Widget _placeholder() => const ColoredBox(
-    color: Color(0xFFE1F3E8),
+  Widget _placeholder() => ColoredBox(
+    color: SoloColors.surfaceMuted,
     child: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -695,7 +696,7 @@ class TripSelectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 9),
-    color: Colors.white,
+    color: SoloColors.surface,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
     elevation: 1.5,
     child: Padding(
@@ -750,11 +751,7 @@ class TripSelectionCard extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.location_on,
-                          size: 14,
-                          color: tripGreen,
-                        ),
+                        Icon(Icons.location_on, size: 14, color: tripGreen),
                         const SizedBox(width: 3),
                         Expanded(
                           child: Text(
@@ -814,7 +811,7 @@ class TripSelectionCard extends StatelessWidget {
                           onPressed: onView,
                           style: OutlinedButton.styleFrom(
                             foregroundColor: tripGreen,
-                            side: const BorderSide(color: tripGreen),
+                            side: BorderSide(color: tripGreen),
                             padding: const EdgeInsets.symmetric(horizontal: 9),
                             minimumSize: const Size(0, 31),
                             visualDensity: VisualDensity.compact,

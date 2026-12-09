@@ -180,7 +180,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const SizedBox(height: 10),
-                            const SizedBox(height: 42, child: _SoloMateBrand()),
+                            const SizedBox(
+                              height: 110,
+                              child: _SoloMateBrand(),
+                            ),
                             const SizedBox(height: 7),
                             SizedBox(
                               height: heroHeight,
@@ -484,7 +487,7 @@ class _SoloMateBrand extends StatelessWidget {
       child: Image.asset(
         'assets/branding/logo/solomate_logo_transparent.png',
         width: 220,
-        height: 43,
+        height: 110,
         fit: BoxFit.contain,
         semanticLabel: 'SoloMate',
         errorBuilder: (context, error, stackTrace) => const Text(

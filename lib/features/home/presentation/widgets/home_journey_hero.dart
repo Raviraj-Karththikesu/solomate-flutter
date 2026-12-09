@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Premium landscape illustration; no third-party media call or unapproved asset.
 final class HomeJourneyHero extends StatelessWidget {
@@ -14,13 +15,13 @@ final class HomeJourneyHero extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 232),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
                 SoloPalette.darkForest,
-                SoloPalette.forest,
+                SoloColors.brand,
                 SoloPalette.emerald,
               ],
             ),
@@ -114,7 +115,7 @@ final class _MountainLandscapePainter extends CustomPainter {
       ..close();
     canvas.drawPath(
       far,
-      Paint()..color = SoloPalette.sage.withValues(alpha: 0.10),
+      Paint()..color = SoloColors.surfaceMuted.withValues(alpha: 0.10),
     );
 
     final near = Path()

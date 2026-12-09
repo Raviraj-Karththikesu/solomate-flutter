@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../shared/widgets/solo_logo_badge.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../../shared/state/loadable.dart';
@@ -9,6 +12,7 @@ import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_detail_screen.dart';
 import 'trip_ui.dart';
 import 'trip_wizard_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// TP-12: saved trip library. Uses the existing authenticated repository.
 final class TripsTab extends StatefulWidget {
@@ -154,13 +158,13 @@ final class _TripsTabState extends State<TripsTab> {
 
   @override
   Widget build(BuildContext context) => Theme(
-    data: tripPlanningTheme(),
+    data: tripPlanningTheme(context),
     child: Scaffold(
       appBar: AppBar(
         title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.terrain, size: 25),
+            SoloLogoBadge(),
             SizedBox(width: 7),
             Flexible(
               child: Text(
@@ -207,7 +211,7 @@ final class _TripsTabState extends State<TripsTab> {
                           padding: const EdgeInsets.fromLTRB(20, 24, 20, 18),
                           child: Column(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.luggage_outlined,
                                 size: 46,
                                 color: tripGreen,
@@ -272,7 +276,7 @@ final class _TripsTabState extends State<TripsTab> {
         Image.asset(
           TripHero.imageFor(null),
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
@@ -332,7 +336,7 @@ final class _TripsTabState extends State<TripsTab> {
     if (!tabs.any((t) => t.$1 == _status))
       tabs.add((_status, _status, Icons.filter_list));
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: tripCream,
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -350,7 +354,7 @@ final class _TripsTabState extends State<TripsTab> {
                   decoration: InputDecoration(
                     hintText: 'Search your trips...',
                     isDense: true,
-                    prefixIcon: const Icon(Icons.search, color: tripGreen),
+                    prefixIcon: Icon(Icons.search, color: tripGreen),
                     suffixIcon: _query.text.isEmpty
                         ? null
                         : IconButton(
@@ -359,7 +363,7 @@ final class _TripsTabState extends State<TripsTab> {
                             icon: const Icon(Icons.close),
                           ),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: SoloColors.surface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(28),
                     ),
@@ -484,7 +488,7 @@ final class _TripsTabState extends State<TripsTab> {
     return Card(
       margin: EdgeInsets.zero,
       elevation: 2,
-      color: Colors.white,
+      color: SoloColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -587,9 +591,9 @@ final class _TripsTabState extends State<TripsTab> {
                                 onPressed: () => _open(trip),
                                 visualDensity: VisualDensity.compact,
                                 padding: EdgeInsets.zero,
-                                icon: const CircleAvatar(
+                                icon: CircleAvatar(
                                   radius: 15,
-                                  backgroundColor: Color(0xFFE5F5DF),
+                                  backgroundColor: SoloColors.surfaceMuted,
                                   child: Icon(
                                     Icons.chevron_right,
                                     size: 23,
@@ -704,7 +708,7 @@ class _HillsPainter extends CustomPainter {
     canvas.drawRect(
       Rect.fromLTWH(0, h * .65, w, h * .35),
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [Color(0x00FAF8F1), tripCream],

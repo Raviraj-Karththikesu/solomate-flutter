@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/solo_colors.dart';
+
 class EmergencyServiceDetailsScreen extends StatelessWidget {
   const EmergencyServiceDetailsScreen({
     super.key,
@@ -17,7 +19,7 @@ class EmergencyServiceDetailsScreen extends StatelessWidget {
   final IconData icon;
   final String description;
 
-  static const forest = Color(0xFF06452D);
+  static Color get forest => SoloColors.brand;
 
   void _notice(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -27,7 +29,7 @@ class EmergencyServiceDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F3),
+      backgroundColor: SoloColors.background,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 500),
@@ -101,7 +103,7 @@ class EmergencyServiceDetailsScreen extends StatelessWidget {
                                       child: Text(
                                         title,
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 23,
                                           fontWeight: FontWeight.w900,
                                           color: forest,
@@ -117,7 +119,7 @@ class EmergencyServiceDetailsScreen extends StatelessWidget {
                                     color: const Color(0xFFE1F3D4),
                                     borderRadius: BorderRadius.circular(24),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'Official Hotline (Sri Lanka)',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
@@ -201,7 +203,7 @@ class EmergencyServiceDetailsScreen extends StatelessWidget {
                                     color: const Color(0xFFEAF4E2),
                                     borderRadius: BorderRadius.circular(18),
                                   ),
-                                  child: const Column(
+                                  child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [

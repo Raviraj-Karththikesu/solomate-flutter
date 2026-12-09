@@ -15,6 +15,7 @@ import '../../domain/entities/home_dashboard.dart';
 import '../view_models/home_dashboard_view_model.dart';
 import '../widgets/destination_widgets.dart';
 import '../widgets/home_trip_cover.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 enum SearchScope { all, places, districts }
 
@@ -261,7 +262,7 @@ final class _Hero extends StatelessWidget {
             alignment: Alignment.topCenter,
             excludeFromSemantics: true,
             errorBuilder: (context, error, stack) =>
-                const ColoredBox(color: Color(0xFF073F2C)),
+                ColoredBox(color: SoloColors.brand),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -575,7 +576,7 @@ final class _SearchBar extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFF073F2C),
+              color: SoloColors.brand,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(

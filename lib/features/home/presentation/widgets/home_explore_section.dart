@@ -6,6 +6,7 @@ import '../../../../shared/state/loadable.dart';
 import '../../../profile_settings/infrastructure/repositories/profile_collections_api_repository.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../../trip_planning/infrastructure/trip_planning_api_repository.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// HOME-J06 / HOME-J07: browse places by district and save the ones you like.
 /// Only catalogue data from the server is shown; missing details are labelled
@@ -161,7 +162,7 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
           style: textTheme.titleLarge?.copyWith(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: SoloPalette.darkForest,
+            color: SoloColors.text,
           ),
         ),
         const SizedBox(height: SoloSpacing.sm),
@@ -174,7 +175,7 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
                 _districts.failure != null
                     ? 'Places are not available right now.'
                     : 'Loading places...',
-                style: const TextStyle(color: SoloPalette.mutedText),
+                style: TextStyle(color: SoloColors.textMuted),
               );
             }
 
@@ -211,14 +212,14 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
                     _places!.failure != null
                         ? 'Could not load places.'
                         : 'Loading...',
-                    style: const TextStyle(color: SoloPalette.mutedText),
+                    style: TextStyle(color: SoloColors.textMuted),
                   ),
                 );
               }
               if (places.isEmpty) {
-                return const Text(
+                return Text(
                   'No places listed for this district yet.',
-                  style: TextStyle(color: SoloPalette.mutedText),
+                  style: TextStyle(color: SoloColors.textMuted),
                 );
               }
 
@@ -248,7 +249,7 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
                                 : Icons.favorite_border,
                             color: _saved.contains(place.attractionId)
                                 ? SoloPalette.danger
-                                : SoloPalette.forest,
+                                : SoloColors.brand,
                           ),
                           onPressed: () => _toggle(place),
                         ),

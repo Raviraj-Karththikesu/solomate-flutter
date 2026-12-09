@@ -1,3 +1,5 @@
+import '../../core/theme/solo_colors.dart';
+
 import 'package:flutter/material.dart';
 
 import 'pack_store.dart';
@@ -53,7 +55,7 @@ class PackFeatureCard extends StatelessWidget {
                       color: gold,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text(
+                    child: Text(
                       'NEW',
                       style: TextStyle(
                         fontSize: 11,
@@ -201,10 +203,10 @@ class PackDashboard extends StatelessWidget {
                     ),
                     Text(
                       '${(ratio * 100).round()}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: forest,
+                        color: SoloColors.isDark ? emerald : forest,
                       ),
                     ),
                   ],

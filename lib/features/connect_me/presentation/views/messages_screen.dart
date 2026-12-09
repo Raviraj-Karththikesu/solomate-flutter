@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+import '../../../../core/theme/solo_colors.dart';
 
-const _forest = Color(0xFF075C36);
-const _ink = Color(0xFF17221C);
-const _muted = Color(0xFF667781);
-const _background = Color(0xFFFAFAF8);
+Color get _forest => SoloColors.brand;
+Color get _ink => SoloColors.text;
+Color get _muted => SoloColors.textMuted;
+Color get _background => SoloColors.background;
 
 class MessageChatItem {
   const MessageChatItem({
@@ -193,7 +194,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Widget _header() {
     return ColoredBox(
-      color: Colors.white,
+      color: SoloColors.surface,
       child: Column(
         children: [
           const SizedBox(height: 10),
@@ -214,7 +215,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               ? '${_selectedChats.length}'
                               : '${_selectedChats.length} selected')
                         : 'Messages',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _ink,
                       fontSize: 26,
                       fontWeight: FontWeight.w700,
@@ -245,7 +246,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     PopupMenuButton<String>(
                       tooltip: 'More actions',
                       color: Colors.white,
-                      icon: const Icon(Icons.more_vert, color: _forest),
+                      icon: Icon(Icons.more_vert, color: _forest),
                       onSelected: _runChatAction,
                       itemBuilder: (context) => const [
                         PopupMenuItem(
@@ -288,7 +289,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   PopupMenuButton<String>(
                     tooltip: 'More options',
                     color: Colors.white,
-                    icon: const Icon(Icons.more_vert, color: _forest),
+                    icon: Icon(Icons.more_vert, color: _forest),
                     onSelected: _handleMenu,
                     itemBuilder: (context) => [
                       const PopupMenuItem(
@@ -341,7 +342,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Search chats',
-                  prefixIcon: const Icon(Icons.search, color: _forest),
+                  prefixIcon: Icon(Icons.search, color: _forest),
                   filled: true,
                   fillColor: const Color(0xFFF3F5F1),
                   border: OutlineInputBorder(
@@ -358,9 +359,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _tabBar() {
-    const activeGreen = Color(0xFF075C36);
-    const inactiveGreen = Color(0xFFE9EFE5);
-    const badgeGreen = Color(0xFF16854C);
+    final activeGreen = SoloColors.brand;
+    final inactiveGreen = SoloColors.surfaceMuted;
+    const badgeGreen = Color(0xFF159447);
 
     const labels = ['Chats', 'My Connections', 'Requests'];
 
@@ -454,7 +455,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       previewImage: chat.id == null && chat.photo.startsWith('assets/')
           ? AssetImage(chat.photo)
           : null,
-      child: const Icon(Icons.person, color: _forest, size: 30),
+      child: Icon(Icons.person, color: _forest, size: 30),
     );
   }
 
@@ -466,7 +467,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             chat.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: _ink,
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -539,7 +540,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 children: [
                   Text(
                     chat.time,
-                    style: const TextStyle(color: _muted, fontSize: 12),
+                    style: TextStyle(color: _muted, fontSize: 12),
                   ),
                   const SizedBox(height: 9),
                   if (chat.unreadCount > 0)
@@ -562,13 +563,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       ),
                     ),
                   if (chat.isMuted)
-                    const Icon(
+                    Icon(
                       Icons.notifications_off_outlined,
                       size: 20,
                       color: _muted,
                     ),
                   if (chat.isPinned)
-                    const Icon(Icons.push_pin, size: 18, color: _muted),
+                    Icon(Icons.push_pin, size: 18, color: _muted),
                 ],
               ),
             ],
@@ -589,7 +590,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             const SizedBox(height: 16),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 color: _ink,
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -599,7 +600,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _muted, fontSize: 14),
+              style: TextStyle(color: _muted, fontSize: 14),
             ),
           ],
         ),
@@ -654,7 +655,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
           Flexible(
             child: Text(
               interest,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 color: _ink,
                 fontWeight: FontWeight.w500,
@@ -671,7 +672,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final interests = person.interests ?? const <String>[];
 
     return Card(
-      color: Colors.white,
+      color: SoloColors.surface,
       elevation: 1,
       shadowColor: const Color(0x18000000),
       margin: EdgeInsets.zero,
@@ -696,7 +697,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       const SizedBox(height: 5),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.person_outline_rounded,
                             size: 14,
                             color: _muted,
@@ -707,7 +708,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               subtitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: _muted,
                                 fontSize: 13,
                               ),
@@ -750,7 +751,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 PopupMenuButton<String>(
                   color: Colors.white,
                   tooltip: 'Connection options',
-                  icon: const Icon(Icons.more_vert, size: 21, color: _forest),
+                  icon: Icon(Icons.more_vert, size: 21, color: _forest),
                   onSelected: (value) {
                     if (value == 'profile') {
                       widget.onOpenProfile?.call(person);
@@ -809,7 +810,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             padding: const EdgeInsets.fromLTRB(3, 6, 3, 7),
             child: Text(
               'My Connections (${connections.length})',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 color: _ink,
                 fontWeight: FontWeight.w700,
@@ -904,7 +905,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final open = received ? widget.onOpenReceived : widget.onOpenSent;
 
     return Card(
-      color: Colors.white,
+      color: SoloColors.surface,
       elevation: 1,
       shadowColor: const Color(0x18000000),
       margin: EdgeInsets.zero,
@@ -930,14 +931,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         subtitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: _muted),
+                        style: TextStyle(fontSize: 13, color: _muted),
                       ),
                     ],
                     const SizedBox(height: 7),
                     if (received && interests.isNotEmpty)
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.groups_outlined,
                             size: 15,
                             color: _forest,
@@ -948,7 +949,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               interests.take(2).join(' · '),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: _forest,
                                 fontWeight: FontWeight.w600,
@@ -960,7 +961,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     else
                       Text(
                         received ? 'Connection request' : 'Awaiting response',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _muted,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -1028,7 +1029,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               received ? 'Connection Requests' : 'Sent Requests',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 20,
                 color: _ink,
                 fontWeight: FontWeight.w700,

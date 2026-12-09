@@ -8,6 +8,7 @@ import 'views/messages_screen.dart';
 import 'views/request_received_screen.dart';
 import 'views/request_sent_screen.dart';
 import 'views/traveler_details_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// Messages, My Connections and Requests on live data. Every list comes from
 /// the backend through [ConnectMeController]; accepting, declining, cancelling
@@ -301,8 +302,8 @@ Future<bool> _confirm(BuildContext context, String title, String body) async {
   return result == true;
 }
 
-const _forest = Color(0xFF073F2C);
-const _cream = Color(0xFFFAF8F1);
+Color get _forest => SoloColors.brand;
+Color get _cream => SoloColors.background;
 
 Widget _empty(IconData icon, String title, String message) => Center(
   child: Padding(
@@ -314,7 +315,7 @@ Widget _empty(IconData icon, String title, String message) => Center(
         const SizedBox(height: 16),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: _forest,
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -375,7 +376,7 @@ final class ConnectMeArchivedPage extends StatelessWidget {
                         travelerId: chat.travelerId,
                         radius: 20,
                         backgroundColor: const Color(0xFFE5EDE1),
-                        child: const Icon(Icons.person, color: _forest),
+                        child: Icon(Icons.person, color: _forest),
                       ),
                       title: Text(chat.fullName),
                       subtitle: Text(
@@ -451,8 +452,8 @@ final class ConnectMeBlockedPage extends StatelessWidget {
                     final person = blocked[index];
 
                     return ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFFE5EDE1),
+                      leading: CircleAvatar(
+                        backgroundColor: SoloColors.surfaceMuted,
                         child: Icon(Icons.person_off_outlined, color: _forest),
                       ),
                       title: Text(person.fullName),

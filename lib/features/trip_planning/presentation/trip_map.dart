@@ -544,7 +544,7 @@ final class TripMapScreen extends StatelessWidget {
     final numbers = {for (var i = 0; i < stops.length; i++) stops[i]: i + 1};
 
     return Theme(
-      data: tripPlanningTheme(),
+      data: tripPlanningTheme(context),
       child: Scaffold(
         appBar: AppBar(title: Text(title)),
         body: Stack(

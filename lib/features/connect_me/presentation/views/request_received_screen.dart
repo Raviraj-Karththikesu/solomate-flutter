@@ -6,16 +6,17 @@ import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'request_confirmed_screen.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class RequestReceivedScreen extends StatelessWidget {
   const RequestReceivedScreen({super.key, required this.traveler});
 
   final TravelerCardData traveler;
 
-  static const forest = Color(0xFF073F2C);
-  static const cream = Color(0xFFFAF8F1);
+  static Color get forest => SoloColors.brand;
+  static Color get cream => SoloColors.background;
   static const green = Color(0xFF159447);
-  static const sage = Color(0xFFE8F3E7);
+  static Color get sage => SoloColors.surfaceMuted;
 
   ImageProvider? get travelerPhoto {
     final photo = traveler.photoUrl;
@@ -64,7 +65,7 @@ class RequestReceivedScreen extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             color: forest,
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -75,7 +76,7 @@ class RequestReceivedScreen extends StatelessWidget {
   }
 
   BoxDecoration get cardDecoration => BoxDecoration(
-    color: Colors.white,
+    color: SoloColors.surface,
     borderRadius: BorderRadius.circular(21),
     border: Border.all(color: const Color(0xFFE8E9DF)),
     boxShadow: [
@@ -98,11 +99,11 @@ class RequestReceivedScreen extends StatelessWidget {
             left: 17,
             child: Container(
               padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: SoloColors.surface,
                 shape: BoxShape.circle,
               ),
-              child: const ProfilePhotoAvatar(
+              child: ProfilePhotoAvatar(
                 own: true,
                 radius: 48,
                 backgroundColor: sage,
@@ -114,8 +115,8 @@ class RequestReceivedScreen extends StatelessWidget {
             right: 17,
             child: Container(
               padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: SoloColors.surface,
                 shape: BoxShape.circle,
               ),
               child: ProfilePhotoAvatar(
@@ -123,7 +124,7 @@ class RequestReceivedScreen extends StatelessWidget {
                 radius: 48,
                 backgroundColor: sage,
                 previewImage: travelerPhoto,
-                child: const Icon(
+                child: Icon(
                   Icons.person_rounded,
                   color: forest,
                   size: 52,
@@ -135,13 +136,13 @@ class RequestReceivedScreen extends StatelessWidget {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
                   Color(0xFF65B919),
                   Color(0xFF159447),
-                  Color(0xFF073F2C),
+                  SoloColors.brand,
                 ],
               ),
               shape: BoxShape.circle,
@@ -256,7 +257,7 @@ class RequestReceivedScreen extends StatelessWidget {
                         Flexible(
                           child: Text(
                             traveler.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: forest,
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -277,7 +278,7 @@ class RequestReceivedScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '$countryFlag ${traveler.subtitle}',
-                      style: const TextStyle(color: forest, fontSize: 12),
+                      style: TextStyle(color: forest, fontSize: 12),
                     ),
                     if (traveler.rating != null) ...[
                       const SizedBox(height: 4),
@@ -293,7 +294,7 @@ class RequestReceivedScreen extends StatelessWidget {
                             child: Text(
                               '${traveler.rating!.toStringAsFixed(1)}'
                               '${traveler.reviewCount == null ? '' : ' (${traveler.reviewCount})'}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: forest,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
@@ -331,7 +332,7 @@ class RequestReceivedScreen extends StatelessWidget {
                 Text(
                   traveler.tripLabel!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: forest,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -341,7 +342,7 @@ class RequestReceivedScreen extends StatelessWidget {
                   Text(
                     '${traveler.tripMatchPercentage}% match',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: forest,
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -431,7 +432,7 @@ class RequestReceivedScreen extends StatelessWidget {
               const SizedBox(width: 7),
               Text(
                 interest,
-                style: const TextStyle(
+                style: TextStyle(
                   color: forest,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -450,10 +451,10 @@ class RequestReceivedScreen extends StatelessWidget {
         Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF4A9F08), Color(0xFF08752D), Color(0xFF073F2C)],
+              colors: [Color(0xFF4A9F08), Color(0xFF08752D), SoloColors.brand],
             ),
             borderRadius: BorderRadius.circular(30),
             boxShadow: [
@@ -632,7 +633,7 @@ class RequestReceivedScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Center(
+                              Center(
                                 child: Text(
                                   'Connection Request Received!',
                                   textAlign: TextAlign.center,

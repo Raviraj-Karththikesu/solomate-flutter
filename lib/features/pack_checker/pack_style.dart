@@ -3,21 +3,24 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/solo_colors.dart';
+import '../../core/theme/solo_palette.dart';
 import 'pack_models.dart';
 
-const forest = Color(0xff064e3b),
-    emerald = Color(0xff10b981),
-    teal = Color(0xff005b50),
+// Home palette, light/dark aware (see SoloColors).
+Color get forest => SoloColors.brand;
+Color get paper => SoloColors.background;
+Color get ink => SoloColors.text;
+const emerald = SoloPalette.emerald,
+    teal = SoloPalette.emerald,
     gold = Color(0xffffc107),
-    paper = Color(0xfff8faf7),
-    ink = Color(0xff172b26),
     blue = Color(0xff2196f3),
     purple = Color(0xff8b5cf6),
     orange = Color(0xfff59e0b),
     red = Color(0xffe5484d);
 const heroImage = 'assets/images/home/dest_ella.jpg';
 const stayImage = 'assets/pack_checker/ella_guesthouse.jpg';
-const palette = [
+List<Color> get palette => [
   forest,
   blue,
   purple,
@@ -61,28 +64,29 @@ String timeOf(BuildContext c, DateTime t) =>
     TimeOfDay.fromDateTime(t).format(c);
 String stamp(BuildContext c, DateTime t) =>
     '${shortDate(c, t)} · ${timeOf(c, t)}';
-Color tint(Color c) => Color.alphaBlend(c.withValues(alpha: .11), Colors.white);
+Color tint(Color c) =>
+    Color.alphaBlend(c.withValues(alpha: .14), SoloColors.surface);
 
 class PackBox extends StatelessWidget {
   const PackBox(
     this.child, {
     super.key,
     this.padding = 16,
-    this.color = Colors.white,
+    this.color,
     this.border,
   });
   final Widget child;
   final double padding;
-  final Color color;
+  final Color? color;
   final Color? border;
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: EdgeInsets.all(padding),
     decoration: BoxDecoration(
-      color: color,
+      color: color ?? SoloColors.surface,
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: border ?? const Color(0xffdce6df)),
+      border: Border.all(color: border ?? SoloColors.border),
       boxShadow: const [
         BoxShadow(
           color: Color(0x09064e3b),
@@ -103,11 +107,7 @@ class PackHeading extends StatelessWidget {
     padding: const EdgeInsets.only(top: 18, bottom: 9),
     child: Text(
       text,
-      style: const TextStyle(
-        color: ink,
-        fontWeight: FontWeight.w800,
-        fontSize: 19,
-      ),
+      style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 19),
     ),
   );
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../view_models/profile_collections_view_model.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 final class TravelInterestsView extends StatefulWidget {
   const TravelInterestsView({super.key, required this.viewModel});
@@ -82,17 +82,17 @@ final class _TravelInterestsViewState extends State<TravelInterestsView> {
           return ListView(
             padding: const EdgeInsets.all(SoloSpacing.md),
             children: [
-              const Text(
+              Text(
                 'Your saved interests',
                 style: TextStyle(
-                  color: SoloPalette.darkForest,
+                  color: SoloColors.text,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: SoloSpacing.sm),
-              const Text(
+              Text(
                 'You can remove existing interests here. Adding new interests will be available when the approved interests catalogue is connected.',
-                style: TextStyle(color: SoloPalette.mutedText),
+                style: TextStyle(color: SoloColors.textMuted),
               ),
               const SizedBox(height: SoloSpacing.md),
               if (vm.interests.isEmpty)

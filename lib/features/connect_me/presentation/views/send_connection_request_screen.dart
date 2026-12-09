@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/traveler_card.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class SendConnectionRequestScreen extends StatelessWidget {
   const SendConnectionRequestScreen({super.key, required this.traveler});
@@ -9,8 +10,8 @@ class SendConnectionRequestScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const forest = Color(0xFF073F2C);
-    const cream = Color(0xFFFAF8F1);
+    final forest = SoloColors.brand;
+    final cream = SoloColors.background;
 
     final photo = traveler.photoUrl;
 
@@ -29,30 +30,26 @@ class SendConnectionRequestScreen extends StatelessWidget {
               const Spacer(),
               CircleAvatar(
                 radius: 52,
-                backgroundColor: const Color(0xFFE8F3E7),
+                backgroundColor: SoloColors.surfaceMuted,
                 foregroundImage: photo == null || photo.isEmpty
                     ? null
                     : photo.startsWith('assets/')
                     ? AssetImage(photo) as ImageProvider
                     : NetworkImage(photo),
-                child: const Icon(
-                  Icons.person_outline,
-                  size: 50,
-                  color: forest,
-                ),
+                child: Icon(Icons.person_outline, size: 50, color: forest),
               ),
               const SizedBox(height: 20),
               Text(
                 traveler.name,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: forest,
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Send a connection request?',
                 textAlign: TextAlign.center,
                 style: TextStyle(

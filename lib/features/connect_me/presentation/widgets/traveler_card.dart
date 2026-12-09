@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class TravelerCard extends StatelessWidget {
   const TravelerCard({
@@ -46,14 +47,14 @@ class TravelerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF075C2C);
-    const dark = Color(0xFF103D2C);
+    final green = SoloColors.brand;
+    final dark = SoloColors.brand;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFEFB),
+        color: SoloColors.background,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: const Color(0xFFEDE8DD)),
         boxShadow: [
@@ -78,7 +79,7 @@ class TravelerCard extends StatelessWidget {
                 : photoUrl!.startsWith('assets/')
                 ? AssetImage(photoUrl!) as ImageProvider
                 : NetworkImage(photoUrl!),
-            child: const Icon(Icons.person_outline, color: dark, size: 28),
+            child: Icon(Icons.person_outline, color: dark, size: 28),
           );
 
           final details = Column(
@@ -123,7 +124,7 @@ class TravelerCard extends StatelessWidget {
                       style: TextStyle(fontSize: 14),
                     )
                   else
-                    const Icon(Icons.public, size: 14, color: dark),
+                    Icon(Icons.public, size: 14, color: dark),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -151,7 +152,7 @@ class TravelerCard extends StatelessWidget {
                     const SizedBox(width: 2),
                     Text(
                       rating!.toStringAsFixed(1),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: dark,

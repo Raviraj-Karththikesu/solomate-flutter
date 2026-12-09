@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_failure.dart';
 import '../../core/theme/solo_palette.dart';
 import '../../core/theme/solo_tokens.dart';
+import '../../core/theme/solo_colors.dart';
 
 /// Shared primary and secondary action button.
 ///
@@ -100,7 +101,7 @@ final class SoloEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SoloFeedback(
       icon: Icons.inbox_outlined,
-      iconColor: SoloPalette.mutedText,
+      iconColor: SoloColors.textMuted,
       title: title,
       message: message,
       actionLabel: actionLabel,

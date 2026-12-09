@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../trip_planning/presentation/place_detail_screen.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../view_models/home_dashboard_view_model.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Only mounted Home cards load photos. No per-poll photo fetching or storage.
 final class HomeTripCoverView extends StatefulWidget {
@@ -29,7 +30,7 @@ final class _HomeTripCoverViewState extends State<HomeTripCoverView> {
     color: const Color(0xFFE0F1E9),
     child: Center(child: loading
       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-      : const Icon(Icons.landscape_outlined, color: Color(0xFF00695C), size: 30)),
+      : Icon(Icons.landscape_outlined, color: SoloColors.brand, size: 30)),
   );
 
   Widget _frame(Widget child) => ClipRRect(

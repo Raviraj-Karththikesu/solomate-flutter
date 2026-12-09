@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../view_models/help_me_home_view_model.dart';
 import '../widgets/help_me_home_header.dart';
 import 'emergency_service_details_screen.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class HelpMeHomeScreen extends StatefulWidget {
   const HelpMeHomeScreen({super.key, this.onPreviewSearch});
@@ -14,8 +15,8 @@ class HelpMeHomeScreen extends StatefulWidget {
 }
 
 class _HelpMeHomeScreenState extends State<HelpMeHomeScreen> {
-  static const forest = Color(0xFF073F2C);
-  static const background = Color(0xFFF3F6F3);
+  static Color get forest => SoloColors.brand;
+  static Color get background => SoloColors.background;
 
   final _model = HelpMeHomeViewModel();
 
@@ -54,7 +55,7 @@ class _HelpMeHomeScreenState extends State<HelpMeHomeScreen> {
 
   BoxDecoration _panel() {
     return BoxDecoration(
-      color: Colors.white,
+      color: SoloColors.surface,
       borderRadius: BorderRadius.circular(20),
       boxShadow: const [
         BoxShadow(
@@ -168,7 +169,7 @@ class _HelpMeHomeScreenState extends State<HelpMeHomeScreen> {
       decoration: _panel(),
       child: Column(
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.emergency, color: Colors.red, size: 25),
               SizedBox(width: 7),
@@ -336,7 +337,7 @@ class _HelpMeHomeScreenState extends State<HelpMeHomeScreen> {
                       ),
                     ),
                   ),
-                  const Positioned(
+                  Positioned(
                     left: 9,
                     top: 8,
                     width: 155,
@@ -393,7 +394,7 @@ class _HelpMeHomeScreenState extends State<HelpMeHomeScreen> {
               activeThumbColor: Colors.white,
               activeTrackColor: const Color(0xFF08B725),
               onChanged: _model.updateShareLocation,
-              secondary: const Icon(
+              secondary: Icon(
                 Icons.location_on_outlined,
                 color: forest,
                 size: 26,

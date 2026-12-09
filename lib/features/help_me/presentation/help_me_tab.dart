@@ -18,6 +18,7 @@ import 'widgets/help_live_session.dart';
 import 'widgets/help_location_picker.dart';
 import '../infrastructure/device_location.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
+import '../../../core/theme/solo_colors.dart';
 
 // Display backend timestamps in the device's local time.
 String _formatHelpClock(DateTime value) {
@@ -503,7 +504,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F3E7),
+                  color: SoloColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
@@ -538,8 +539,8 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                   leading: ProfilePhotoAvatar(
                     travelerId: assignment.helperUserId,
                     radius: 25,
-                    backgroundColor: SoloPalette.sage,
-                    child: const Icon(Icons.person, color: SoloPalette.forest),
+                    backgroundColor: SoloColors.surfaceMuted,
+                    child: Icon(Icons.person, color: SoloColors.brand),
                   ),
                   title: Text(
                     assignment.helperName.isEmpty
@@ -573,7 +574,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
               children: [
                 Align(alignment: Alignment.centerLeft, child: Text(request.details)),
                 if (request.locationLabel != null)
-                  Align(alignment: Alignment.centerLeft, child: Text(request.locationLabel!, style: const TextStyle(color: SoloPalette.mutedText))),
+                  Align(alignment: Alignment.centerLeft, child: Text(request.locationLabel!, style: TextStyle(color: SoloColors.textMuted))),
               ],
             ),
             if (request.status == HelpStatus.arrived) ...[
@@ -581,7 +582,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F3E7),
+                  color: SoloColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Text(
@@ -1002,9 +1003,9 @@ final class _HelperViewState extends State<_HelperView>
             Row(children: [const Icon(Icons.location_on_outlined, size: 18), const SizedBox(width: 6), Expanded(child: Text(offer.locationLabel?.startsWith('Near ') == true ? offer.locationLabel! : 'Near ${offer.locationLabel ?? 'an approximate area'}'))]),
             Text(
               'Offer expires ${_formatHelpClock(offer.expiresAt)}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: SoloPalette.mutedText,
+                color: SoloColors.textMuted,
               ),
             ),
             const SizedBox(height: SoloSpacing.sm),
@@ -1061,7 +1062,7 @@ final class _HelperViewState extends State<_HelperView>
     return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Icon(assignment.status == 3 ? Icons.check_circle_outline : Icons.volunteer_activism_outlined,
-          size: 52, color: SoloPalette.forest),
+          size: 52, color: SoloColors.brand),
         const SizedBox(height: 12),
         Text(assignment.status == 3 ? 'You have arrived' : 'Help request accepted', textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall),
@@ -1098,7 +1099,7 @@ final class _Quiet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: SoloSpacing.xs),
-    child: Text(text, style: const TextStyle(color: SoloPalette.mutedText)),
+    child: Text(text, style: TextStyle(color: SoloColors.textMuted)),
   );
 }
 
@@ -1121,7 +1122,7 @@ final class _RequestOutcomeState extends State<_RequestOutcome> {
     return Card(child: Padding(padding: const EdgeInsets.all(24), child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Icon(completed ? Icons.check_circle_outline : Icons.info_outline, size: 64,
-          color: completed ? SoloPalette.forest : SoloPalette.warning),
+          color: completed ? SoloColors.brand : SoloPalette.warning),
         const SizedBox(height: 16),
         Text(completed ? 'Help completed!' : HelpStatus.label(widget.request.status),
           textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
@@ -1131,7 +1132,7 @@ final class _RequestOutcomeState extends State<_RequestOutcome> {
           const SizedBox(height: 18),
           ListTile(contentPadding: EdgeInsets.zero,
             leading: ProfilePhotoAvatar(travelerId: assignment.helperUserId, radius: 24,
-              backgroundColor: SoloPalette.sage, child: const Icon(Icons.person, color: SoloPalette.forest)),
+              backgroundColor: SoloColors.surfaceMuted, child: Icon(Icons.person, color: SoloColors.brand)),
             title: Text(assignment.helperName.isEmpty ? 'Your helper' : assignment.helperName),
             subtitle: Text(categoryLabel(widget.request.categoryCode))),
         ],
@@ -1140,8 +1141,8 @@ final class _RequestOutcomeState extends State<_RequestOutcome> {
           FutureBuilder<bool>(future: _rated, builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
             if (snapshot.hasError) return OutlinedButton.icon(onPressed: () => setState(() { _rated = widget.repository.hasFeedback(widget.request.requestId); }), icon: const Icon(Icons.refresh), label: const Text('Retry feedback status'));
-            if (snapshot.data == true) return const ListTile(contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.check_circle, color: SoloPalette.forest), title: Text('Feedback submitted'), subtitle: Text('Thank you for rating your helper.'));
+            if (snapshot.data == true) return ListTile(contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.check_circle, color: SoloColors.brand), title: Text('Feedback submitted'), subtitle: Text('Thank you for rating your helper.'));
             return SoloButton(label: 'Rate your helper', onPressed: () async {
               final sent = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => _FeedbackPage(request: widget.request, repository: widget.repository)));
               if (!mounted) return;
@@ -1216,7 +1217,7 @@ final class _FeedbackPageState extends State<_FeedbackPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(_sent ? 'Thank you' : 'Rate your helper')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-      Icon(_sent ? Icons.check_circle_outline : Icons.star_outline, size: 64, color: SoloPalette.forest),
+      Icon(_sent ? Icons.check_circle_outline : Icons.star_outline, size: 64, color: SoloColors.brand),
       const SizedBox(height: 18),
       Text(_sent ? 'Feedback submitted!' : 'How was your experience?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),
@@ -1249,7 +1250,7 @@ final class _ReceivedRatingCard extends StatelessWidget {
     final when = DateTime.tryParse(row['completedAt']?.toString() ?? '')?.toLocal();
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
       crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Icon(Icons.check_circle_outline, color: SoloPalette.forest), const SizedBox(width: 8),
+        Row(children: [Icon(Icons.check_circle_outline, color: SoloColors.brand), const SizedBox(width: 8),
           Expanded(child: Text('${categoryLabel(row['categoryCode']?.toString() ?? 'Help')} completed', style: Theme.of(context).textTheme.titleMedium))]),
         if (when != null) Text(MaterialLocalizations.of(context).formatMediumDate(when)),
         const SizedBox(height: 8),
