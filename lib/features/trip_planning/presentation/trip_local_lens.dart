@@ -43,7 +43,12 @@ Future<List<LocalLensListing>> nearbyServices(
 
   final nearest = <String, LocalLensListing>{};
   for (final listing in pages.expand((items) => items)) {
-    if (listing.latitude == null || listing.longitude == null) continue;
+    // No distance means the server ignored the point (an older server).
+    if (listing.latitude == null ||
+        listing.longitude == null ||
+        listing.distanceKm == null) {
+      continue;
+    }
     final seen = nearest[listing.id];
     if (seen == null ||
         (listing.distanceKm ?? double.infinity) <

@@ -245,7 +245,13 @@ class _PlaceLocalLensSectionState extends State<PlaceLocalLensSection> {
                   attractionId: widget.attractionId,
                   pageSize: 10,
                 ))
-          .then((page) => page.items);
+          // A nearby result without a distance means the server ignored the
+          // point (an older server); show nothing rather than everything.
+          .then(
+            (page) => _nearby
+                ? page.items.where((l) => l.distanceKm != null).toList()
+                : page.items,
+          );
 
   @override
   Widget build(BuildContext context) {

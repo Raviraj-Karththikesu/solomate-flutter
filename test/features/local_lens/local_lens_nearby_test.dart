@@ -125,6 +125,18 @@ void main() {
     },
   );
 
+  test('an older server that ignores the point shows nothing', () async {
+    final transport = _Transport(
+      (_) => ApiResponse(
+        statusCode: 200,
+        body:
+            '{"items":[{"listingId":"x","title":"t","latitude":7.0,"longitude":80.0}],'
+            '"page":1,"pageSize":10,"total":1}',
+      ),
+    );
+    expect(await nearbyServices(_repo(transport), [_stop(7, 80)]), isEmpty);
+  });
+
   test('at most eight trip places are searched', () async {
     final transport = _Transport(
       (_) => ApiResponse(statusCode: 200, body: _page([])),
