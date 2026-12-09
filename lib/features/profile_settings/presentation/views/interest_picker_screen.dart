@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../../../shared/widgets/loadable_view.dart';

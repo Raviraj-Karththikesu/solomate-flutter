@@ -106,7 +106,9 @@ final class ProfileSettingsViewModel extends ChangeNotifier {
       notifyListeners();
     } on ApiFailure catch (failure) {
       if (_disposed) return;
-      _failure = failure;
+      // New accounts have no saved preferences until the first save; show
+      // the defaults instead of an error.
+      _failure = failure.statusCode == 404 ? null : failure;
       notifyListeners();
     } on Object {
       if (_disposed) return;
