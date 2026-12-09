@@ -298,6 +298,7 @@ final class AuthenticationApiRepository implements AuthenticationRepository {
     }
     return OtpChallenge(
       challengeId: id,
+      usesEmailLink: body['usesEmailLink'] == true,
       destinationMasked: masked is String ? masked : '',
       expiresAt: expires,
       resendAvailableAt: resend,

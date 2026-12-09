@@ -2,12 +2,14 @@
 final class OtpChallenge {
   const OtpChallenge({
     required this.challengeId,
+    this.usesEmailLink = false,
     required this.destinationMasked,
     required this.expiresAt,
     required this.resendAvailableAt,
   });
 
   final String challengeId;
+  final bool usesEmailLink;
 
   /// Masked email such as `t***@example.com`; empty for recovery, which
   /// never confirms whether an account exists.

@@ -13,6 +13,8 @@ android {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by the Google Navigation SDK.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     

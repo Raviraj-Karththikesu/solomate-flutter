@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
@@ -129,14 +130,12 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            CircleAvatar(
+            SoloAvatar(
+              name: profile.displayName,
+              photoUrl: profile.photoUrl,
               radius: 44,
               backgroundColor: SoloPalette.sage,
-              child: Text(
-                profile.displayName.substring(0, 1).toUpperCase(),
-                style: Theme.of(context).textTheme.headlineLarge
-                    ?.copyWith(color: SoloPalette.forest),
-              ),
+              foregroundColor: SoloPalette.forest,
             ),
             const SizedBox(height: SoloSpacing.md),
             Text(

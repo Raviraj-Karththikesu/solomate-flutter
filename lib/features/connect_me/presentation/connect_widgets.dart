@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/api_image.dart';
+
 /// A country flag emoji from an ISO code or a country name we know. Unknown
 /// values return an empty string rather than a guess.
 String flagFor(String? country) {
@@ -35,7 +37,15 @@ String flagFor(String? country) {
 /// Profile photos are not stored yet, so travelers get a coloured initial that
 /// is stable per name.
 final class TravelerAvatar extends StatelessWidget {
-  const TravelerAvatar({super.key, required this.name, this.radius = 26});
+  const TravelerAvatar({
+    super.key,
+    required this.name,
+    this.radius = 26,
+    this.userId,
+  });
+
+  /// When set, the traveler's profile photo is shown over the initial.
+  final String? userId;
 
   final String name;
   final double radius;
@@ -52,12 +62,18 @@ final class TravelerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = name.trim();
-    final color = _colors[trimmed.codeUnits.fold<int>(0, (a, b) => a + b) %
-        _colors.length];
+    final color =
+        _colors[trimmed.codeUnits.fold<int>(0, (a, b) => a + b) %
+            _colors.length];
+    final image = userId == null
+        ? null
+        : apiImage("/api/v1/users/$userId/photo");
 
     return CircleAvatar(
       radius: radius,
       backgroundColor: color,
+      foregroundImage: image,
+      onForegroundImageError: image == null ? null : (_, _) {},
       child: Text(
         trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase(),
         style: TextStyle(

@@ -7,6 +7,7 @@ import '../features/authentication/infrastructure/google_id_token_provider.dart'
 import '../features/authentication/application/use_cases/login_use_case.dart';
 import '../features/authentication/domain/entities/auth_flow_models.dart';
 import '../features/authentication/infrastructure/repositories/authentication_api_repository.dart';
+import '../shared/widgets/api_image.dart';
 import '../shared/services/solo_services.dart';
 import '../features/onboarding/presentation/onboarding_flow.dart';
 import '../features/authentication/presentation/views/login_screen.dart';
@@ -69,6 +70,7 @@ class _SoloAppState extends State<SoloApp> {
 
   @override
   Widget build(BuildContext context) {
+    ApiImageAuth.token = _services.session.accessTokenForRequest;
     return SoloServicesScope(
       services: _services,
       child: SoloSessionScope(
@@ -143,11 +145,59 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Widget emailLinkScreen(
+    BuildContext context,
+    _AuthFlowState flow, {
+    required bool recovery,
+  }) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Check your email')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(
+              recovery
+                  ? 'If your account is eligible, open the link in your latest SoloMate email and choose a new password.'
+                  : 'Open the link in your latest SoloMate email and select Verify email.',
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+              child: const Text('Return to login'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final result = await repository!.resendOtp(
+                  challengeId: flow.challenge!.challengeId,
+                );
+                if (!context.mounted) return;
+                if (result.value != null) flow.challenge = result.value;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      result.message ?? 'Check your email for the latest link.',
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Resend link'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // Email-verification OTP screen, used after registration and when an
   // unverified account tries to log in.
   Route<void> verifyEmailRoute(_AuthFlowState flow) {
     return MaterialPageRoute<void>(
       builder: (otpContext) {
+        if (flow.challenge?.usesEmailLink == true) {
+          return emailLinkScreen(otpContext, flow, recovery: false);
+        }
         return OtpScreen(
           destination: flow.challenge?.destinationMasked,
           resendAvailableAt: () => flow.challenge?.resendAvailableAt,
@@ -236,6 +286,13 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                 Navigator.of(forgotContext).push(
                   MaterialPageRoute<void>(
                     builder: (otpContext) {
+                      if (flow.challenge?.usesEmailLink == true) {
+                        return emailLinkScreen(
+                          otpContext,
+                          flow,
+                          recovery: true,
+                        );
+                      }
                       return OtpScreen(
                         onBack: () {
                           Navigator.of(otpContext).pop();

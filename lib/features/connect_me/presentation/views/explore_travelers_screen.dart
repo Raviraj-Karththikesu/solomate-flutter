@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../../shared/widgets/api_image.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../../../shared/widgets/profile_photo_avatar.dart';
@@ -109,7 +112,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                             ? null
                             : traveler.photoUrl!.startsWith('assets/')
                             ? AssetImage(traveler.photoUrl!)
-                            : NetworkImage(traveler.photoUrl!),
+                            : apiImage(traveler.photoUrl!),
                         child: const Icon(Icons.person_outline),
                       ),
                       title: Text(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 class TravelerCard extends StatelessWidget {
   const TravelerCard({
     super.key,
@@ -77,7 +79,7 @@ class TravelerCard extends StatelessWidget {
                 ? null
                 : photoUrl!.startsWith('assets/')
                 ? AssetImage(photoUrl!) as ImageProvider
-                : NetworkImage(photoUrl!),
+                : apiImage(photoUrl!),
             child: const Icon(Icons.person_outline, color: dark, size: 28),
           );
 

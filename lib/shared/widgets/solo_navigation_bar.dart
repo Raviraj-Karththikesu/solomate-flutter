@@ -26,7 +26,7 @@ final class SoloNavigationBar extends StatelessWidget {
       route: SoloRoutes.home,
       label: 'Home',
       icon: Icons.home_outlined,
-      selectedIcon: Icons.home,
+      selectedIcon: Icons.home_rounded,
     ),
     (
       route: SoloRoutes.explore,
@@ -37,14 +37,14 @@ final class SoloNavigationBar extends StatelessWidget {
     (
       route: SoloRoutes.connectMe,
       label: 'Connect Me',
-      icon: Icons.groups_outlined,
-      selectedIcon: Icons.groups,
+      icon: Icons.people_alt_outlined,
+      selectedIcon: Icons.people_alt,
     ),
     (
       route: SoloRoutes.tripPlanning,
       label: 'Trip Planning',
-      icon: Icons.event_note_outlined,
-      selectedIcon: Icons.event_note,
+      icon: Icons.map_outlined,
+      selectedIcon: Icons.map,
     ),
     (
       route: SoloRoutes.helpMe,
@@ -53,6 +53,8 @@ final class SoloNavigationBar extends StatelessWidget {
       selectedIcon: Icons.health_and_safety,
     ),
   ];
+
+  static const _brand = Color(0xFF00794B);
 
   @override
   Widget build(BuildContext context) {
@@ -69,60 +71,132 @@ final class SoloNavigationBar extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final bar = NavigationBar(
-      selectedIndex: selectedIndex,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: [
-        for (final item in destinations)
-          NavigationDestination(
-            icon: Icon(item.icon),
-            selectedIcon: Icon(item.selectedIcon),
-            label: item.label,
-          ),
-      ],
-      onDestinationSelected: (index) {
-        if (index < 0 || index >= destinations.length) {
-          return;
-        }
-
-        final target = destinations[index].route;
-
-        if (target != selectedRoute) {
-          onNavigate(target);
-        }
-      },
-    );
-
-    // Floating rounded bar with a lime pill behind the selected item (Home design).
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final active = dark ? theme.colorScheme.primary : _brand;
+    final inactive = dark
+        ? theme.colorScheme.onSurfaceVariant
+        : const Color(0xFF6B7A72);
+    final pill = dark
+        ? theme.colorScheme.primary.withValues(alpha: .18)
+        : const Color(0xFFE3F4EA);
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        child: Material(
-          color:
-              theme.navigationBarTheme.backgroundColor ??
-              theme.colorScheme.surface,
-          elevation: 6,
-          shadowColor: Colors.black26,
-          borderRadius: BorderRadius.circular(30),
-          clipBehavior: Clip.antiAlias,
-          child: NavigationBarTheme(
-            data: theme.navigationBarTheme.copyWith(
-              backgroundColor: Colors.transparent,
-              indicatorColor: dark
-                  ? null
-                  : const Color(0xFFC9EC74).withValues(alpha: .7),
-              indicatorShape: const StadiumBorder(),
-              labelTextStyle: WidgetStatePropertyAll(
-                theme.textTheme.labelSmall?.copyWith(fontSize: 11, height: 1.1),
-              ),
-              height: 68,
-            ),
-            child: bar,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dark ? theme.colorScheme.surface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: dark
+                ? theme.colorScheme.outlineVariant
+                : const Color(0xFFE4EBE7),
           ),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 12,
+            offset: Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(
+            children: [
+              for (var i = 0; i < destinations.length; i++)
+                Expanded(
+                  child: _NavItem(
+                    key: Key('nav_${destinations[i].route}'),
+                    label: destinations[i].label,
+                    icon: i == selectedIndex
+                        ? destinations[i].selectedIcon
+                        : destinations[i].icon,
+                    selected: i == selectedIndex,
+                    activeColor: active,
+                    inactiveColor: inactive,
+                    pillColor: pill,
+                    onTap: () {
+                      final target = destinations[i].route;
+                      if (target != selectedRoute) onNavigate(target);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+final class _NavItem extends StatelessWidget {
+  const _NavItem({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.pillColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color pillColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? activeColor : inactiveColor;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 36,
+        highlightShape: BoxShape.rectangle,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              width: selected ? 56 : 40,
+              height: 30,
+              decoration: BoxDecoration(
+                color: selected ? pillColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, size: 23, color: color),
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.1,
+                    letterSpacing: .1,
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
+import '../../../../shared/widgets/api_image.dart';
+
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 
@@ -21,9 +23,7 @@ class RequestSentScreen extends StatelessWidget {
 
     if (photo == null || photo.isEmpty) return null;
 
-    return photo.startsWith('assets/')
-        ? AssetImage(photo)
-        : NetworkImage(photo);
+    return photo.startsWith('assets/') ? AssetImage(photo) : apiImage(photo);
   }
 
   String get _flag {
@@ -130,7 +130,8 @@ class RequestSentScreen extends StatelessWidget {
                 travelerId: traveler.id,
                 radius: 36,
                 backgroundColor: sage,
-                previewImage: _photo,
+                foregroundImage: _photo,
+                onForegroundImageError: _photo == null ? null : (_, _) {},
                 child: const Icon(
                   Icons.person_outline,
                   color: forest,

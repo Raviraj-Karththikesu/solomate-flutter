@@ -300,11 +300,10 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                     color: Colors.white,
                     shape: BoxShape.circle,
                   ),
-                  child: ProfilePhotoAvatar(
-                    travelerId: profile.userId,
+                  child: TravelerAvatar(
+                    name: profile.fullName,
                     radius: 46,
-                    backgroundColor: SoloPalette.sage,
-                    child: const Icon(Icons.person_outline, size: 46),
+                    userId: profile.userId,
                   ),
                 ),
               ),

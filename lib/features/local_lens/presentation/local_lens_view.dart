@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../shared/state/loadable.dart';
 import '../domain/local_lens_models.dart';
 import '../infrastructure/local_lens_api_repository.dart';
+import 'local_lens_map.dart';
+import 'place_local_lens_section.dart';
 
 IconData _iconFor(String slug) => switch (slug) {
   'food' => Icons.restaurant_outlined,
@@ -203,13 +205,20 @@ final class _ListingCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: scheme.primaryContainer,
-                child: Icon(
-                  _iconFor(listing.categorySlug),
-                  color: scheme.onPrimaryContainer,
+              if (listing.imageMediaId != null)
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: LocalLensImage(listing: listing, height: 64),
+                )
+              else
+                CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(
+                    _iconFor(listing.categorySlug),
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -269,6 +278,10 @@ final class LocalLensDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          if (listing.imageMediaId != null) ...[
+            LocalLensImage(listing: listing, height: 200),
+            const SizedBox(height: 16),
+          ],
           Text(
             listing.title,
             key: const Key('lens_detail_title'),
@@ -308,6 +321,17 @@ final class LocalLensDetailScreen extends StatelessWidget {
             listing.description ?? 'The host has not added a description yet.',
             style: textTheme.bodyLarge,
           ),
+          if (listing.latitude != null && listing.longitude != null) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Location',
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            LocalLensMap(listing: listing),
+          ],
           const SizedBox(height: 24),
           Text(
             'Booking and contact with local businesses are not available in '

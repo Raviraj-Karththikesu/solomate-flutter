@@ -146,82 +146,79 @@ final class ChatConversation {
   final String version;
 }
 
-final class ChatFile {
-  const ChatFile({required this.id, required this.name, required this.mimeType});
-  final String id;
-  final String name;
-  final String mimeType;
-}
-
-/// A one-time location shared by a conversation participant.
-final class ChatLocation {
-  const ChatLocation({required this.latitude, required this.longitude, this.label});
-
-  final double latitude;
-  final double longitude;
-  final String? label;
-
-  bool get isValid => latitude.isFinite && longitude.isFinite &&
-      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
-
-  Uri get mapsUri => Uri.https('www.google.com', '/maps/search/', {
-    'api': '1', 'query': '$latitude,$longitude',
-  });
-}
-
-/// A contact explicitly shared by a conversation participant.
-final class ChatContact {
-  const ChatContact({required this.displayName, required this.phoneNumber});
-
-  final String displayName;
-  final String phoneNumber;
-
-  bool get isValid => displayName.trim().isNotEmpty &&
-      displayName.length <= 100 && phoneNumber.trim().isNotEmpty &&
-      phoneNumber.length <= 32;
-}
-
-/// An immutable itinerary snapshot shared by an authorized chat participant.
-final class SharedTripPlace {
-  const SharedTripPlace({required this.attractionId, required this.name,
-    required this.visitMinutes, this.plannedArrivalUtc});
-  final String attractionId;
-  final String name;
-  final int visitMinutes;
-  final DateTime? plannedArrivalUtc;
-}
-
-final class SharedTripDay {
-  const SharedTripDay({required this.dayNumber, required this.date,
-    required this.places});
-  final int dayNumber;
-  final String date;
-  final List<SharedTripPlace> places;
-}
-
+/// A read-only snapshot of a trip shared in a chat. It carries no notes.
 final class SharedTrip {
-  const SharedTrip({required this.tripId, required this.title,
-    required this.districtName, required this.startDate, required this.endDate,
-    required this.placeCount, required this.days});
+  const SharedTrip({
+    required this.tripId,
+    required this.title,
+    required this.startDate,
+    required this.endDate,
+    required this.placeCount,
+    required this.days,
+    this.districtName,
+  });
+
   final String tripId;
   final String title;
-  final String districtName;
+  final String? districtName;
   final String startDate;
   final String endDate;
   final int placeCount;
   final List<SharedTripDay> days;
 
-  static bool canShare(String status) =>
-      const {'Saved', 'InProgress', 'Active', 'Completed'}.contains(status);
+  String get dates =>
+      startDate == endDate ? startDate : '$startDate to $endDate';
 }
 
-/// Fresh provider content for display only; not part of the stored snapshot.
-final class SharedTripPlaceDetails {
-  const SharedTripPlaceDetails({required this.name, required this.placeId,
-    required this.attributions});
+final class SharedTripDay {
+  const SharedTripDay({
+    required this.dayNumber,
+    required this.date,
+    required this.places,
+  });
+
+  final int dayNumber;
+  final String date;
+  final List<SharedTripPlace> places;
+}
+
+final class SharedTripPlace {
+  const SharedTripPlace({
+    required this.name,
+    required this.visitMinutes,
+    this.arrival,
+  });
+
   final String name;
-  final String placeId;
-  final List<Map<String, Object?>> attributions;
+  final int visitMinutes;
+  final DateTime? arrival;
+}
+
+/// A photo or PDF attached to a chat message.
+final class ChatAttachment {
+  const ChatAttachment({
+    required this.id,
+    required this.name,
+    required this.mimeType,
+    required this.sizeBytes,
+  });
+
+  final String id;
+  final String name;
+  final String mimeType;
+  final int sizeBytes;
+
+  bool get isImage => mimeType.startsWith('image/');
+
+  @override
+  bool operator ==(Object other) => other is ChatAttachment && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
+
+  String get sizeLabel => sizeBytes >= 1024 * 1024
+      ? '${(sizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB'
+      : '${(sizeBytes / 1024).ceil()} KB';
 }
 
 final class ChatMessage {
@@ -240,10 +237,13 @@ final class ChatMessage {
     this.deliveredAt,
     this.readAt,
     this.editedAt,
-    this.files = const [],
-    this.contact,
-    this.location,
-    this.sharedTrip,
+    this.latitude,
+    this.longitude,
+    this.locationLabel,
+    this.contactName,
+    this.contactPhone,
+    this.tripShare,
+    this.attachments = const [],
   });
 
   final String messageId;
@@ -251,6 +251,23 @@ final class ChatMessage {
   final String senderId;
   final int sequence;
   final String kind;
+
+  /// A shared location pin (kind `Location`); fixed once sent.
+  final double? latitude;
+  final double? longitude;
+  final String? locationLabel;
+
+  /// A shared contact (kind `Contact`).
+  final String? contactName;
+  final String? contactPhone;
+
+  bool get hasLocation => latitude != null && longitude != null;
+
+  /// A shared trip plan (kind `TripShare`): a read-only snapshot.
+  final SharedTrip? tripShare;
+
+  /// Photos or a PDF (kinds `Image` and `Pdf`).
+  final List<ChatAttachment> attachments;
   final String? text;
   final String? replyToMessageId;
   final DateTime sentAt;

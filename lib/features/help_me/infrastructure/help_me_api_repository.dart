@@ -306,6 +306,8 @@ final class HelpMeApiRepository {
     double? headingDegrees,
     int? remainingMeters,
     int? remainingSeconds,
+    String? routePolyline,
+    int? routeDistanceMeters,
   }) async {
     await _api.request(
       ApiMethod.put,
@@ -317,7 +319,35 @@ final class HelpMeApiRepository {
         'headingDegrees': ?headingDegrees,
         'remainingMeters': ?remainingMeters,
         'remainingSeconds': ?remainingSeconds,
+        'routePolyline': ?routePolyline,
+        'routeDistanceMeters': ?routeDistanceMeters,
       },
+    );
+  }
+
+  /// Helper: one assignment, to follow its status (for example a cancellation).
+  Future<HelpAssignment> assignment(String assignmentId) async => _assignment(
+    Json.map(
+      await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId]),
+    ),
+  );
+
+  /// Assigned helper only: the traveler's exact point to navigate to, while
+  /// assigned or on the way and only with the traveler's consent.
+  Future<HelpDestination> destination(String assignmentId) async {
+    final json = Json.map(
+      await _api.request(ApiMethod.get, [
+        'v1',
+        'assignments',
+        assignmentId,
+        'destination',
+      ]),
+    );
+
+    return HelpDestination(
+      latitude: _num(json['latitude']) ?? 0,
+      longitude: _num(json['longitude']) ?? 0,
+      label: Json.stringOrNull(json, 'locationLabel'),
     );
   }
 

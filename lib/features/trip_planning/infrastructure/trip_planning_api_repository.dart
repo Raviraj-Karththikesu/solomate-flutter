@@ -312,6 +312,7 @@ final class TripPlanningApiRepository {
         Json.stringOrNull(json, 'openingHours') ??
         Json.stringOrNull(json, 'hoursSource'),
     interestIds: Json.strings(json, 'interestIds'),
+    imageUrl: Json.stringOrNull(json, 'imageUrl'),
     googlePlaceId: Json.stringOrNull(json, 'googlePlaceId'),
     address: Json.stringOrNull(json, 'address'),
     category: Json.stringOrNull(json, 'category'),

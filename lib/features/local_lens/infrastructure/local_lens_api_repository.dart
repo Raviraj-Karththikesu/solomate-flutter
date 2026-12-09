@@ -79,5 +79,7 @@ final class LocalLensApiRepository {
         currencyCode: Json.stringOrNull(json, 'currencyCode'),
         attractionId: Json.stringOrNull(json, 'attractionId'),
         imageMediaId: Json.stringOrNull(json, 'imageMediaId'),
+        latitude: Json.number(json, 'latitude'),
+        longitude: Json.number(json, 'longitude'),
       );
 }
