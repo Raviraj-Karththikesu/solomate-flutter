@@ -39,6 +39,18 @@ abstract final class ProfileSettingsDto {
     return _text(raw, allowEmpty: true);
   }
 
+  /// An https address, or the backend's own protected photo route
+  /// (`/api/v1/users/{id}/photo?v=...`), which the API returns as a path.
+  static bool _isServedPhoto(String photo, Uri? uri) {
+    if (uri == null) return false;
+    if (uri.scheme == 'https') return true;
+    return !uri.hasScheme &&
+        !uri.hasAuthority &&
+        !photo.startsWith('//') &&
+        uri.path.startsWith('/api/v1/users/') &&
+        uri.path.endsWith('/photo');
+  }
+
   static ProfileDetails profile(Object? raw) {
     final data = _data(raw);
     final id = _text(data['userId']);
@@ -56,7 +68,7 @@ abstract final class ProfileSettingsDto {
         version.length != 12 ||
         (photo != null &&
             photo.isNotEmpty &&
-            (photoUri == null || photoUri.scheme != 'https'))) {
+            !_isServedPhoto(photo, photoUri))) {
       throw const FormatException('Invalid profile contract.');
     }
     return ProfileDetails(

@@ -26,6 +26,31 @@ void main() {
     expect(profile.isEmailVerified, true);
   });
 
+  Map<String, Object?> withPhoto(String photo) => <String, Object?>{
+    ...valid,
+    'data': {...(valid['data']! as Map<String, Object?>), 'photoUrl': photo},
+  };
+
+  test('accepts the backend profile photo route', () {
+    const path =
+        '/api/v1/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photo?v=abc123';
+    expect(ProfileSettingsDto.profile(withPhoto(path)).photoUrl, path);
+  });
+
+  test('rejects insecure or foreign photo addresses', () {
+    for (final photo in [
+      'http://example.invalid/a.png',
+      '//example.invalid/api/v1/users/x/photo',
+      '/somewhere/else.png',
+    ]) {
+      expect(
+        () => ProfileSettingsDto.profile(withPhoto(photo)),
+        throwsFormatException,
+        reason: photo,
+      );
+    }
+  });
+
   test('reject unsuccessful envelope', () {
     expect(
       () =>
