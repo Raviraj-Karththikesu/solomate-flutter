@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shared/widgets/profile_photo_avatar.dart';
+
 import '../../../app/solo_services_scope.dart';
 import '../../../core/errors/api_failure.dart';
 import '../../../core/realtime/realtime_connection.dart';
@@ -12,7 +14,6 @@ import '../../../shared/state/loadable.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import '../infrastructure/connect_me_realtime.dart';
-import 'connect_widgets.dart';
 import 'traveler_profile_screen.dart';
 
 /// CM-J04, CM-J11: a conversation with an accepted connection. Messages are
@@ -340,7 +341,13 @@ final class _ChatScreenState extends State<ChatScreen> {
           ),
           child: Row(
             children: [
-              TravelerAvatar(name: widget.title, radius: 18),
+              ProfilePhotoAvatar(
+                travelerId: widget.travelerId,
+                radius: 18,
+                backgroundColor: Theme.of(context)
+                    .colorScheme.surfaceContainerHighest,
+                child: const Icon(Icons.person_outline),
+              ),
               const SizedBox(width: 10),
               Flexible(
                 child: Column(

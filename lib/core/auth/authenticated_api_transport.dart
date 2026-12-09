@@ -67,6 +67,8 @@ final class AuthenticatedApiTransport implements ApiTransport {
       uri: request.uri,
       headers: {...request.headers, 'Authorization': 'Bearer $token'},
       body: request.body,
+      bodyBytes: request.bodyBytes,
+      binaryResponse: request.binaryResponse,
       timeout: request.timeout,
     );
 

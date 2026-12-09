@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../config/api_config.dart';
 import '../errors/api_failure.dart';
@@ -104,6 +105,65 @@ final class ApiClient {
     } on FormatException {
       throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
     }
+  }
+
+  /// Chat files only. Uses the same origin, protected transport and timeout
+  /// as JSON requests; never accepts a supplied bearer token or external URL.
+  Future<ApiResponse> chatAttachmentRequest({
+    required ApiMethod method,
+    String? attachmentId,
+    Uint8List? multipartBytes,
+    String? boundary,
+  }) async {
+    final config = _config;
+    final transport = _transport;
+    if (config == null || transport == null) {
+      throw const ApiFailure(ApiErrorKind.unavailable);
+    }
+    final downloading = method == ApiMethod.get;
+    if (downloading) {
+      if (attachmentId == null || multipartBytes != null || boundary != null) {
+        throw const ApiFailure(ApiErrorKind.invalidRequest);
+      }
+    } else if (method != ApiMethod.post || attachmentId != null ||
+        multipartBytes == null || multipartBytes.length > 11 * 1024 * 1024 ||
+        boundary == null || !RegExp(r'^[a-zA-Z0-9-]{1,70}$').hasMatch(boundary)) {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
+    }
+    final Uri uri;
+    try {
+      uri = config.endpoint([
+        'v1', 'connect-me', 'chat', 'attachments',
+        if (attachmentId != null) attachmentId,
+      ]);
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
+    }
+    final ApiResponse response;
+    try {
+      response = await transport.send(ApiRequest(
+        method: method,
+        uri: uri,
+        headers: {
+          'Accept': downloading ? 'image/jpeg, image/png, image/webp, application/pdf' : 'application/json',
+          if (!downloading) 'Content-Type': 'multipart/form-data; boundary=$boundary',
+        },
+        bodyBytes: multipartBytes,
+        binaryResponse: downloading,
+        timeout: _timeout,
+      )).timeout(_timeout);
+    } on TimeoutException {
+      throw const ApiFailure(ApiErrorKind.timeout);
+    } on ApiFailure {
+      rethrow;
+    } on Object {
+      throw const ApiFailure(ApiErrorKind.transport);
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiFailure.fromStatus(response.statusCode,
+        code: _problemCode(response.body), payload: _decodeOrNull(response.body));
+    }
+    return response;
   }
 
   static Object? _decodeOrNull(String body) {

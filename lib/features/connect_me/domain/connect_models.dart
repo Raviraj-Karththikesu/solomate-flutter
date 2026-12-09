@@ -146,6 +146,84 @@ final class ChatConversation {
   final String version;
 }
 
+final class ChatFile {
+  const ChatFile({required this.id, required this.name, required this.mimeType});
+  final String id;
+  final String name;
+  final String mimeType;
+}
+
+/// A one-time location shared by a conversation participant.
+final class ChatLocation {
+  const ChatLocation({required this.latitude, required this.longitude, this.label});
+
+  final double latitude;
+  final double longitude;
+  final String? label;
+
+  bool get isValid => latitude.isFinite && longitude.isFinite &&
+      latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+
+  Uri get mapsUri => Uri.https('www.google.com', '/maps/search/', {
+    'api': '1', 'query': '$latitude,$longitude',
+  });
+}
+
+/// A contact explicitly shared by a conversation participant.
+final class ChatContact {
+  const ChatContact({required this.displayName, required this.phoneNumber});
+
+  final String displayName;
+  final String phoneNumber;
+
+  bool get isValid => displayName.trim().isNotEmpty &&
+      displayName.length <= 100 && phoneNumber.trim().isNotEmpty &&
+      phoneNumber.length <= 32;
+}
+
+/// An immutable itinerary snapshot shared by an authorized chat participant.
+final class SharedTripPlace {
+  const SharedTripPlace({required this.attractionId, required this.name,
+    required this.visitMinutes, this.plannedArrivalUtc});
+  final String attractionId;
+  final String name;
+  final int visitMinutes;
+  final DateTime? plannedArrivalUtc;
+}
+
+final class SharedTripDay {
+  const SharedTripDay({required this.dayNumber, required this.date,
+    required this.places});
+  final int dayNumber;
+  final String date;
+  final List<SharedTripPlace> places;
+}
+
+final class SharedTrip {
+  const SharedTrip({required this.tripId, required this.title,
+    required this.districtName, required this.startDate, required this.endDate,
+    required this.placeCount, required this.days});
+  final String tripId;
+  final String title;
+  final String districtName;
+  final String startDate;
+  final String endDate;
+  final int placeCount;
+  final List<SharedTripDay> days;
+
+  static bool canShare(String status) =>
+      const {'Saved', 'InProgress', 'Active', 'Completed'}.contains(status);
+}
+
+/// Fresh provider content for display only; not part of the stored snapshot.
+final class SharedTripPlaceDetails {
+  const SharedTripPlaceDetails({required this.name, required this.placeId,
+    required this.attributions});
+  final String name;
+  final String placeId;
+  final List<Map<String, Object?>> attributions;
+}
+
 final class ChatMessage {
   const ChatMessage({
     required this.messageId,
@@ -162,6 +240,10 @@ final class ChatMessage {
     this.deliveredAt,
     this.readAt,
     this.editedAt,
+    this.files = const [],
+    this.contact,
+    this.location,
+    this.sharedTrip,
   });
 
   final String messageId;
@@ -175,6 +257,10 @@ final class ChatMessage {
   final DateTime? deliveredAt;
   final DateTime? readAt;
   final DateTime? editedAt;
+  final List<ChatFile> files;
+  final ChatContact? contact;
+  final ChatLocation? location;
+  final SharedTrip? sharedTrip;
   final bool isDeleted;
   final bool isForwarded;
   final String version;
@@ -189,6 +275,7 @@ final class ChatMessage {
       'Pdf' => 'Document',
       'Location' => 'Shared a location',
       'Contact' => 'Shared a contact',
+      'TripShare' => 'Shared a trip plan',
       _ => text ?? '',
     };
   }

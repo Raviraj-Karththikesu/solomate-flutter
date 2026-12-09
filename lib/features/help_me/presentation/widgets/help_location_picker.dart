@@ -34,11 +34,13 @@ final class HelpLocationPicker extends StatefulWidget {
   const HelpLocationPicker({
     super.key,
     required this.onChanged,
+    this.onCleared,
     this.provider = const GeolocatorLocationProvider(),
-    this.helperNote = 'Helpers see only an approximate area.',
+    this.helperNote = 'Matching uses this point. Only an assigned helper can access the shared destination.',
   });
 
   final ValueChanged<HelpLocation> onChanged;
+  final VoidCallback? onCleared;
   final DeviceLocationProvider provider;
   final String helperNote;
 
@@ -47,18 +49,10 @@ final class HelpLocationPicker extends StatefulWidget {
 }
 
 final class _HelpLocationPickerState extends State<HelpLocationPicker> {
-  TripAnchor _place = TripAnchor.all.first;
+  TripAnchor? _place;
   HelpLocation? _gps;
   DeviceLocationProblem? _problem;
   bool _reading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onChanged(HelpLocation.chosen(_place));
-    });
-  }
 
   Future<void> _useGps() async {
     setState(() {
@@ -151,7 +145,7 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
                   '${gps.accuracyMeters?.round()} m).',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text('Helpers will see: ${gps.label}. ${widget.helperNote}'),
+                Text('${gps.label}. ${widget.helperNote}'),
                 if (gps.isLowAccuracy)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -182,7 +176,10 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const Key('choose_place_instead'),
-              onPressed: () => _useChosen(_place),
+              onPressed: () {
+                setState(() { _gps = null; _place = null; });
+                widget.onCleared?.call();
+              },
               child: const Text('Choose a place instead'),
             ),
           ),
@@ -194,12 +191,13 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
             decoration: InputDecoration(
               labelText: 'Or choose the nearest place (not GPS)',
               helperText: widget.helperNote,
+              helperMaxLines: 3,
             ),
             items: [
               for (final anchor in TripAnchor.all)
                 DropdownMenuItem(value: anchor, child: Text(anchor.name)),
             ],
-            onChanged: (value) => _useChosen(value ?? _place),
+            onChanged: (value) { if (value != null) _useChosen(value); },
           ),
         ],
       ],

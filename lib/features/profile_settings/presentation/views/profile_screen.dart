@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../core/theme/theme_controller.dart';
 import '../../../../shared/state/loadable.dart';
@@ -322,7 +323,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        CircleAvatar(
+        ProfilePhotoAvatar(
+          own: true, revision: profile.rowVersion,
           radius: 42,
           backgroundColor: scheme.primaryContainer,
           child: Text(

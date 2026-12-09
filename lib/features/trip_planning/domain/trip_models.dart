@@ -158,6 +158,8 @@ final class TripListItem {
     required this.status,
     required this.totalDays,
     required this.totalStops,
+    this.createdAtUtc,
+    this.updatedAtUtc,
     this.totalDistanceMeters,
     this.totalTravelDurationSeconds,
   });
@@ -170,6 +172,8 @@ final class TripListItem {
   final String status;
   final int totalDays;
   final int totalStops;
+  final DateTime? createdAtUtc;
+  final DateTime? updatedAtUtc;
   final int? totalDistanceMeters;
   final int? totalTravelDurationSeconds;
 }

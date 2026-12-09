@@ -301,7 +301,7 @@ final class _SoloShellState extends State<SoloShell> {
       case SoloRoutes.connectMe:
         return ConnectMeHome(repository: _connect, myUserId: _myUserId);
       default:
-        return HelpMeTab(repository: _help);
+        return HelpMeTab(repository: _help, active: _route == SoloRoutes.helpMe);
     }
   }
 

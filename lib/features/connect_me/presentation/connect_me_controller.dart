@@ -30,7 +30,16 @@ final class ConnectMeController extends ChangeNotifier {
   final Map<String, TravelerCardData> _known = {};
 
   ApiFailure? failure;
+  ApiFailure? relationsFailure;
+  ApiFailure? preferencesFailure;
+  DiscoveryPreferences? preferences;
+  bool loadingPreferences = false;
+  bool savingPreferences = false;
   bool loading = true;
+  bool loadingMore = false;
+  String? _nextCursor;
+  int _discoveryGeneration = 0;
+  bool get hasMoreTravelers => _nextCursor != null;
   String _search = '';
   Timer? _poll;
   bool _disposed = false;
@@ -48,7 +57,11 @@ final class ConnectMeController extends ChangeNotifier {
 
   void start() {
     refresh();
-    _poll ??= Timer.periodic(const Duration(seconds: 10), (_) => refresh());
+    loadPreferences();
+    // Poll relationship state without resetting discovery pagination.
+    _poll ??= Timer.periodic(
+      const Duration(seconds: 10), (_) => _refreshRelations(),
+    );
   }
 
   @override
@@ -63,17 +76,121 @@ final class ConnectMeController extends ChangeNotifier {
   }
 
   Future<void> search(String text) {
-    _search = text.trim();
+    final query = text.trim();
+    if (_search == query) return Future<void>.value();
+    _search = query;
+    return _refreshDiscovery();
+  }
 
-    return refresh();
+  Future<void> loadPreferences() async {
+    if (_disposed || loadingPreferences || savingPreferences) return;
+    loadingPreferences = true;
+    preferencesFailure = null;
+    _notify();
+    try {
+      final result = await repository.discoveryPreferences();
+      if (!_disposed) preferences = result;
+    } on Object catch (error) {
+      if (!_disposed) preferencesFailure = failureOf(error);
+    } finally {
+      loadingPreferences = false;
+      _notify();
+    }
+  }
+
+  Future<void> setDiscoveryEnabled(bool enabled) async {
+    final current = preferences;
+    if (_disposed || current == null || savingPreferences || loadingPreferences) return;
+    savingPreferences = true;
+    preferencesFailure = null;
+    _notify();
+    try {
+      final result = await repository.setDiscoveryPreferences(
+        DiscoveryPreferences(
+          discoveryEnabled: enabled,
+          showOnlineStatus: current.showOnlineStatus,
+          nearMeEnabled: current.nearMeEnabled,
+        ),
+      );
+      if (_disposed) return;
+      preferences = result;
+      await _refreshDiscovery();
+    } on Object catch (error) {
+      if (!_disposed) preferencesFailure = failureOf(error);
+    } finally {
+      savingPreferences = false;
+      _notify();
+    }
   }
 
   Future<void> refresh() async {
-    final generation = ++_generation;
+    await Future.wait<void>([_refreshDiscovery(), _refreshRelations()]);
+  }
 
+  Future<void> _refreshDiscovery() async {
+    if (_disposed) return;
+    final generation = ++_discoveryGeneration;
+    loading = true;
+    loadingMore = false;
+    failure = null;
+    _nextCursor = null;
+    travelers = const [];
+    _notify();
+    try {
+      final page = await repository.travelers(search: _search);
+      if (_disposed || generation != _discoveryGeneration) return;
+      travelers = _cardsFor(page);
+      _nextCursor = page.hasMore ? page.nextCursor : null;
+    } on Object catch (error) {
+      if (_disposed || generation != _discoveryGeneration) return;
+      failure = failureOf(error);
+    }
+    loading = false;
+    _notify();
+  }
+
+  List<TravelerCardData> _cardsFor(TravelerPage page) => [
+    for (final t in page.travelers)
+      _remember(_card(
+        id: t.userId,
+        name: t.fullName,
+        country: t.country,
+        interests: t.interests,
+        match: t.matchPercentage,
+        verified: t.emailVerified,
+      )),
+  ];
+
+  Future<void> loadMoreTravelers() async {
+    final cursor = _nextCursor;
+    if (_disposed || loading || loadingMore || cursor == null) return;
+    final generation = _discoveryGeneration;
+    loadingMore = true;
+    failure = null;
+    _notify();
+    try {
+      final page = await repository.travelers(search: _search, cursor: cursor);
+      if (_disposed || generation != _discoveryGeneration) return;
+      final byId = {for (final card in travelers) card.id: card};
+      for (final card in _cardsFor(page)) {
+        byId[card.id] = card;
+      }
+      travelers = byId.values.toList(growable: false);
+      _nextCursor = page.hasMore && page.nextCursor != cursor
+          ? page.nextCursor : null;
+    } on Object catch (error) {
+      if (_disposed || generation != _discoveryGeneration) return;
+      failure = failureOf(error);
+    }
+    loadingMore = false;
+    _notify();
+  }
+
+  Future<void> _refreshRelations() async {
+    if (_disposed) return;
+    final generation = ++_generation;
     try {
       final results = await Future.wait<Object>([
-        repository.travelers(search: _search),
         repository.requests(),
         repository.connections(),
         repository.inbox(),
@@ -81,34 +198,16 @@ final class ConnectMeController extends ChangeNotifier {
         repository.blocks(),
       ]);
       if (_disposed || generation != _generation) return;
-
-      final page = results[0] as TravelerPage;
-      _requests = results[1] as List<ConnectionRequest>;
-      connections = results[2] as List<Connection>;
-      chats = _pinnedFirst(results[3] as List<ChatConversation>);
-      archivedChats = results[4] as List<ChatConversation>;
-      blocked = results[5] as List<BlockedTraveler>;
-
-      travelers = [
-        for (final t in page.travelers)
-          _remember(
-            _card(
-              id: t.userId,
-              name: t.fullName,
-              country: t.country,
-              interests: t.interests,
-              match: t.matchPercentage,
-              verified: t.emailVerified,
-            ),
-          ),
-      ];
-      failure = null;
+      _requests = results[0] as List<ConnectionRequest>;
+      connections = results[1] as List<Connection>;
+      chats = _pinnedFirst(results[2] as List<ChatConversation>);
+      archivedChats = results[3] as List<ChatConversation>;
+      blocked = results[4] as List<BlockedTraveler>;
+      relationsFailure = null;
     } on Object catch (error) {
       if (_disposed || generation != _generation) return;
-      failure = failureOf(error);
+      relationsFailure = failureOf(error);
     }
-
-    loading = false;
     _notify();
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 class TravelerCard extends StatelessWidget {
   const TravelerCard({
@@ -8,6 +9,7 @@ class TravelerCard extends StatelessWidget {
     required this.interests,
     required this.onView,
     this.photoUrl,
+    this.travelerId,
     this.isVerified = false,
     this.rating,
     this.reviewCount,
@@ -18,6 +20,7 @@ class TravelerCard extends StatelessWidget {
   final String subtitle;
   final List<String> interests;
   final String? photoUrl;
+  final String? travelerId;
   final bool isVerified;
   final double? rating;
   final int? reviewCount;
@@ -66,10 +69,11 @@ class TravelerCard extends StatelessWidget {
           final compact = constraints.maxWidth < 350;
           final narrow = constraints.maxWidth < 290;
 
-          final photo = CircleAvatar(
+          final photo = ProfilePhotoAvatar(
+            travelerId: travelerId,
             radius: narrow ? 24 : (compact ? 27 : 30),
             backgroundColor: const Color(0xFFE8F2E5),
-            foregroundImage: photoUrl == null || photoUrl!.isEmpty
+            previewImage: photoUrl == null || photoUrl!.isEmpty
                 ? null
                 : photoUrl!.startsWith('assets/')
                 ? AssetImage(photoUrl!) as ImageProvider

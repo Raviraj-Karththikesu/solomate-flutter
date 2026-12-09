@@ -10,13 +10,22 @@ import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
-import '../../trip_planning/domain/trip_models.dart';
 import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
-import 'widgets/help_tracking.dart';
+import 'widgets/help_live_session.dart';
 import 'widgets/help_location_picker.dart';
+import '../infrastructure/device_location.dart';
+import '../../../shared/widgets/profile_photo_avatar.dart';
+
+// Display backend timestamps in the device's local time.
+String _formatHelpClock(DateTime value) {
+  final local = value.toLocal();
+  final hour = local.hour.toString().padLeft(2, '0');
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
+}
 
 String _explain(Object error) {
   final failure = failureOf(error);
@@ -27,6 +36,10 @@ String _explain(Object error) {
     'VERSION_CONFLICT' || 'CONCURRENCY_CONFLICT' =>
       'This changed in the meantime. Pull down to refresh and try again.',
     'NO_ELIGIBLE_HELPERS' => 'No helper is available nearby right now.',
+    'HELPER_NOT_ELIGIBLE' => 'Your availability or location may have expired. Update it and check your skills.',
+    'OFFER_EXPIRED' => 'This offer has expired. Wait for a new offer.',
+    'HELPING_MODE_DISABLED' => 'Turn on Helping Mode first.',
+    'HELP_REQUEST_ALREADY_ASSIGNED' => 'Another helper has already accepted this request.',
     _ => switch (failure.kind) {
       ApiErrorKind.conflict => 'That is not possible right now. It may already have been answered or have expired.',
       ApiErrorKind.validation => 'Please check what you entered (details need 10 to 500 characters, and a location with consent).',
@@ -38,7 +51,9 @@ String _explain(Object error) {
 /// The HelpMe tab: ask for help, or help others. HelpMe is for non-emergency
 /// peer assistance only; there is no automatic emergency dispatch.
 final class HelpMeTab extends StatelessWidget {
-  const HelpMeTab({super.key, required this.repository});
+  const HelpMeTab({super.key, required this.repository, this.active = true});
+
+  final bool active;
 
   final HelpMeApiRepository repository;
 
@@ -66,8 +81,8 @@ final class HelpMeTab extends StatelessWidget {
         body: SafeArea(
           child: TabBarView(
             children: [
-              _NeedHelpView(repository: repository),
-              _HelperView(repository: repository),
+              _NeedHelpView(repository: repository, active: active),
+              _HelperView(repository: repository, active: active),
             ],
           ),
         ),
@@ -116,7 +131,8 @@ Future<void> _showEmergency(
 // ---- Requester ----------------------------------------------------------------
 
 final class _NeedHelpView extends StatefulWidget {
-  const _NeedHelpView({required this.repository});
+  const _NeedHelpView({required this.repository, required this.active});
+  final bool active;
 
   final HelpMeApiRepository repository;
 
@@ -132,9 +148,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
   late final Loadable<HelpCategories> _categories = Loadable(
     widget.repository.categories,
   );
-  late final Loadable<List<Map<String, Object?>>> _emergency = Loadable(
-    () => widget.repository.emergencyDirectory('LK'),
-  );
+  final Set<String> _dismissedOutcomes = <String>{};
   Timer? _poll;
 
   @override
@@ -144,10 +158,9 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
   void initState() {
     super.initState();
     _categories.load();
-    _emergency.load();
     _poll = Timer.periodic(const Duration(seconds: 5), (_) {
       final active = _active;
-      if (active != null && mounted) _requests.load();
+      if (active != null && mounted && widget.active && !_requests.isLoading) _requests.load();
     });
   }
 
@@ -156,7 +169,6 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
     _poll?.cancel();
     _requests.dispose();
     _categories.dispose();
-    _emergency.dispose();
     super.dispose();
   }
 
@@ -174,103 +186,51 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
         final active = requests.where((r) => r.isActive).firstOrNull;
         final past = requests.where((r) => !r.isActive).toList();
 
+        past.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        final outcome = past.firstOrNull;
+        final showOutcome = active == null && outcome != null &&
+            !_dismissedOutcomes.contains(outcome.requestId);
         return ListView(
+          key: ValueKey(active != null ? 'active_${active.requestId}' : showOutcome ? 'outcome_${outcome!.requestId}' : 'request_form'),
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(SoloDimensions.screenPadding),
           children: [
-            ListenableBuilder(
-              listenable: _emergency,
-              builder: (context, _) {
-                if (_emergency.isLoading && !_emergency.hasData) {
-                  return const SizedBox.shrink();
-                }
-
-                return EmergencyGrid(contacts: _emergency.data ?? const []);
-              },
-            ),
-            const SizedBox(height: SoloSpacing.md),
-            _disclaimer(),
-            const SizedBox(height: SoloSpacing.md),
-            if (active == null && past.isNotEmpty) ...[
-              if (past.first.status == HelpStatus.cancelled)
-                const OutcomeBanner(
-                  key: Key('help_cancelled_banner'),
-                  title: 'Request Cancelled',
-                  message: 'Your help request has been cancelled. You can ask again any time.',
-                  icon: Icons.close,
-                  color: Color(0xFFB3261E),
-                ),
-              if (past.first.status == HelpStatus.completed)
-                const OutcomeBanner(
-                  key: Key('help_completed_banner'),
-                  title: 'Help Request Completed!',
-                  message: 'Your help request has been completed. Thank you for using SoloMate HelpMe.',
-                ),
-              if (past.first.status == HelpStatus.unfulfilled ||
-                  past.first.status == HelpStatus.expired)
-                OutcomeBanner(
-                  key: const Key('help_unfulfilled_banner'),
-                  title: HelpStatus.label(past.first.status),
-                  message:
-                      'Nobody was able to help this time. You can try again.',
-                  icon: Icons.info_outline,
-                  color: SoloPalette.warning,
-                ),
-              const SizedBox(height: SoloSpacing.md),
-            ],
             if (active != null)
               _ActiveRequestCard(
-                request: active,
-                repository: widget.repository,
+                key: ValueKey(active.requestId), active: widget.active,
+                request: active, repository: widget.repository,
                 onChanged: _requests.load,
               )
-            else
+            else if (showOutcome)
+              _RequestOutcome(
+                key: ValueKey(outcome!.requestId), request: outcome!,
+                repository: widget.repository,
+                onDone: () => setState(() => _dismissedOutcomes.add(outcome!.requestId)),
+              )
+            else ...[
+              _disclaimer(),
+              const SizedBox(height: SoloSpacing.md),
               ListenableBuilder(
                 listenable: _categories,
                 builder: (context, _) {
                   final categories = _categories.data;
-                  if (categories == null) {
-                    return const Padding(
-                      padding: EdgeInsets.all(SoloSpacing.lg),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
+                  if (categories == null || categories.categories.isEmpty || categories.urgencies.isEmpty) {
+                    if (!_categories.isLoading) {
+                      return OutlinedButton.icon(onPressed: _categories.load, icon: const Icon(Icons.refresh), label: const Text('Retry help categories'));
+                    }
+                    return const Padding(padding: EdgeInsets.all(SoloSpacing.lg), child: Center(child: CircularProgressIndicator()));
                   }
-
-                  return _CreateRequestForm(
-                    categories: categories,
-                    repository: widget.repository,
-                    onCreated: _requests.load,
-                  );
+                  return _CreateRequestForm(categories: categories, repository: widget.repository, onCreated: _requests.load);
                 },
               ),
-            if (active == null &&
-                past.isNotEmpty &&
-                past.first.status == HelpStatus.completed) ...[
-              const SizedBox(height: SoloSpacing.md),
-              _FeedbackCard(
-                key: ValueKey(past.first.requestId),
-                request: past.first,
-                repository: widget.repository,
-              ),
-            ],
-            if (past.isNotEmpty) ...[
-              const SizedBox(height: SoloSpacing.lg),
-              Text(
-                'Earlier requests',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              for (final request in past.take(10))
-                ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(categoryLabel(request.categoryCode)),
-                  subtitle: Text(
-                    request.details,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Text(HelpStatus.label(request.status)),
+              if (past.isNotEmpty) ...[
+                const SizedBox(height: SoloSpacing.md),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.history), label: const Text('My help history'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => _RequestHistory(requests: past, repository: widget.repository))),
                 ),
+              ],
             ],
           ],
         );
@@ -346,11 +306,15 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     if (!_consent) {
       setState(
         () => _error =
-            'Allow sharing your approximate location so helpers can find you.',
+            'Allow sharing the selected location so an assigned helper can reach you.',
       );
       return;
     }
 
+    if (DateTime.now().toUtc().difference(_location!.capturedAt) >= const Duration(seconds: 90)) {
+      setState(() => _error = 'Your location selection is old. Update GPS or choose the place again.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -378,77 +342,28 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 90,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  'assets/images/home/home_explore_banner.jpg',
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                  errorBuilder: (context, error, stack) =>
-                      const ColoredBox(color: Color(0xFF159447)),
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xCC073F2C), Color(0x00073F2C)],
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Need a Helping Hand?',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
-                        ),
-                      ),
-                      Text(
-                        'Tell SoloMate users nearby what you need.',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: SoloSpacing.md),
-        DropdownButtonFormField<String>(
-          initialValue: _category,
-          decoration: const InputDecoration(labelText: 'What kind of help?'),
-          items: [
-            for (final code in widget.categories.categories)
-              DropdownMenuItem(value: code, child: Text(categoryLabel(code))),
-          ],
-          onChanged: (value) => setState(() => _category = value ?? _category),
-        ),
-        const SizedBox(height: SoloSpacing.sm),
-        DropdownButtonFormField<String>(
-          initialValue: _urgency,
-          decoration: const InputDecoration(labelText: 'How urgent?'),
-          items: [
-            for (final code in widget.categories.urgencies)
-              DropdownMenuItem(value: code, child: Text(categoryLabel(code))),
-          ],
-          onChanged: (value) => setState(() => _urgency = value ?? _urgency),
-        ),
-        const SizedBox(height: SoloSpacing.sm),
+        Text('How can we help?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text('Choose a category and describe the assistance you need.'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final code in widget.categories.categories)
+            ChoiceChip(label: Text(categoryLabel(code)), selected: _category == code,
+              avatar: Icon(_helpCategoryIcon(code), size: 18),
+              onSelected: _busy ? null : (selected) { if (selected) setState(() => _category = code); }),
+        ]),
+        const SizedBox(height: 12),
+        Text('Urgency', style: Theme.of(context).textTheme.titleSmall),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final code in widget.categories.urgencies)
+            ChoiceChip(label: Text(categoryLabel(code)), selected: _urgency == code,
+              onSelected: _busy ? null : (selected) { if (selected) setState(() => _urgency = code); }),
+        ]),
+        const SizedBox(height: 12),
         TextField(
           key: const Key('help_details'),
           controller: _details,
-          maxLines: 4,
+          maxLines: 3,
           maxLength: 500,
           decoration: const InputDecoration(
             labelText: 'Describe what you need',
@@ -457,13 +372,14 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
           ),
         ),
         const SizedBox(height: SoloSpacing.sm),
-        HelpLocationPicker(onChanged: (value) => _location = value),
+        HelpLocationPicker(onChanged: (value) => setState(() { _location = value; _consent = false; }),
+          onCleared: () => setState(() { _location = null; _consent = false; })),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           value: _consent,
           title: const Text(
-            'I agree to share this approximate location with helpers',
+            'I agree to use this location for matching and share the selected point with my assigned helper. Other candidates see only an approximate area.',
           ),
           onChanged: (value) => setState(() => _consent = value ?? false),
         ),
@@ -480,7 +396,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
           child: SoloButton(
             label: 'Find Nearby Helper',
             isLoading: _busy,
-            onPressed: _submit,
+            onPressed: _location != null && _consent ? _submit : null,
           ),
         ),
       ],
@@ -490,11 +406,14 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
 
 final class _ActiveRequestCard extends StatefulWidget {
   const _ActiveRequestCard({
+    super.key,
+    required this.active,
     required this.request,
     required this.repository,
     required this.onChanged,
   });
 
+  final bool active;
   final HelpRequest request;
   final HelpMeApiRepository repository;
   final Future<void> Function() onChanged;
@@ -577,9 +496,10 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (searching)
-              SearchingPanel(status: request.status)
-            else ...[
+            if (searching) ...[
+              SearchingPanel(status: request.status, expiresAt: request.expiresAt),
+              NearbyHelpMap(key: ValueKey('nearby_${request.requestId}'), repository: widget.repository, requestId: request.requestId),
+            ] else ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -615,10 +535,11 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                 const SizedBox(height: SoloSpacing.sm),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const CircleAvatar(
+                  leading: ProfilePhotoAvatar(
+                    travelerId: assignment.helperUserId,
+                    radius: 25,
                     backgroundColor: SoloPalette.sage,
-                    foregroundColor: SoloPalette.forest,
-                    child: Icon(Icons.person),
+                    child: const Icon(Icons.person, color: SoloPalette.forest),
                   ),
                   title: Text(
                     assignment.helperName.isEmpty
@@ -628,9 +549,10 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                   ),
                   subtitle: Text('SoloMate Helper - ${assignment.statusLabel}'),
                 ),
-                if (request.status == HelpStatus.onTheWay)
-                  HelperTrackingCard(
+                if (request.status == HelpStatus.accepted || request.status == HelpStatus.onTheWay)
+                  RequesterLivePanel(
                     key: ValueKey('track_${assignment.assignmentId}'),
+                    active: widget.active,
                     repository: widget.repository,
                     assignment: assignment,
                   ),
@@ -644,16 +566,16 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
               RequestProgress(status: request.status),
             ],
             const SizedBox(height: SoloSpacing.md),
-            Text(
-              '${categoryLabel(request.categoryCode)} - ${categoryLabel(request.urgency)}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(categoryLabel(request.categoryCode)),
+              subtitle: Text(categoryLabel(request.urgency)),
+              children: [
+                Align(alignment: Alignment.centerLeft, child: Text(request.details)),
+                if (request.locationLabel != null)
+                  Align(alignment: Alignment.centerLeft, child: Text(request.locationLabel!, style: const TextStyle(color: SoloPalette.mutedText))),
+              ],
             ),
-            Text(request.details),
-            if (request.locationLabel != null)
-              Text(
-                'Near ${request.locationLabel}',
-                style: const TextStyle(color: SoloPalette.mutedText),
-              ),
             if (request.status == HelpStatus.arrived) ...[
               const SizedBox(height: SoloSpacing.md),
               Container(
@@ -670,7 +592,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
               SizedBox(
                 width: double.infinity,
                 child: SoloButton(
-                  label: 'Mark as Completed',
+                  label: 'Complete assistance',
                   isLoading: _busy,
                   onPressed: () => _run(
                     'Complete this request?',
@@ -699,7 +621,9 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
 // ---- Helper -------------------------------------------------------------------
 
 final class _HelperView extends StatefulWidget {
-  const _HelperView({required this.repository});
+  const _HelperView({required this.repository, required this.active});
+
+  final bool active;
 
   final HelpMeApiRepository repository;
 
@@ -724,18 +648,66 @@ final class _HelperData {
 }
 
 final class _HelperViewState extends State<_HelperView>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   late final Loadable<_HelperData> _data = Loadable(_fetch);
+  late final Loadable<List<Map<String, Object?>>> _completed = Loadable(widget.repository.completedAssistance);
   late final Loadable<HelpCategories> _categories = Loadable(
     widget.repository.categories,
   );
   HelpLocation? _location;
   bool _consent = false;
   bool _busy = false;
+  bool _autoRefresh = false;
+  bool _refreshingLocation = false;
+  bool _showArea = false;
+  String? _heartbeatMessage;
+  DateTime? _lastHeartbeatAttempt;
   Timer? _poll;
+  AppLifecycleState? _lifecycle;
+
+  bool get _visible => mounted && widget.active &&
+      _lifecycle == AppLifecycleState.resumed &&
+      DefaultTabController.maybeOf(context)?.index == 1 &&
+      (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycle = state;
+  }
+
+  Future<void> _heartbeat() async {
+    if (!_visible || !_autoRefresh || !_consent || _busy || _refreshingLocation) return;
+    final data = _data.data;
+    if (data == null || !data.mode.enabled || !data.availability.isAvailable || data.mode.hasActiveAssignment) return;
+    final now = DateTime.now();
+    if (_lastHeartbeatAttempt != null && now.difference(_lastHeartbeatAttempt!) < const Duration(seconds: 30)) return;
+    _lastHeartbeatAttempt = now;
+    setState(() => _refreshingLocation = true);
+    try {
+      final fix = await const GeolocatorLocationProvider().current();
+      if (!_visible || !_autoRefresh || !_consent || _busy) return;
+      if (!fix.hasFix) {
+        setState(() { _heartbeatMessage = 'GPS refresh failed. Update your location to stay available.'; });
+        return;
+      }
+      final latest = await widget.repository.availability();
+      if (!_visible || !_autoRefresh || !_consent || _busy || !latest.isAvailable) return;
+      final fresh = HelpLocation.fromGps(latitude: fix.latitude!, longitude: fix.longitude!, accuracyMeters: fix.accuracyMeters!, capturedAt: fix.capturedAt ?? DateTime.now());
+      await widget.repository.setAvailability(latest, isAvailable: true, location: fresh, shareLocation: true, showApproximateArea: _showArea);
+      if (mounted) {
+        setState(() => _heartbeatMessage = null);
+        await _data.load();
+      }
+    } on Object {
+      if (mounted) setState(() => _heartbeatMessage = 'Availability refresh failed. Try updating your location.');
+    } finally {
+      if (mounted) setState(() => _refreshingLocation = false);
+      else _refreshingLocation = false;
+    }
+  }
 
   Future<_HelperData> _fetch() async {
     final repository = widget.repository;
@@ -759,25 +731,35 @@ final class _HelperViewState extends State<_HelperView>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _lifecycle = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     _categories.load();
+    _completed.load();
     _poll = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (mounted && (_data.data?.mode.enabled ?? false)) _data.load();
+      if (!_visible || _busy || _refreshingLocation || _data.isLoading) return;
+      unawaited(_data.load());
+      if (!_completed.isLoading) unawaited(_completed.load());
+      if (_data.data?.mode.enabled ?? false) unawaited(_heartbeat());
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poll?.cancel();
     _data.dispose();
+    _completed.dispose();
     _categories.dispose();
     super.dispose();
   }
 
-  Future<void> _do(Future<void> Function() action) async {
+  Future<bool> _do(Future<void> Function() action) async {
+    if (_busy || _refreshingLocation) return false;
     setState(() => _busy = true);
-
+    var success = false;
     try {
       await action();
+      success = true;
       await _data.load();
     } on Object catch (error) {
       if (mounted) {
@@ -787,6 +769,23 @@ final class _HelperViewState extends State<_HelperView>
     }
 
     if (mounted) setState(() => _busy = false);
+    return success;
+  }
+
+  Future<void> _goAvailable(_HelperData data) async {
+    final point = _location;
+    if (!_consent || point == null || data.skills.isEmpty) return;
+    if (DateTime.now().toUtc().difference(point.capturedAt) >= const Duration(seconds: 90)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Update your GPS or select your place again first.')));
+      return;
+    }
+    final success = await _do(() async { await widget.repository.setAvailability(data.availability, isAvailable: true, location: point, shareLocation: true, showApproximateArea: _showArea); });
+    if (mounted && success) setState(() { _autoRefresh = point.isGps && _consent; _lastHeartbeatAttempt = DateTime.now(); _heartbeatMessage = null; });
+  }
+
+  Future<void> _goUnavailable(HelperAvailability available) async {
+    setState(() { _autoRefresh = false; _consent = false; });
+    await _do(() async { await widget.repository.setAvailability(available, isAvailable: false, shareLocation: false); });
   }
 
   @override
@@ -799,8 +798,20 @@ final class _HelperViewState extends State<_HelperView>
       builder: (context, data) {
         final repository = widget.repository;
         final mode = data.mode;
-
+        if (data.assignments.isNotEmpty) {
+          return ListView(
+            key: const ValueKey('active_assistance'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(SoloDimensions.screenPadding),
+            children: [
+              Text('Active assistance', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              for (final assignment in data.assignments) _assignmentCard(assignment),
+            ],
+          );
+        }
         return ListView(
+          key: const ValueKey('helper_dashboard'),
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(SoloDimensions.screenPadding),
           children: [
@@ -809,30 +820,32 @@ final class _HelperViewState extends State<_HelperView>
                 title: const Text('Helping Mode'),
                 subtitle: Text(
                   mode.enabled
-                      ? 'You can receive offers from nearby travelers.'
+                      ? 'Choose skills and share a fresh location to receive offers.'
                       : 'Turn on to help other travelers. You stay in control.',
                 ),
                 value: mode.enabled,
-                onChanged: _busy
+                onChanged: _busy || _refreshingLocation
                     ? null
-                    : (value) =>
-                          _do(() => repository.setHelpingMode(mode, value)),
+                    : (value) {
+                        if (!value) setState(() { _autoRefresh = false; _consent = false; });
+                        _do(() => repository.setHelpingMode(mode, value));
+                      },
               ),
             ),
             if (mode.enabled) ...[
               const SizedBox(height: SoloSpacing.sm),
-              _availabilityCard(context, data),
-              const SizedBox(height: SoloSpacing.sm),
-              _skillsCard(context, data),
+              Card(child: ExpansionTile(
+                key: const PageStorageKey('helper_settings'),
+                maintainState: true,
+                initiallyExpanded: !data.availability.isFresh || data.skills.isEmpty,
+                leading: Icon(data.availability.isFresh ? Icons.check_circle_outline : Icons.settings_outlined),
+                title: Text(data.availability.isFresh && data.skills.isNotEmpty ? 'Available to help' : 'Set up availability'),
+                subtitle: const Text('Skills and location settings'),
+                children: [_skillsCard(context, data), _availabilityCard(context, data)],
+              )),
             ],
             const SizedBox(height: SoloSpacing.md),
-            Text('Active help', style: Theme.of(context).textTheme.titleSmall),
-            if (data.assignments.isEmpty)
-              const _Quiet('You have no active assignment.'),
-            for (final assignment in data.assignments)
-              _assignmentCard(assignment),
-            const SizedBox(height: SoloSpacing.md),
-            Text('Offers', style: Theme.of(context).textTheme.titleSmall),
+            Text('Incoming requests', style: Theme.of(context).textTheme.titleSmall),
             if (!mode.enabled)
               const _Quiet('Turn on Helping Mode to receive offers.')
             else if (data.offers.where((o) => o.isPending).isEmpty)
@@ -841,6 +854,22 @@ final class _HelperViewState extends State<_HelperView>
               ),
             for (final offer in data.offers.where((o) => o.isPending))
               _offerCard(offer),
+            const SizedBox(height: 16),
+            ListenableBuilder(listenable: _completed, builder: (context, _) {
+              final rows = _completed.data;
+              if (rows == null) {
+                return _completed.isLoading ? const _Quiet('Loading completed assistance…') :
+                  OutlinedButton.icon(onPressed: _completed.load, icon: const Icon(Icons.refresh), label: const Text('Retry assistance history'));
+              }
+              if (rows.isEmpty) return const _Quiet('Your completed assistance and ratings will appear here.');
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Latest completed help', style: Theme.of(context).textTheme.titleMedium),
+                if (_completed.failure != null) const _Quiet('Could not refresh ratings. Showing last saved results.'),
+                _ReceivedRatingCard(row: rows.first),
+                OutlinedButton.icon(icon: const Icon(Icons.history), label: const Text('Assistance history'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HelperHistory(repository: repository)))),
+              ]);
+            }),
           ],
         );
       },
@@ -858,63 +887,59 @@ final class _HelperViewState extends State<_HelperView>
           children: [
             Text('Availability', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: SoloSpacing.xs),
-            Text(
-              available.isAvailable
-                  ? 'You are available${available.hasUsableLocation ? '' : ' (share your location again to keep receiving offers)'}.'
-                  : 'You are not available. Offers need your availability and a recent approximate location.',
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Icon(available.isFresh && data.skills.isNotEmpty ? Icons.check_circle_outline : Icons.info_outline),
+                const SizedBox(width: 8),
+                Expanded(child: Text(available.isFresh && data.skills.isNotEmpty
+                    ? 'Available for matching' : available.isAvailable
+                    ? 'Location or availability needs refreshing' : 'Not available yet', style: const TextStyle(fontWeight: FontWeight.w600))),
+              ]),
             ),
-            const SizedBox(height: SoloSpacing.sm),
+            if (data.skills.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Select at least one helping skill above.')),
+            const SizedBox(height: 8),
             HelpLocationPicker(
-              helperNote: 'Requesters never see where you are.',
-              onChanged: (value) => _location = value,
+              helperNote: 'Used for matching. Live tracking with an assigned requester is separate.',
+              onChanged: (value) => setState(() { _location = value; _autoRefresh = false; _consent = false; }),
+              onCleared: () => setState(() { _location = null; _autoRefresh = false; _consent = false; }),
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _consent,
-              title: const Text(
-                'Share this approximate location while I am available',
-              ),
-              onChanged: (value) => setState(() => _consent = value ?? false),
+              title: const Text('Share this point for matching. GPS refreshes every 30 seconds while this Help Me tab is visible.'),
+              subtitle: const Text('Manual places need manual updates. Go unavailable to stop receiving offers.'),
+              onChanged: _busy || _refreshingLocation ? null : (value) {
+                if (value != true && available.isAvailable) { _goUnavailable(available); }
+                else { setState(() { _consent = value ?? false; if (!_consent) _autoRefresh = false; }); }
+              },
             ),
-            Wrap(
-              spacing: SoloSpacing.sm,
-              children: [
-                SoloButton(
-                  label: available.isAvailable
-                      ? 'Update location'
-                      : 'Go available',
-                  isLoading: _busy,
-                  onPressed: _consent && _location != null
-                      ? () => _do(
-                          () => widget.repository.setAvailability(
-                            available,
-                            isAvailable: true,
-                            location: _location!,
-                            shareLocation: true,
-                          ),
-                        )
-                      : null,
-                ),
-                if (available.isAvailable)
-                  SoloButton(
-                    label: 'Go unavailable',
-                    secondary: true,
-                    onPressed: _busy
-                        ? null
-                        : () => _do(
-                            () => widget.repository.setAvailability(
-                              available,
-                              isAvailable: false,
-                              location:
-                                  _location ??
-                                  HelpLocation.chosen(TripAnchor.all.first),
-                              shareLocation: false,
-                            ),
-                          ),
-                  ),
-              ],
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _showArea,
+              title: const Text('Show my approximate area to eligible nearby requests'),
+              subtitle: const Text('Optional. No exact GPS pin before acceptance. Applies when you go available or update your location.'),
+              onChanged: _busy || _refreshingLocation ? null : (value) async {
+                setState(() => _showArea = value ?? false);
+                if (value != true) {
+                  try { await widget.repository.hideHelperArea(); }
+                  catch (_) { if (mounted) setState(() => _heartbeatMessage = 'Could not hide the area immediately. It expires shortly.'); }
+                }
+              },
             ),
+            if (_heartbeatMessage != null) Text(_heartbeatMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            if (_autoRefresh) const Text('Automatic GPS refresh enabled.'),
+            if (available.lastAvailabilityAt != null) Text('Last availability update: ${_formatHelpClock(available.lastAvailabilityAt!)}'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              SoloButton(label: available.isAvailable ? 'Update location' : 'Go available', isLoading: _busy,
+                onPressed: _consent && _location != null && data.skills.isNotEmpty && !_refreshingLocation ? () => _goAvailable(data) : null),
+              if (available.isAvailable) SoloButton(label: 'Go unavailable', secondary: true,
+                onPressed: _busy || _refreshingLocation ? null : () => _goUnavailable(available)),
+            ]),
           ],
         ),
       ),
@@ -944,7 +969,7 @@ final class _HelperViewState extends State<_HelperView>
                       FilterChip(
                         label: Text(categoryLabel(code)),
                         selected: data.skills.contains(code),
-                        onSelected: _busy
+                        onSelected: _busy || _refreshingLocation
                             ? null
                             : (selected) {
                                 final next = [...data.skills];
@@ -973,9 +998,10 @@ final class _HelperViewState extends State<_HelperView>
               '${categoryLabel(offer.categoryCode)} - ${categoryLabel(offer.urgency)}',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            Text('Near ${offer.locationLabel ?? 'an approximate area'}'),
+            const SizedBox(height: 6),
+            Row(children: [const Icon(Icons.location_on_outlined, size: 18), const SizedBox(width: 6), Expanded(child: Text(offer.locationLabel?.startsWith('Near ') == true ? offer.locationLabel! : 'Near ${offer.locationLabel ?? 'an approximate area'}'))]),
             Text(
-              'Offer expires ${formatClock(offer.expiresAt)}',
+              'Offer expires ${_formatHelpClock(offer.expiresAt)}',
               style: const TextStyle(
                 fontSize: 12,
                 color: SoloPalette.mutedText,
@@ -1014,73 +1040,53 @@ final class _HelperViewState extends State<_HelperView>
     );
   }
 
+  Future<void> _openJourney(HelpAssignment assignment) async {
+    if (_busy || _refreshingLocation) return;
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('Start helping?'),
+      content: const Text('Your live GPS and navigation ETA will be shared with the assigned requester while the navigation screen is open. Google Navigation processes locations when you start road guidance. You can stop at any time.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))],
+    ));
+    if (yes != true || !mounted || _busy || _refreshingLocation) return;
+    if (assignment.canMarkOnTheWay) {
+      final ok = await _do(() async { final latest = await widget.repository.assignment(assignment.assignmentId); if (latest.canMarkOnTheWay) await widget.repository.markProgress(latest, 'ON_THE_WAY'); else if (latest.status != 2) throw StateError('Assignment no longer active'); });
+      if (!ok || !mounted) return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HelpJourneyScreen(repository: widget.repository, assignment: assignment)));
+    if (mounted) await _data.load();
+  }
+
   Widget _assignmentCard(HelpAssignment assignment) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(SoloSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'You are helping a traveler - ${assignment.statusLabel}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: SoloSpacing.sm),
-            Wrap(
-              spacing: SoloSpacing.sm,
-              children: [
-                if (assignment.canMarkOnTheWay)
-                  SoloButton(
-                    label: 'I am on the way',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () => widget.repository.markProgress(
-                        assignment,
-                        'ON_THE_WAY',
-                      ),
-                    ),
-                  ),
-                if (assignment.canMarkArrived)
-                  SoloButton(
-                    label: 'I have arrived',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () =>
-                          widget.repository.markProgress(assignment, 'ARRIVED'),
-                    ),
-                  ),
-                SoloButton(
-                  label: 'Withdraw',
-                  secondary: true,
-                  onPressed: _busy
-                      ? null
-                      : () => _do(
-                          () => widget.repository.withdraw(
-                            assignment,
-                            reason: 'Unable to help',
-                          ),
-                        ),
-                ),
-              ],
-            ),
-            if (assignment.status == 2)
-              HelperLocationSharing(
-                key: ValueKey('share_${assignment.assignmentId}'),
-                repository: widget.repository,
-                assignment: assignment,
-              ),
-            if (assignment.status == 3)
-              const Padding(
-                padding: EdgeInsets.only(top: SoloSpacing.sm),
-                child: Text(
-                  'Waiting for the traveler to confirm the help is complete.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Icon(assignment.status == 3 ? Icons.check_circle_outline : Icons.volunteer_activism_outlined,
+          size: 52, color: SoloPalette.forest),
+        const SizedBox(height: 12),
+        Text(assignment.status == 3 ? 'You have arrived' : 'Help request accepted', textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        Text(assignment.status == 3 ? 'Waiting for the requester to confirm assistance is complete.' :
+          'Navigate to the requester when they share their location.', textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        if (assignment.canMarkOnTheWay || assignment.canMarkArrived)
+          SoloButton(label: 'Navigate to requester', isLoading: _busy,
+            onPressed: _busy || _refreshingLocation ? null : () => _openJourney(assignment)),
+        if (assignment.canMarkArrived) ...[
+          const SizedBox(height: 8),
+          SoloButton(label: 'I have arrived', secondary: true, isLoading: _busy,
+            onPressed: () => _do(() => widget.repository.markProgress(assignment, 'ARRIVED'))),
+        ],
+        const SizedBox(height: 8),
+        TextButton(onPressed: _busy ? null : () async {
+          final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+            title: const Text('Withdraw assistance?'), content: const Text('The traveler will need another helper.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep helping')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Withdraw'))]));
+          if (yes == true && mounted) await _do(() => widget.repository.withdraw(assignment, reason: 'Unable to help'));
+        }, child: const Text('Withdraw assistance')),
+      ],
+    )));
   }
 }
 
@@ -1096,111 +1102,204 @@ final class _Quiet extends StatelessWidget {
   );
 }
 
-/// H7: one 1-5 star rating with an optional comment after a completed request.
-final class _FeedbackCard extends StatefulWidget {
-  const _FeedbackCard({
-    super.key,
-    required this.request,
-    required this.repository,
-  });
-
+/// Completion is a separate state. The new request form is not mounted until Done.
+final class _RequestOutcome extends StatefulWidget {
+  const _RequestOutcome({super.key, required this.request, required this.repository, required this.onDone});
   final HelpRequest request;
   final HelpMeApiRepository repository;
-
+  final VoidCallback onDone;
   @override
-  State<_FeedbackCard> createState() => _FeedbackCardState();
+  State<_RequestOutcome> createState() => _RequestOutcomeState();
 }
 
-final class _FeedbackCardState extends State<_FeedbackCard> {
-  final _comment = TextEditingController();
-  bool? _alreadyGiven;
-  int _stars = 0;
-  bool _busy = false;
-  String? _error;
+final class _RequestOutcomeState extends State<_RequestOutcome> {
+  late Future<bool> _rated = widget.repository.hasFeedback(widget.request.requestId);
+  @override
+  Widget build(BuildContext context) {
+    final completed = widget.request.status == HelpStatus.completed;
+    final assignment = widget.request.assignment;
+    return Card(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Icon(completed ? Icons.check_circle_outline : Icons.info_outline, size: 64,
+          color: completed ? SoloPalette.forest : SoloPalette.warning),
+        const SizedBox(height: 16),
+        Text(completed ? 'Help completed!' : HelpStatus.label(widget.request.status),
+          textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        Text(completed ? 'Thank you for using Help Me.' : 'You can ask for help again whenever you need it.', textAlign: TextAlign.center),
+        if (completed && assignment != null) ...[
+          const SizedBox(height: 18),
+          ListTile(contentPadding: EdgeInsets.zero,
+            leading: ProfilePhotoAvatar(travelerId: assignment.helperUserId, radius: 24,
+              backgroundColor: SoloPalette.sage, child: const Icon(Icons.person, color: SoloPalette.forest)),
+            title: Text(assignment.helperName.isEmpty ? 'Your helper' : assignment.helperName),
+            subtitle: Text(categoryLabel(widget.request.categoryCode))),
+        ],
+        if (completed) ...[
+          const SizedBox(height: 12),
+          FutureBuilder<bool>(future: _rated, builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+            if (snapshot.hasError) return OutlinedButton.icon(onPressed: () => setState(() { _rated = widget.repository.hasFeedback(widget.request.requestId); }), icon: const Icon(Icons.refresh), label: const Text('Retry feedback status'));
+            if (snapshot.data == true) return const ListTile(contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.check_circle, color: SoloPalette.forest), title: Text('Feedback submitted'), subtitle: Text('Thank you for rating your helper.'));
+            return SoloButton(label: 'Rate your helper', onPressed: () async {
+              final sent = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => _FeedbackPage(request: widget.request, repository: widget.repository)));
+              if (!mounted) return;
+              setState(() { _rated = sent == true ? Future<bool>.value(true) : widget.repository.hasFeedback(widget.request.requestId); });
+            });
+          }),
+        ],
+        const SizedBox(height: 12),
+        SoloButton(label: 'Back to Help Me', secondary: completed, onPressed: widget.onDone),
+      ],
+    )));
+  }
+}
 
+final class _RequestHistory extends StatelessWidget {
+  const _RequestHistory({required this.requests, required this.repository});
+  final List<HelpRequest> requests;
+  final HelpMeApiRepository repository;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My help history')),
+    body: SafeArea(child: ListView.separated(padding: const EdgeInsets.all(16),
+      itemCount: requests.length, separatorBuilder: (_, _) => const Divider(),
+      itemBuilder: (context, index) {
+        final request = requests[index];
+        return ListTile(title: Text(categoryLabel(request.categoryCode)),
+          subtitle: Text(HelpStatus.label(request.status)),
+          trailing: request.status == HelpStatus.completed ? const Icon(Icons.chevron_right) : null,
+          onTap: request.status != HelpStatus.completed ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
+            appBar: AppBar(title: const Text('Completed assistance')),
+            body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
+              _RequestOutcome(request: request, repository: repository, onDone: () => Navigator.of(context).pop()),
+            ])),
+          ))));
+      },
+    )),
+  );
+}
+
+/// One rating per completed request, with its own focused screen.
+final class _FeedbackPage extends StatefulWidget {
+  const _FeedbackPage({required this.request, required this.repository});
+  final HelpRequest request;
+  final HelpMeApiRepository repository;
+  @override
+  State<_FeedbackPage> createState() => _FeedbackPageState();
+}
+
+final class _FeedbackPageState extends State<_FeedbackPage> {
+  final _comment = TextEditingController();
+  int _stars = 0;
+  bool _busy = false, _sent = false;
+  String? _error;
+  @override
+  void dispose() { _comment.dispose(); super.dispose(); }
+  Future<void> _submit() async {
+    if (_busy || _stars < 1 || _sent) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await widget.repository.submitFeedback(widget.request.requestId, _stars, _comment.text);
+      if (mounted) setState(() => _sent = true);
+    } catch (error) {
+      // A lost response may mean the first submission actually succeeded.
+      try {
+        final given = await widget.repository.hasFeedback(widget.request.requestId);
+        if (mounted && given) setState(() => _sent = true);
+        else if (mounted) setState(() => _error = _explain(error));
+      } catch (_) { if (mounted) setState(() => _error = _explain(error)); }
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(_sent ? 'Thank you' : 'Rate your helper')),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
+      Icon(_sent ? Icons.check_circle_outline : Icons.star_outline, size: 64, color: SoloPalette.forest),
+      const SizedBox(height: 18),
+      Text(_sent ? 'Feedback submitted!' : 'How was your experience?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 8),
+      Text(_sent ? 'Your helper can now see your rating.' : 'Rate the assistance you received.', textAlign: TextAlign.center),
+      const SizedBox(height: 24),
+      if (!_sent) ...[
+        Row(children: [for (var i = 1; i <= 5; i++) Expanded(child: IconButton(
+          tooltip: '$i ${i == 1 ? 'star' : 'stars'}',
+          icon: Icon(i <= _stars ? Icons.star : Icons.star_border, color: SoloPalette.warning, size: 30),
+          onPressed: _busy ? null : () => setState(() => _stars = i),
+        ))]),
+        if (_stars > 0) Text('$_stars / 5', textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        TextField(controller: _comment, enabled: !_busy, maxLength: 200, maxLines: 3,
+          decoration: const InputDecoration(labelText: 'Comment (optional)')),
+        if (_error != null) Text(_error!, style: const TextStyle(color: SoloPalette.danger)),
+        const SizedBox(height: 12),
+        SoloButton(label: 'Submit feedback', isLoading: _busy, onPressed: _stars == 0 ? null : _submit),
+      ] else SoloButton(label: 'Done', onPressed: () => Navigator.pop(context, true)),
+    ])),
+  );
+}
+
+final class _ReceivedRatingCard extends StatelessWidget {
+  const _ReceivedRatingCard({required this.row});
+  final Map<String, Object?> row;
+  @override
+  Widget build(BuildContext context) {
+    final stars = row['stars'];
+    final when = DateTime.tryParse(row['completedAt']?.toString() ?? '')?.toLocal();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Icon(Icons.check_circle_outline, color: SoloPalette.forest), const SizedBox(width: 8),
+          Expanded(child: Text('${categoryLabel(row['categoryCode']?.toString() ?? 'Help')} completed', style: Theme.of(context).textTheme.titleMedium))]),
+        if (when != null) Text(MaterialLocalizations.of(context).formatMediumDate(when)),
+        const SizedBox(height: 8),
+        if (stars is num && stars >= 1 && stars <= 5) ...[
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, color: SoloPalette.warning, size: 22),
+            const SizedBox(width: 8), Text('${stars.toInt()} / 5'),
+          ]),
+          const Text('Rating received'),
+        ] else const Text('Waiting for feedback'),
+      ],
+    )));
+  }
+}
+
+final class _HelperHistory extends StatefulWidget {
+  const _HelperHistory({required this.repository});
+  final HelpMeApiRepository repository;
+  @override
+  State<_HelperHistory> createState() => _HelperHistoryState();
+}
+final class _HelperHistoryState extends State<_HelperHistory> {
+  late final Loadable<List<Map<String, Object?>>> _history = Loadable(widget.repository.completedAssistance);
+  Timer? _timer;
   @override
   void initState() {
     super.initState();
-    widget.repository.hasFeedback(widget.request.requestId).then((given) {
-      if (mounted) setState(() => _alreadyGiven = given);
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (mounted && !_history.isLoading && (ModalRoute.of(context)?.isCurrent ?? false) &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) unawaited(_history.load());
     });
   }
-
   @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_stars < 1) {
-      setState(() => _error = 'Choose 1 to 5 stars.');
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    try {
-      await widget.repository.submitFeedback(
-        widget.request.requestId,
-        _stars,
-        _comment.text,
-      );
-      if (mounted) setState(() => _alreadyGiven = true);
-    } on Object catch (error) {
-      if (mounted) setState(() => _error = _explain(error));
-    }
-
-    if (mounted) setState(() => _busy = false);
-  }
-
+  void dispose() { _timer?.cancel(); _history.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) {
-    if (_alreadyGiven != false) return const SizedBox.shrink();
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Assistance history')),
+    body: SafeArea(child: LoadableView<List<Map<String, Object?>>>(source: _history,
+      builder: (context, rows) => ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+        if (_history.failure != null) const _Quiet('Could not refresh ratings. Showing last saved results.'),
+        if (rows.isEmpty) const _Quiet('No completed assistance yet.'),
+        for (final row in rows) _ReceivedRatingCard(row: row),
+      ]),
+    )),
+  );
+}
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(SoloSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Rate Your Helper',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Row(
-              children: [
-                for (var i = 1; i <= 5; i++)
-                  IconButton(
-                    tooltip: '$i star',
-                    icon: Icon(
-                      i <= _stars ? Icons.star : Icons.star_border,
-                      color: SoloPalette.warning,
-                    ),
-                    onPressed: () => setState(() => _stars = i),
-                  ),
-              ],
-            ),
-            TextField(
-              controller: _comment,
-              maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: 'Comment (optional)',
-              ),
-            ),
-            if (_error != null)
-              Text(_error!, style: const TextStyle(color: SoloPalette.danger)),
-            SoloButton(
-              label: 'Submit Feedback',
-              isLoading: _busy,
-              onPressed: _submit,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+IconData _helpCategoryIcon(String code) {
+  final value = code.toUpperCase();
+  if (value.contains('DIRECTION')) return Icons.signpost_outlined;
+  if (value.contains('TRANSPORT')) return Icons.directions_car_outlined;
+  if (value.contains('LANGUAGE')) return Icons.translate;
+  return Icons.volunteer_activism_outlined;
 }

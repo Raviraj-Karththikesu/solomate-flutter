@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -125,10 +126,11 @@ class RequestSentScreen extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              CircleAvatar(
+              ProfilePhotoAvatar(
+                travelerId: traveler.id,
                 radius: 36,
                 backgroundColor: sage,
-                foregroundImage: _photo,
+                previewImage: _photo,
                 child: const Icon(
                   Icons.person_outline,
                   color: forest,
@@ -514,7 +516,9 @@ class RequestSentScreen extends StatelessWidget {
                               const SizedBox(height: 12),
                               _progressCard(),
                               const SizedBox(height: 12),
-                              _notificationCard(),
+                              _notificationCard(
+                                live: ConnectMeScope.maybeOf(context) != null,
+                              ),
                               const SizedBox(height: 14),
                               _buttons(context),
                             ],

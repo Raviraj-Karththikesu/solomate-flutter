@@ -138,19 +138,24 @@ final class ProfileCollectionsViewModel extends ChangeNotifier {
     _notify();
   });
 
-  Future<bool> replaceInterests(List<String> ids) async {
-    try {
-      ProfileCollectionsDto.validateInterestIds(ids);
-      final ownedIds = _interests
-          .map((interest) => interest.interestId.toLowerCase())
-          .toSet();
-      if (ids.any((id) => !ownedIds.contains(id.toLowerCase()))) {
-        return false; // No catalogue was provided; cannot invent selectable IDs.
-      }
-    } on FormatException {
-      return false;
-    }
+  Future<bool> replaceInterests(
+    List<String> ids, {
+    Iterable<String>? catalogueIds,
+  }) async {
     return _mutate(() async {
+      if (catalogueIds != null && _interestsStatus != CollectionStatus.ready) {
+        throw const ApiFailure(ApiErrorKind.invalidRequest);
+      }
+      ProfileCollectionsDto.validateInterestIds(ids);
+      // The catalogue picker may add active server catalogue entries.
+      // Other callers without a catalogue can only retain/remove saved IDs.
+      final allowedIds = (catalogueIds ??
+              _interests.map((interest) => interest.interestId))
+          .map((id) => id.toLowerCase())
+          .toSet();
+      if (ids.any((id) => !allowedIds.contains(id.toLowerCase()))) {
+        throw const FormatException('Unknown interest identifier.');
+      }
       final selected = await _actions.replaceInterests(ids);
       if (_disposed) return;
       _interests = selected;

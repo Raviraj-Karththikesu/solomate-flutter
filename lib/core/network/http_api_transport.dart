@@ -102,25 +102,33 @@ final class HttpApiTransport implements ApiTransport {
 
     final body = request.body;
 
-    if (body != null) {
+    if (request.bodyBytes != null) {
+      outgoing.bodyBytes = request.bodyBytes!;
+    } else if (body != null) {
       outgoing.bodyBytes = utf8.encode(body);
     }
 
     final response = await _client.send(outgoing);
 
+    final binary = request.binaryResponse &&
+        response.statusCode >= 200 && response.statusCode < 300;
+    final limit = binary ? 10 * 1024 * 1024 : maxResponseBytes;
     final bytes = BytesBuilder(copy: false);
 
     await for (final chunk in response.stream) {
-      if (bytes.length + chunk.length > maxResponseBytes) {
+      if (bytes.length + chunk.length > limit) {
         throw const FormatException('API response exceeds allowed size.');
       }
 
       bytes.add(chunk);
     }
 
+    final data = bytes.takeBytes();
     return ApiResponse(
       statusCode: response.statusCode,
-      body: utf8.decode(bytes.takeBytes()),
+      body: binary ? '' : utf8.decode(data),
+      bodyBytes: binary ? data : null,
+      contentType: response.headers['content-type'],
     );
   }
 

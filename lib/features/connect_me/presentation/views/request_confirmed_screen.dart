@@ -3,6 +3,7 @@ import 'traveler_details_screen.dart';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -189,10 +190,11 @@ class RequestConfirmedScreen extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  CircleAvatar(
+                  ProfilePhotoAvatar(
+                    travelerId: traveler.id,
                     radius: 34,
                     backgroundColor: const Color(0xFFE8F3E7),
-                    foregroundImage: image,
+                    previewImage: image,
                     child: const Icon(
                       Icons.person_rounded,
                       color: forest,

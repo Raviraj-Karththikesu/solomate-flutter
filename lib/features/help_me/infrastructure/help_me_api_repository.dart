@@ -1,3 +1,4 @@
+import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
@@ -132,9 +133,18 @@ final class HelpMeApiRepository {
         'feedback',
       ]);
       return true;
-    } on Object {
-      return false;
+    } on ApiFailure catch (error) {
+      if (error.kind == ApiErrorKind.notFound) return false;
+      rethrow;
     }
+  }
+
+  /// Recent completed assignments and ratings for the signed-in helper only.
+  Future<List<Map<String, Object?>>> completedAssistance() async {
+    final body = await _api.request(ApiMethod.get, const [
+      'v1', 'helpers', 'completed-assistance',
+    ]);
+    return Json.listOf(body, (json) => json);
   }
 
   // ---- Helper ---------------------------------------------------------------
@@ -180,9 +190,13 @@ final class HelpMeApiRepository {
   Future<HelperAvailability> setAvailability(
     HelperAvailability current, {
     required bool isAvailable,
-    required HelpLocation location,
+    HelpLocation? location,
     required bool shareLocation,
+    bool showApproximateArea = false,
   }) async {
+    if (isAvailable && (location == null || !shareLocation)) {
+      throw ArgumentError('Availability requires a consented location.');
+    }
     return _availability(
       Json.map(
         await _api.request(
@@ -190,10 +204,13 @@ final class HelpMeApiRepository {
           const ['v1', 'helpers', 'availability'],
           body: {
             'isAvailable': isAvailable,
-            'latitude': location.latitude,
-            'longitude': location.longitude,
-            'locationCapturedAt': location.capturedAt.toIso8601String(),
-            'locationSharingConsent': shareLocation,
+            'showApproximateArea': isAvailable && shareLocation && showApproximateArea,
+            if (isAvailable && location != null) ...{
+              'latitude': location.latitude,
+              'longitude': location.longitude,
+              'locationCapturedAt': location.capturedAt.toIso8601String(),
+            },
+            'locationSharingConsent': isAvailable && shareLocation,
             'expectedVersion': current.version,
             'idempotencyKey': newUuid(),
           },
@@ -343,6 +360,37 @@ final class HelpMeApiRepository {
     );
   }
 
+  Future<void> hideHelperArea() async { await _api.request(ApiMethod.delete, const ['v1', 'helpers', 'area']); }
+
+  Future<Map<String, Object?>> nearbyMap(String requestId) async => Json.map(
+    await _api.request(ApiMethod.get, ['v1', 'help-requests', requestId, 'nearby-map']),
+  );
+
+  Future<Map<String, Object?>?> requesterPosition(String assignmentId) async {
+    final response = Json.map(await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId, 'requester-position']));
+    final position = response['position'];
+    return position == null ? null : Json.map(position);
+  }
+
+  Future<void> shareRequesterPosition(String assignmentId, {required bool enabled,
+    double? latitude, double? longitude, double? accuracy, DateTime? capturedAt}) async {
+    await _api.request(ApiMethod.put, ['v1', 'assignments', assignmentId, 'requester-position'], body: {
+      'enabled': enabled,
+      if (enabled) ...{
+        'latitude': latitude, 'longitude': longitude, 'accuracyMeters': accuracy,
+        'capturedAt': capturedAt?.toUtc().toIso8601String(), 'allowGoogleNavigation': true,
+      },
+    });
+  }
+
+  Future<Map<String, Object?>> destination(String assignmentId) async => Json.map(
+    await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId, 'destination']),
+  );
+
+  Future<HelpAssignment> assignment(String assignmentId) async => _assignment(Json.map(
+    await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId]),
+  ));
+
   // ---- Emergency ------------------------------------------------------------
 
   /// Verified emergency numbers. The server answers 503 until an official,
@@ -354,7 +402,11 @@ final class HelpMeApiRepository {
       query: {'country': country},
     );
 
-    return Json.list(body).map(Json.map).toList(growable: false);
+    return Json.list(body).map(Json.map).map((item) => <String, Object?>{
+      ...item,
+      'name': item['serviceName'] ?? item['name'],
+      'phoneNumber': item['phone'] ?? item['phoneNumber'],
+    }).toList(growable: false);
   }
 
   // ---- Mapping --------------------------------------------------------------
@@ -370,6 +422,7 @@ final class HelpMeApiRepository {
       HelperAvailability(
         isAvailable: Json.boolean(json, 'isAvailable'),
         hasUsableLocation: Json.boolean(json, 'hasUsableLocation'),
+        lastAvailabilityAt: Json.date(json, 'lastAvailabilityAt'),
         version: Json.text(json, 'version'),
       );
 
@@ -378,6 +431,7 @@ final class HelpMeApiRepository {
         assignmentId: Json.string(json, 'assignmentId'),
         requestId: Json.string(json, 'requestId'),
         helperName: Json.text(json, 'helperDisplayName'),
+        helperUserId: Json.stringOrNull(json, 'helperUserId'),
         status: Json.integer(json, 'status'),
         version: Json.text(json, 'version'),
         assignedAt: Json.date(json, 'assignedAt'),

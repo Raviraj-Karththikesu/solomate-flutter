@@ -77,11 +77,13 @@ final class HelpAssignment {
     required this.status,
     required this.version,
     this.assignedAt,
+    this.helperUserId,
   });
 
   final String assignmentId;
   final String requestId;
   final String helperName;
+  final String? helperUserId;
 
   /// 1 assigned, 2 on the way, 3 arrived, 4 completed, 5 cancelled.
   final int status;
@@ -176,10 +178,16 @@ final class HelperAvailability {
     required this.isAvailable,
     required this.hasUsableLocation,
     required this.version,
+    this.lastAvailabilityAt,
   });
 
   final bool isAvailable;
   final bool hasUsableLocation;
+  final DateTime? lastAvailabilityAt;
+
+  bool get isFresh => isAvailable && hasUsableLocation &&
+      lastAvailabilityAt != null &&
+      DateTime.now().difference(lastAvailabilityAt!) < const Duration(seconds: 90);
   final String version;
 }
 

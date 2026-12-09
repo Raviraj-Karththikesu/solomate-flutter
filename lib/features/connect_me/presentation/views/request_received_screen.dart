@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -101,12 +102,11 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: const CircleAvatar(
+              child: const ProfilePhotoAvatar(
+                own: true,
                 radius: 48,
                 backgroundColor: sage,
-                foregroundImage: AssetImage(
-                  'assets/images/connect_me/travelers/nimal.png',
-                ),
+                child: Icon(Icons.person_outline, color: forest, size: 48),
               ),
             ),
           ),
@@ -118,10 +118,11 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: CircleAvatar(
+              child: ProfilePhotoAvatar(
+                travelerId: traveler.id,
                 radius: 48,
                 backgroundColor: sage,
-                foregroundImage: travelerPhoto,
+                previewImage: travelerPhoto,
                 child: const Icon(
                   Icons.person_rounded,
                   color: forest,
@@ -222,10 +223,11 @@ class RequestReceivedScreen extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  CircleAvatar(
+                  ProfilePhotoAvatar(
+                    travelerId: traveler.id,
                     radius: 32,
                     backgroundColor: sage,
-                    foregroundImage: travelerPhoto,
+                    previewImage: travelerPhoto,
                     child: const Icon(Icons.person_outline),
                   ),
                   if (traveler.isOnline)

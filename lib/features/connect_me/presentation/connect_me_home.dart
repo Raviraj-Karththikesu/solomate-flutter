@@ -37,7 +37,7 @@ final class _ConnectMeHomeState extends State<ConnectMeHome> {
   Widget build(BuildContext context) {
     return ConnectMeScope(
       controller: _controller,
-      child: const ExploreTravelersScreen(),
+      child: const ExploreTravelersScreen(requireLive: true),
     );
   }
 }

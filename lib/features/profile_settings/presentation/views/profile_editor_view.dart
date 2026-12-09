@@ -4,6 +4,8 @@ import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../domain/entities/profile_details.dart';
 import '../view_models/profile_settings_view_model.dart';
+import '../widgets/profile_photo_editor.dart';
+import '../../../../app/solo_services_scope.dart';
 
 final class ProfileEditorView extends StatefulWidget {
   const ProfileEditorView({super.key, required this.viewModel});
@@ -15,6 +17,7 @@ final class ProfileEditorView extends StatefulWidget {
 
 final class _ProfileEditorViewState extends State<ProfileEditorView> {
   final _formKey = GlobalKey<FormState>();
+  bool _photoBusy = false;
   late final TextEditingController _name;
   late final TextEditingController _country;
   late final TextEditingController _city;
@@ -56,6 +59,10 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.viewModel.profile != null &&
+                    context.dependOnInheritedWidgetOfExactType<SoloServicesScope>() != null)
+                  ProfilePhotoEditor(viewModel: widget.viewModel,
+                    onBusy: (busy) { if (mounted) setState(() => _photoBusy = busy); }),
                 TextFormField(
                   controller: _name,
                   maxLength: 120,
@@ -104,8 +111,9 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                   label: widget.viewModel.profile == null
                       ? 'Create profile'
                       : 'Save changes',
-                  isLoading: widget.viewModel.saving,
+                  isLoading: widget.viewModel.saving || _photoBusy,
                   onPressed: () async {
+                    if (_photoBusy) return;
                     if (!(_formKey.currentState?.validate() ?? false)) return;
                     final result = await widget.viewModel.save(
                       ProfileDraft(

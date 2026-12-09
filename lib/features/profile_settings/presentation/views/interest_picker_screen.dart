@@ -51,12 +51,28 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save(List<CatalogueItem> items) async {
     final ids = _selected;
-    if (ids == null) return;
+    if (ids == null || _saving) return;
 
+    if (widget.viewModel.interestsStatus != CollectionStatus.ready) {
+      await widget.viewModel.loadInterests();
+      if (!mounted) return;
+      if (widget.viewModel.interestsStatus == CollectionStatus.ready) {
+        setState(() => _selected = widget.viewModel.interests
+            .map((interest) => interest.interestId)
+            .toSet());
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reloaded interests if available. Please check your selection and try again.')),
+      );
+      return;
+    }
     setState(() => _saving = true);
-    final saved = await widget.viewModel.replaceInterests(ids.toList());
+    final saved = await widget.viewModel.replaceInterests(
+      ids.toList(),
+      catalogueIds: items.map((item) => item.id),
+    );
     if (!mounted) return;
     setState(() => _saving = false);
 
@@ -114,7 +130,7 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
                     SoloButton(
                       label: 'Save interests',
                       isLoading: _saving,
-                      onPressed: _save,
+                      onPressed: _saving ? null : () => _save(items),
                     ),
                   ],
                 ),

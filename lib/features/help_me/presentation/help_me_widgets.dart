@@ -292,7 +292,9 @@ final class EmergencyDetailScreen extends StatelessWidget {
 /// H2: "Searching for a Nearby Helper" with a pulsing radar and the three
 /// checklist steps. No distance or count is shown because none is known.
 final class SearchingPanel extends StatefulWidget {
-  const SearchingPanel({super.key, required this.status});
+  const SearchingPanel({super.key, required this.status, this.expiresAt});
+
+  final DateTime? expiresAt;
 
   final int status;
 
@@ -344,7 +346,7 @@ final class _SearchingPanelState extends State<SearchingPanel>
     return Column(
       children: [
         SizedBox(
-          height: 170,
+          height: 112,
           child: AnimatedBuilder(
             animation: _pulse,
             builder: (context, _) => CustomPaint(
@@ -360,8 +362,8 @@ final class _SearchingPanelState extends State<SearchingPanel>
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Searching for a Nearby Helper',
+        Text(
+          waiting ? 'Waiting for acceptance' : 'Searching for a nearby helper',
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
         const SizedBox(height: 4),
@@ -371,6 +373,14 @@ final class _SearchingPanelState extends State<SearchingPanel>
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13),
         ),
+        if (widget.expiresAt != null) ...[
+          const SizedBox(height: 8),
+          AnimatedBuilder(animation: _pulse, builder: (context, _) {
+            final remaining = widget.expiresAt!.difference(DateTime.now()).inSeconds;
+            final seconds = remaining < 0 ? 0 : remaining;
+            return Text(seconds == 0 ? 'Search deadline reached. Checking server status…' : 'Search time remaining: ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600));
+          }),
+        ],
         const SizedBox(height: 12),
         step('Help Request Created', _StepState.done),
         step(
