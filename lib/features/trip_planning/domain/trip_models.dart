@@ -121,7 +121,6 @@ final class Attraction {
     this.defaultVisitMinutes,
     this.openingHours,
     this.interestIds = const [],
-    this.imageUrl,
     this.googlePlaceId,
     this.address,
     this.category,
@@ -140,9 +139,6 @@ final class Attraction {
   final int? defaultVisitMinutes;
   final String? openingHours;
   final List<String> interestIds;
-
-  /// First photo an administrator added (`/api/v1/attractions/{id}/photos/{mediaId}`).
-  final String? imageUrl;
   /// Non-null only for a live provider stop in the current draft.
   final String? googlePlaceId;
   final String? address;

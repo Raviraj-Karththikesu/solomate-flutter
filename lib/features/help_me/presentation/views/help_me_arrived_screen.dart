@@ -80,7 +80,29 @@ class HelpMeArrivedScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Stack(children: [_arrivalBanner()]),
+                      Stack(
+                        children: [
+                          _arrivalBanner(),
+                          Positioned(
+                            top: 3,
+                            right: 3,
+                            child: Material(
+                              color: const Color(0xCC073F2C),
+                              shape: const CircleBorder(),
+                              child: IconButton(
+                                tooltip: 'Back',
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: Colors.white,
+                                  size: 21,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 4),
                       _trackingPanel(),
                       const SizedBox(height: 4),
@@ -455,8 +477,8 @@ class HelpMeArrivedScreen extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: List.generate(labels.length, (index) {
-                  final done = index < 3 || index == 3;
-                  final current = index == 3;
+                  final done = arrivalConfirmed && index < 4;
+                  final current = arrivalConfirmed && index == 3;
 
                   return Expanded(
                     child: Column(

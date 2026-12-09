@@ -14,9 +14,7 @@ import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
-import 'views/help_me_request_flow.dart';
-import 'views/helper_navigation_screen.dart';
-import 'widgets/help_tracking.dart';
+import 'widgets/help_live_session.dart';
 import 'widgets/help_location_picker.dart';
 import '../infrastructure/device_location.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
@@ -323,7 +321,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     });
 
     try {
-      final created = await widget.repository.create(
+      await widget.repository.create(
         categoryCode: _category,
         urgency: _urgency,
         details: text,
@@ -332,10 +330,6 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
       );
       _details.clear();
       await widget.onCreated();
-      if (mounted) {
-        await openHelpRequestFlow(context, widget.repository, created);
-        await widget.onCreated();
-      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = _explain(error));
     }
@@ -502,27 +496,10 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: SoloButton(
-                key: const Key('help_open_flow'),
-                label: searching
-                    ? 'Open request status'
-                    : 'Open live helper view',
-                onPressed: () async {
-                  await openHelpRequestFlow(
-                    context,
-                    widget.repository,
-                    request,
-                  );
-                  await widget.onChanged();
-                },
-              ),
-            ),
-            const SizedBox(height: SoloSpacing.sm),
-            if (searching)
-              SearchingPanel(status: request.status)
-            else ...[
+            if (searching) ...[
+              SearchingPanel(status: request.status, expiresAt: request.expiresAt),
+              NearbyHelpMap(key: ValueKey('nearby_${request.requestId}'), repository: widget.repository, requestId: request.requestId),
+            ] else ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -1081,91 +1058,35 @@ final class _HelperViewState extends State<_HelperView>
   }
 
   Widget _assignmentCard(HelpAssignment assignment) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(SoloSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'You are helping a traveler - ${assignment.statusLabel}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: SoloSpacing.sm),
-            Wrap(
-              spacing: SoloSpacing.sm,
-              children: [
-                if (assignment.canMarkOnTheWay)
-                  SoloButton(
-                    label: 'I am on the way',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () => widget.repository.markProgress(
-                        assignment,
-                        'ON_THE_WAY',
-                      ),
-                    ),
-                  ),
-                if (assignment.canMarkArrived)
-                  SoloButton(
-                    label: 'I have arrived',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () =>
-                          widget.repository.markProgress(assignment, 'ARRIVED'),
-                    ),
-                  ),
-                SoloButton(
-                  label: 'Withdraw',
-                  secondary: true,
-                  onPressed: _busy
-                      ? null
-                      : () => _do(
-                          () => widget.repository.withdraw(
-                            assignment,
-                            reason: 'Unable to help',
-                          ),
-                        ),
-                ),
-              ],
-            ),
-            if (assignment.status == 2)
-              Padding(
-                padding: const EdgeInsets.only(top: SoloSpacing.sm),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SoloButton(
-                    key: const Key('helper_start_navigation'),
-                    label: 'Start navigation',
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => HelperNavigationScreen(
-                          repository: widget.repository,
-                          assignment: assignment,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (assignment.status == 2)
-              HelperLocationSharing(
-                key: ValueKey('share_${assignment.assignmentId}'),
-                repository: widget.repository,
-                assignment: assignment,
-              ),
-            if (assignment.status == 3)
-              const Padding(
-                padding: EdgeInsets.only(top: SoloSpacing.sm),
-                child: Text(
-                  'Waiting for the traveler to confirm the help is complete.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Icon(assignment.status == 3 ? Icons.check_circle_outline : Icons.volunteer_activism_outlined,
+          size: 52, color: SoloPalette.forest),
+        const SizedBox(height: 12),
+        Text(assignment.status == 3 ? 'You have arrived' : 'Help request accepted', textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        Text(assignment.status == 3 ? 'Waiting for the requester to confirm assistance is complete.' :
+          'Navigate to the requester when they share their location.', textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        if (assignment.canMarkOnTheWay || assignment.canMarkArrived)
+          SoloButton(label: 'Navigate to requester', isLoading: _busy,
+            onPressed: _busy || _refreshingLocation ? null : () => _openJourney(assignment)),
+        if (assignment.canMarkArrived) ...[
+          const SizedBox(height: 8),
+          SoloButton(label: 'I have arrived', secondary: true, isLoading: _busy,
+            onPressed: () => _do(() => widget.repository.markProgress(assignment, 'ARRIVED'))),
+        ],
+        const SizedBox(height: 8),
+        TextButton(onPressed: _busy ? null : () async {
+          final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+            title: const Text('Withdraw assistance?'), content: const Text('The traveler will need another helper.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep helping')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Withdraw'))]));
+          if (yes == true && mounted) await _do(() => widget.repository.withdraw(assignment, reason: 'Unable to help'));
+        }, child: const Text('Withdraw assistance')),
+      ],
+    )));
   }
 }
 
@@ -1382,14 +1303,3 @@ IconData _helpCategoryIcon(String code) {
   if (value.contains('LANGUAGE')) return Icons.translate;
   return Icons.volunteer_activism_outlined;
 }
-
-/// Opens the traveler's live request on the HelpMe screens (Searching, Matched, Arrived, Completed, Cancelled).
-Future<void> openHelpRequestFlow(
-  BuildContext context,
-  HelpMeApiRepository repository,
-  HelpRequest request,
-) => Navigator.of(context).push<void>(
-  MaterialPageRoute(
-    builder: (_) => HelpMeRequestFlow(repository: repository, initial: request),
-  ),
-);

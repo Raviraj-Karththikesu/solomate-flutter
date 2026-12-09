@@ -255,46 +255,6 @@ final class TripDraft extends ChangeNotifier {
     _notify();
   }
 
-  /// The planner's single interest filter: null means every interest.
-  void setInterest(String? id) {
-    interestIds.clear();
-    if (id != null) interestIds.add(id);
-    showAllInterests = false;
-    _notify();
-  }
-
-  /// Sets the trip by first day and number of days (1 to [maxDays]).
-  void setTripLength(DateTime from, int days) {
-    final length = days.clamp(1, maxDays);
-    final first = DateTime(from.year, from.month, from.day);
-    setDates(first, first.add(Duration(days: length - 1)));
-  }
-
-  /// Captures what the Edit Trip screen can change, so Cancel can undo it.
-  DraftSnapshot snapshot() => DraftSnapshot(
-    title: title,
-    startDate: startDate,
-    endDate: endDate,
-    destination: destination,
-    stops: [
-      for (final stop in stops)
-        DraftStop(stop.attraction, visitMinutes: stop.visitMinutes),
-    ],
-    estimate: estimate,
-  );
-
-  void restore(DraftSnapshot value) {
-    title = value.title;
-    startDate = value.startDate;
-    endDate = value.endDate;
-    destination = value.destination;
-    stops
-      ..clear()
-      ..addAll(value.stops);
-    estimate = value.estimate;
-    _notify();
-  }
-
   int get tripDays => startDate == null || endDate == null
       ? 0
       : endDate!.difference(startDate!).inDays + 1;
@@ -535,23 +495,4 @@ final class TripDraft extends ChangeNotifier {
     _disposed = true;
     super.dispose();
   }
-}
-
-/// What [TripDraft.snapshot] keeps.
-final class DraftSnapshot {
-  const DraftSnapshot({
-    required this.title,
-    required this.startDate,
-    required this.endDate,
-    required this.destination,
-    required this.stops,
-    required this.estimate,
-  });
-
-  final String title;
-  final DateTime? startDate;
-  final DateTime? endDate;
-  final TripAnchor destination;
-  final List<DraftStop> stops;
-  final RouteEstimate? estimate;
 }

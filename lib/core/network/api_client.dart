@@ -107,40 +107,51 @@ final class ApiClient {
     }
   }
 
-  /// Downloads a file from a protected endpoint as raw bytes.
-  Future<Uint8List> download(
-    List<String> segments, {
-    Duration timeout = const Duration(seconds: 60),
+  /// Chat files only. Uses the same origin, protected transport and timeout
+  /// as JSON requests; never accepts a supplied bearer token or external URL.
+  Future<ApiResponse> chatAttachmentRequest({
+    required ApiMethod method,
+    String? attachmentId,
+    Uint8List? multipartBytes,
+    String? boundary,
   }) async {
     final config = _config;
     final transport = _transport;
-
     if (config == null || transport == null) {
       throw const ApiFailure(ApiErrorKind.unavailable);
     }
-
+    final downloading = method == ApiMethod.get;
+    if (downloading) {
+      if (attachmentId == null || multipartBytes != null || boundary != null) {
+        throw const ApiFailure(ApiErrorKind.invalidRequest);
+      }
+    } else if (method != ApiMethod.post || attachmentId != null ||
+        multipartBytes == null || multipartBytes.length > 11 * 1024 * 1024 ||
+        boundary == null || !RegExp(r'^[a-zA-Z0-9-]{1,70}$').hasMatch(boundary)) {
+      throw const ApiFailure(ApiErrorKind.invalidRequest);
+    }
     final Uri uri;
-
     try {
-      uri = config.endpoint(segments);
+      uri = config.endpoint([
+        'v1', 'connect-me', 'chat', 'attachments',
+        if (attachmentId != null) attachmentId,
+      ]);
     } on Object {
       throw const ApiFailure(ApiErrorKind.invalidRequest);
     }
-
     final ApiResponse response;
-
     try {
-      response = await transport
-          .send(
-            ApiRequest(
-              method: ApiMethod.get,
-              uri: uri,
-              headers: const {'Accept': '*/*'},
-              binary: true,
-              timeout: timeout,
-            ),
-          )
-          .timeout(timeout);
+      response = await transport.send(ApiRequest(
+        method: method,
+        uri: uri,
+        headers: {
+          'Accept': downloading ? 'image/jpeg, image/png, image/webp, application/pdf' : 'application/json',
+          if (!downloading) 'Content-Type': 'multipart/form-data; boundary=$boundary',
+        },
+        bodyBytes: multipartBytes,
+        binaryResponse: downloading,
+        timeout: _timeout,
+      )).timeout(_timeout);
     } on TimeoutException {
       throw const ApiFailure(ApiErrorKind.timeout);
     } on ApiFailure {
@@ -148,88 +159,11 @@ final class ApiClient {
     } on Object {
       throw const ApiFailure(ApiErrorKind.transport);
     }
-
-    final status = response.statusCode;
-
-    if (status < 200 || status >= 300) {
-      throw ApiFailure.fromStatus(status);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiFailure.fromStatus(response.statusCode,
+        code: _problemCode(response.body), payload: _decodeOrNull(response.body));
     }
-
-    final bytes = response.bytes;
-
-    if (bytes == null) {
-      throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
-    }
-
-    return bytes;
-  }
-
-  /// Uploads one file (multipart/form-data) to a protected endpoint and returns the decoded JSON.
-  Future<Object?> upload(
-    List<String> segments, {
-    required Map<String, String> fields,
-    required String fileField,
-    required String fileName,
-    required String contentType,
-    required Uint8List bytes,
-    Duration timeout = const Duration(seconds: 60),
-  }) async {
-    final config = _config;
-    final transport = _transport;
-
-    if (config == null || transport == null) {
-      throw const ApiFailure(ApiErrorKind.unavailable);
-    }
-
-    final Uri uri;
-
-    try {
-      uri = config.endpoint(segments);
-    } on Object {
-      throw const ApiFailure(ApiErrorKind.invalidRequest);
-    }
-
-    final request = ApiRequest(
-      method: ApiMethod.post,
-      uri: uri,
-      headers: const {'Accept': 'application/json'},
-      multipart: ApiMultipart(
-        fields: fields,
-        fileField: fileField,
-        fileName: fileName,
-        contentType: contentType,
-        bytes: bytes,
-      ),
-      timeout: timeout,
-    );
-
-    final ApiResponse response;
-
-    try {
-      response = await transport.send(request).timeout(timeout);
-    } on TimeoutException {
-      throw const ApiFailure(ApiErrorKind.timeout);
-    } on ApiFailure {
-      rethrow;
-    } on Object {
-      throw const ApiFailure(ApiErrorKind.transport);
-    }
-
-    final status = response.statusCode;
-
-    if (status < 200 || status >= 300) {
-      throw ApiFailure.fromStatus(
-        status,
-        code: _problemCode(response.body),
-        payload: _decodeOrNull(response.body),
-      );
-    }
-
-    try {
-      return jsonDecode(response.body);
-    } on FormatException {
-      throw ApiFailure(ApiErrorKind.invalidResponse, statusCode: status);
-    }
+    return response;
   }
 
   static Object? _decodeOrNull(String body) {

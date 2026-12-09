@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import '../../domain/entities/profile_details.dart';
 import '../../domain/entities/traveler_preferences.dart';
 import '../../domain/repositories/profile_settings_repository.dart';
@@ -19,9 +17,4 @@ final class ProfileSettingsUseCases {
   Future<TravelerPreferences> savePreferences(String language, String theme) =>
       repository.savePreferences(language, theme);
   Future<bool> getHelpingMode() => repository.readHelpingMode();
-  Future<String?> uploadPhoto(
-    Uint8List bytes,
-    String fileName,
-    String contentType,
-  ) => repository.uploadPhoto(bytes, fileName, contentType);
 }

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_transport.dart';
 import '../../domain/entities/profile_details.dart';
@@ -70,22 +68,4 @@ final class ProfileSettingsApiRepository implements ProfileSettingsRepository {
       'helping-mode',
     ]),
   );
-
-  @override
-  Future<String?> uploadPhoto(
-    Uint8List bytes,
-    String fileName,
-    String contentType,
-  ) async {
-    final json = await _client.upload(
-      ['v1', 'me', 'profile', 'photo'],
-      fields: const {},
-      fileField: 'File',
-      fileName: fileName,
-      contentType: contentType,
-      bytes: bytes,
-    );
-    final url = json is Map ? json['photoUrl'] : null;
-    return url is String ? url : null;
-  }
 }

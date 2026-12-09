@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/solo_theme.dart';
@@ -109,12 +107,6 @@ final class _PreviewRepository implements ProfileSettingsRepository {
   );
   @override
   Future<bool> readHelpingMode() async => false;
-  @override
-  Future<String?> uploadPhoto(
-    Uint8List bytes,
-    String fileName,
-    String contentType,
-  ) async => null;
 }
 
 /// Empty, read-only fixture. No saved data or real authentication is simulated.

@@ -99,7 +99,6 @@ final class DestinationCard extends StatelessWidget {
                     DestinationPhoto(
                       name: destination.name,
                       district: destination.districtName,
-                      imageUrl: destination.imageUrl,
                     ),
                     Positioned(
                       top: 8,

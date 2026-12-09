@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../shared/state/loadable.dart';
-import '../../trip_planning/domain/trip_models.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import 'widgets/traveler_card.dart';
@@ -17,18 +16,10 @@ enum TravelerRelation { none, requestSent, requestReceived, connected }
 /// truth); nothing here is invented. Screens that find no controller in scope
 /// keep showing their preview data.
 final class ConnectMeController extends ChangeNotifier {
-  ConnectMeController({
-    required this.repository,
-    required this.myUserId,
-    this.loadTrips,
-  });
+  ConnectMeController({required this.repository, required this.myUserId});
 
   final ConnectMeApiRepository repository;
   final String myUserId;
-
-  /// The signed-in traveler's trips, for "Share Trip Plan" in a chat. Null
-  /// when this build has no Trip Planning (the menu item then explains it).
-  final Future<List<TripListItem>> Function()? loadTrips;
 
   List<TravelerCardData> travelers = const [];
   List<ConnectionRequest> _requests = const [];
@@ -253,8 +244,6 @@ final class ConnectMeController extends ChangeNotifier {
       isVerified: verified,
       biography: bio,
       tripMatchPercentage: match,
-      // Served only to signed-in travelers; a 404 falls back to the initial.
-      photoUrl: '/api/v1/users/$id/photo',
     );
   }
 

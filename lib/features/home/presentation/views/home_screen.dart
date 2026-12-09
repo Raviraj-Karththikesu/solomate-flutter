@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../pack_checker/pack_checker_screen.dart';
 import '../../../pack_checker/pack_dashboard.dart';
-import '../../../../shared/widgets/api_image.dart';
+import '../widgets/shortcut_animated_art.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../application/destination_catalog.dart';
 import '../../application/popular_destination.dart';
@@ -206,20 +206,22 @@ final class _HomeScreenState extends State<HomeScreen>
                     onOpen: widget.onOpenDestination,
                   ),
                   const SizedBox(height: 20),
-                  Text(
-                    'Upcoming Trip',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                  _SectionHeader(
+                    title: 'Next Trip Plans',
+                    action: 'See All',
+                    actionKey: const Key('home_trips_see_all'),
+                    onAction: widget.onOpenTripPlanning,
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: _UpcomingTrip(
-                      viewModel: widget.viewModel,
-                      onOpenTrip: widget.onOpenTrip,
-                      onPlanTrip: widget.onPlanTrip,
-                      color: scheme.primary,
-                    ),
+                        viewModel: widget.viewModel,
+                        onOpenTrip: widget.onOpenTrip,
+                        onPlanTrip: widget.onPlanTrip,
+                        color: scheme.primary,
+                        onRefresh: _refreshTripsIfIdle,
+                      ),
                   ),
                   const SizedBox(height: 20),
                   PackFeatureCard(onOpen: () => openPackChecker(context)),
@@ -266,11 +268,7 @@ final class _Hero extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x99000000),
-                  Color(0x22000000),
-                  Color(0xAA073F2C),
-                ],
+                colors: [Color(0x99000000), Color(0x22000000), Color(0xAA073F2C)],
               ),
             ),
           ),
@@ -302,41 +300,11 @@ final class _Hero extends StatelessWidget {
                         onTap: onBell,
                       ),
                       const SizedBox(width: 8),
-                      ListenableBuilder(
-                        listenable: viewModel,
-                        builder: (context, _) {
-                          final traveler = viewModel.dashboard?.traveler;
-                          final photo = traveler?.photoUrl;
-                          if (traveler == null || photo == null) {
-                            return _CircleButton(
-                              buttonKey: const Key('home_profile_button'),
-                              label: 'My profile',
-                              icon: Icons.person_outline,
-                              onTap: onProfile,
-                            );
-                          }
-                          return Semantics(
-                            button: true,
-                            label: 'My profile',
-                            child: InkWell(
-                              key: const Key('home_profile_button'),
-                              customBorder: const CircleBorder(),
-                              onTap: onProfile,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: SoloAvatar(
-                                  name: traveler.fullName,
-                                  photoUrl: photo,
-                                  radius: 20,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                      _CircleButton(
+                        buttonKey: const Key('home_profile_button'),
+                        label: 'My profile',
+                        icon: Icons.person_outline,
+                        onTap: onProfile,
                       ),
                     ],
                   ),
@@ -781,8 +749,9 @@ final class _SectionHeader extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
         TextButton(
@@ -874,22 +843,11 @@ final class _UpcomingTrip extends StatelessWidget {
   final VoidCallback onRefresh;
 
   static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
   ];
 
-  static String _date(DateTime d) =>
-      '${d.day} ${_months[d.month - 1]} ${d.year}';
+  static String _date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
   @override
   Widget build(BuildContext context) {

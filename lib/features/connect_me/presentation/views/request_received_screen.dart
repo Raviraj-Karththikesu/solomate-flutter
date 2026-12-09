@@ -3,8 +3,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
-import '../../../../shared/widgets/api_image.dart';
-
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'request_confirmed_screen.dart';
@@ -27,7 +25,7 @@ class RequestReceivedScreen extends StatelessWidget {
       return AssetImage(photo);
     }
 
-    return apiImage(photo);
+    return NetworkImage(photo);
   }
 
   String get countryFlag {
@@ -104,11 +102,11 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              // The signed-in traveler (you). No stock photo of a stranger.
-              child: const CircleAvatar(
+              child: const ProfilePhotoAvatar(
+                own: true,
                 radius: 48,
                 backgroundColor: sage,
-                child: Icon(Icons.person_rounded, color: forest, size: 52),
+                child: Icon(Icons.person_outline, color: forest, size: 48),
               ),
             ),
           ),
@@ -124,10 +122,7 @@ class RequestReceivedScreen extends StatelessWidget {
                 travelerId: traveler.id,
                 radius: 48,
                 backgroundColor: sage,
-                foregroundImage: travelerPhoto,
-                onForegroundImageError: travelerPhoto == null
-                    ? null
-                    : (_, _) {},
+                previewImage: travelerPhoto,
                 child: const Icon(
                   Icons.person_rounded,
                   color: forest,
@@ -232,10 +227,7 @@ class RequestReceivedScreen extends StatelessWidget {
                     travelerId: traveler.id,
                     radius: 32,
                     backgroundColor: sage,
-                    foregroundImage: travelerPhoto,
-                    onForegroundImageError: travelerPhoto == null
-                        ? null
-                        : (_, _) {},
+                    previewImage: travelerPhoto,
                     child: const Icon(Icons.person_outline),
                   ),
                   if (traveler.isOnline)

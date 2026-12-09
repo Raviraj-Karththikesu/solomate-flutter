@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../config/api_config.dart';
 import 'api_transport.dart';
@@ -21,7 +20,6 @@ final class HttpApiTransport implements ApiTransport {
   final Set<Completer<void>> _pending = {};
 
   static const int maxResponseBytes = 2 * 1024 * 1024;
-  static const int maxDownloadBytes = 12 * 1024 * 1024;
 
   bool _closed = false;
 
@@ -91,45 +89,23 @@ final class HttpApiTransport implements ApiTransport {
     ApiRequest request,
     Future<void> abortTrigger,
   ) async {
-    final http.BaseRequest outgoing;
-    final upload = request.multipart;
+    final outgoing = http.AbortableRequest(
+      request.method.name.toUpperCase(),
+      request.uri,
+      abortTrigger: abortTrigger,
+    );
 
-    if (upload != null) {
-      // The multipart boundary and Content-Type are set by the request itself.
-      final multipart = http.AbortableMultipartRequest(
-        request.method.name.toUpperCase(),
-        request.uri,
-        abortTrigger: abortTrigger,
-      );
-      multipart.fields.addAll(upload.fields);
-      multipart.files.add(
-        http.MultipartFile.fromBytes(
-          upload.fileField,
-          upload.bytes,
-          filename: upload.fileName,
-          contentType: MediaType.parse(upload.contentType),
-        ),
-      );
-      multipart.followRedirects = false;
-      multipart.maxRedirects = 0;
-      multipart.headers.addAll(request.headers);
-      outgoing = multipart;
-    } else {
-      final plain = http.AbortableRequest(
-        request.method.name.toUpperCase(),
-        request.uri,
-        abortTrigger: abortTrigger,
-      );
-      plain.followRedirects = false;
-      plain.maxRedirects = 0;
-      plain.headers.addAll(request.headers);
+    outgoing.followRedirects = false;
+    outgoing.maxRedirects = 0;
 
-      final body = request.body;
+    outgoing.headers.addAll(request.headers);
 
-      if (body != null) {
-        plain.bodyBytes = utf8.encode(body);
-      }
-      outgoing = plain;
+    final body = request.body;
+
+    if (request.bodyBytes != null) {
+      outgoing.bodyBytes = request.bodyBytes!;
+    } else if (body != null) {
+      outgoing.bodyBytes = utf8.encode(body);
     }
 
     final response = await _client.send(outgoing);
@@ -139,13 +115,6 @@ final class HttpApiTransport implements ApiTransport {
     final limit = binary ? 10 * 1024 * 1024 : maxResponseBytes;
     final bytes = BytesBuilder(copy: false);
 
-    // A packing snapshot may include multiple small photos (6 MiB request limit).
-    final packingList =
-        request.uri.path == '/api/v1/me/pack-checker' &&
-        (request.method == ApiMethod.get || request.method == ApiMethod.put);
-    final limit = response.statusCode == 200 && (request.binary || packingList)
-        ? maxDownloadBytes
-        : maxResponseBytes;
     await for (final chunk in response.stream) {
       if (bytes.length + chunk.length > limit) {
         throw const FormatException('API response exceeds allowed size.');
@@ -154,10 +123,7 @@ final class HttpApiTransport implements ApiTransport {
       bytes.add(chunk);
     }
 
-    if (request.binary && response.statusCode == 200) {
-      return ApiResponse(statusCode: 200, body: '', bytes: bytes.takeBytes());
-    }
-
+    final data = bytes.takeBytes();
     return ApiResponse(
       statusCode: response.statusCode,
       body: binary ? '' : utf8.decode(data),

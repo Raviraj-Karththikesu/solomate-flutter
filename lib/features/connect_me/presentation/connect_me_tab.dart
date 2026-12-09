@@ -305,11 +305,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TravelerAvatar(
-                name: traveler.fullName,
-                radius: 28,
-                userId: traveler.userId,
-              ),
+              TravelerAvatar(name: traveler.fullName, radius: 28),
               const SizedBox(width: SoloSpacing.md),
               Expanded(
                 child: Column(
@@ -538,10 +534,7 @@ final class _RequestsViewState extends State<_RequestsView>
                 child: Column(
                   children: [
                     ListTile(
-                      leading: TravelerAvatar(
-                        name: request.senderName,
-                        userId: request.senderId,
-                      ),
+                      leading: TravelerAvatar(name: request.senderName),
                       title: Text(request.senderName),
                       subtitle: const Text('Wants to connect with you'),
                     ),
@@ -594,10 +587,7 @@ final class _RequestsViewState extends State<_RequestsView>
             for (final request in sent)
               Card(
                 child: ListTile(
-                  leading: TravelerAvatar(
-                    name: request.recipientName,
-                    userId: request.recipientId,
-                  ),
+                  leading: TravelerAvatar(name: request.recipientName),
                   title: Text(request.recipientName),
                   subtitle: const Text('Waiting for a reply'),
                   trailing: TextButton(

@@ -283,7 +283,6 @@ final class DestinationDetailScreen extends StatelessWidget {
               background: DestinationPhoto(
                 name: destination.name,
                 district: destination.districtName,
-                imageUrl: destination.imageUrl,
               ),
             ),
             actions: [

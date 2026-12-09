@@ -14,6 +14,13 @@ import 'package:solomate_flutter/features/pack_checker/pack_checker_screen.dart'
 import 'package:solomate_flutter/features/profile_settings/infrastructure/repositories/profile_collections_api_repository.dart';
 import 'package:solomate_flutter/features/trip_planning/infrastructure/trip_planning_api_repository.dart';
 
+/// Home's shortcut art animates forever, so pumpAndSettle never settles; pump a fixed time instead.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
 void main() {
   testWidgets(
     'Home keeps its section order and opens the traveler’s packing list',
@@ -69,16 +76,16 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await settle(tester);
       final card = find.text('Explore Pack Checker');
       await tester.ensureVisible(card);
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(
         tester.getTopLeft(find.text('Popular Destinations')).dy,
-        lessThan(tester.getTopLeft(find.text('Upcoming Trip')).dy),
+        lessThan(tester.getTopLeft(find.text('Next Trip Plans')).dy),
       );
       expect(
-        tester.getTopLeft(find.text('Upcoming Trip')).dy,
+        tester.getTopLeft(find.text('Next Trip Plans')).dy,
         lessThan(tester.getTopLeft(card).dy),
       );
       await tester.tap(card);
@@ -86,14 +93,14 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(PackCheckerScreen), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(card, findsOneWidget);
       await tester.tap(card);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(PackCheckerScreen), findsOneWidget);
       session.clear();
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(PackCheckerScreen), findsNothing);
       expect(find.text('Sign in to open your packing list.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
