@@ -1,19 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/api_image.dart';
 
 import 'package:flutter/services.dart';
 
+import '../../../../shared/widgets/profile_photo_avatar.dart';
+
 import '../connect_me_controller.dart';
+import '../near_me_live_screen.dart';
 import '../connect_me_messages_page.dart';
 import '../widgets/traveler_card.dart';
 import 'traveler_details_screen.dart';
+import 'trip_match_screen.dart';
+import 'near_me_screen.dart';
 import 'request_received_screen.dart';
 
 class ExploreTravelersScreen extends StatefulWidget {
-  const ExploreTravelersScreen({super.key, this.previewTravelers = const []});
+  const ExploreTravelersScreen({
+    super.key,
+    this.previewTravelers = const [],
+    this.requireLive = false,
+  });
 
   final List<TravelerCardData> previewTravelers;
+  final bool requireLive;
 
   @override
   State<ExploreTravelersScreen> createState() => _ExploreTravelersScreenState();
@@ -21,6 +33,7 @@ class ExploreTravelersScreen extends StatefulWidget {
 
 class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
 
   String _selectedFilter = 'All Travelers';
 
@@ -30,7 +43,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   ConnectMeController? get _live => ConnectMeScope.maybeOf(context);
 
   List<TravelerCardData> get _allTravelers =>
-      _live?.travelers ?? widget.previewTravelers;
+      _live?.travelers ??
+      (widget.requireLive ? const <TravelerCardData>[] : widget.previewTravelers);
 
   List<TravelerCardData> get _incomingRequests {
     final live = _live;
@@ -42,6 +56,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
       ];
     }
 
+    if (widget.requireLive) return const [];
     return widget.previewTravelers
         .take(1)
         .where((traveler) => !_resolvedRequests.contains(traveler))
@@ -89,10 +104,11 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                     color: Colors.white,
                     child: ListTile(
                       contentPadding: const EdgeInsets.all(12),
-                      leading: CircleAvatar(
+                      leading: ProfilePhotoAvatar(
+                        travelerId: traveler.id,
                         radius: 24,
                         backgroundColor: const Color(0xFFE8F3E7),
-                        foregroundImage: traveler.photoUrl == null
+                        previewImage: traveler.photoUrl == null
                             ? null
                             : traveler.photoUrl!.startsWith('assets/')
                             ? AssetImage(traveler.photoUrl!)
@@ -146,6 +162,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   }
 
   List<TravelerCardData> get _travelers {
+    // Live search is performed by the server across all discovery pages.
+    if (_live != null) return _interestFilteredTravelers;
     final query = _searchController.text.trim().toLowerCase();
 
     if (query.isEmpty) {
@@ -180,6 +198,23 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   }
 
   Future<void> _applyQuickFilter(String filter) async {
+    if (filter == 'Near Me') {
+      final live = _live;
+      if (live == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sign in to use Near Me.')),
+        );
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NearMeLiveScreen(
+          repository: live.repository, myUserId: live.myUserId,
+        ),
+      ));
+      if (mounted) await live.loadPreferences();
+      return;
+    }
+
     if (filter == 'All Travelers') {
       setState(() {
         _selectedFilter = filter;
@@ -188,9 +223,31 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
       return;
     }
 
+    if (filter == 'Trip Match' && _live != null) {
+      await _openTripMatch();
+      return;
+    }
+
+    if (filter == 'Near Me' && _live != null) {
+      await _openNearMe();
+      return;
+    }
+
     if (filter == 'Trip Match' || filter == 'Near Me') {
       await _openAdvancedFilters(initialFilter: filter);
     }
+  }
+
+  Future<void> _openTripMatch() async {
+    await Navigator.of(context).push<void>(
+      connectMeRoute<void>(context, (_) => const TripMatchScreen()),
+    );
+  }
+
+  Future<void> _openNearMe() async {
+    await Navigator.of(context).push<void>(
+      connectMeRoute<void>(context, (_) => const NearMeScreen()),
+    );
   }
 
   Future<void> _openAdvancedFilters({String? initialFilter}) async {
@@ -319,6 +376,16 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         ),
                       const SizedBox(height: 18),
                       const Divider(),
+                      if (_live != null)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: const Text('Trip Match'),
+                          subtitle: const Text('Choose a saved trip and manage matching consent'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(sheetContext).pop(<String>{'__trip_match__'}),
+                        )
+                      else
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         activeColor: const Color(0xFF075C2C),
@@ -349,6 +416,16 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           });
                         },
                       ),
+                      if (_live != null)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.my_location_outlined),
+                          title: const Text('Near Me'),
+                          subtitle: const Text('Manage approximate area sharing'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(sheetContext).pop(<String>{'__near_me__'}),
+                        )
+                      else
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         activeColor: const Color(0xFF075C2C),
@@ -446,6 +523,14 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
     );
 
     if (!mounted || result == null) return;
+    if (result.contains('__near_me__')) {
+      await _openNearMe();
+      return;
+    }
+    if (result.contains('__trip_match__')) {
+      await _openTripMatch();
+      return;
+    }
 
     setState(() {
       _selectedInterests = result;
@@ -473,12 +558,18 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.requireLive && _live == null) {
+      return const Scaffold(
+        body: Center(child: Text('Traveler discovery is unavailable.')),
+      );
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
@@ -781,14 +872,24 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               borderRadius: BorderRadius.circular(30),
                               child: TextField(
                                 controller: _searchController,
-                                onChanged: (_) {
+                                maxLength: 100,
+                                onChanged: (value) {
                                   setState(() {});
+                                  _searchDebounce?.cancel();
+                                  _searchDebounce = Timer(
+                                    const Duration(milliseconds: 350),
+                                    () { if (mounted) _live?.search(value); },
+                                  );
                                 },
-                                onSubmitted: (value) => _live?.search(value),
+                                onSubmitted: (value) {
+                                  _searchDebounce?.cancel();
+                                  _live?.search(value);
+                                },
                                 textAlignVertical: TextAlignVertical.center,
                                 style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
-                                  hintText: 'Search travelers by name, destination or interest...',
+                                  hintText: 'Search travelers by name...',
+                                  counterText: '',
                                   hintStyle: TextStyle(fontSize: 13),
                                   prefixIcon: Icon(Icons.search, size: 21),
                                   border: InputBorder.none,
@@ -896,12 +997,65 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              'Discover Travelers',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                Expanded(child: Text(
+                  'Discover Travelers',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                )),
+                if (_live != null)
+                  IconButton(
+                    tooltip: 'Refresh travelers',
+                    onPressed: _live!.loading ? null : _live!.refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+              ],
             ),
+            if (_live != null) ...[
+              Card(
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(
+                  children: [
+                    if (_live!.preferences case final prefs?)
+                      SwitchListTile(
+                        title: const Text('Show my profile in Connect Me'),
+                        subtitle: Text(prefs.discoveryEnabled
+                            ? 'Eligible travelers can discover your public profile.'
+                            : 'Your profile is hidden from discovery.'),
+                        value: prefs.discoveryEnabled,
+                        onChanged: _live!.savingPreferences || _live!.loadingPreferences
+                            ? null : _live!.setDiscoveryEnabled,
+                      )
+                    else if (_live!.loadingPreferences)
+                      const LinearProgressIndicator()
+                    else
+                      const ListTile(title: Text('Discovery settings unavailable')),
+                    if (_live!.preferencesFailure != null)
+                      ListTile(
+                        title: Text(_live!.preferencesFailure!.userMessage),
+                        trailing: TextButton(
+                          onPressed: _live!.loadPreferences,
+                          child: const Text('Retry'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_live!.relationsFailure != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text('Requests and chat could not refresh. '
+                      '${_live!.relationsFailure!.userMessage}'),
+                ),
+              if (_selectedInterests.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Text('Interest filters apply to loaded travelers. '
+                      'Load more to check additional results.'),
+                ),
+            ],
             const SizedBox(height: 16),
             if (_travelers.isNotEmpty)
               for (final traveler in _travelers)
@@ -915,6 +1069,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                     subtitle: traveler.subtitle,
                     interests: traveler.interests,
                     photoUrl: traveler.photoUrl,
+                    travelerId: traveler.id,
                     isVerified: traveler.isVerified,
                     onView: () {
                       Navigator.of(context).push(
@@ -955,8 +1110,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                   'the service is connected.'
                             : _live!.failure != null
                             ? _live!.failure!.userMessage
-                            : 'Turn on discovery in your profile settings to '
-                                  'be found, and check back as more travelers join.',
+                            : 'No matching visible travelers on this page. '
+                                  'Try another name or filter, or load more if available.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium,
                       ),
@@ -968,6 +1123,20 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                     ],
                   ),
                 ),
+              ),
+            if (_live?.hasMoreTravelers == true)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton(
+                  onPressed: _live!.loadingMore ? null : _live!.loadMoreTravelers,
+                  child: Text(_live!.loadingMore
+                      ? 'Loading travelers...' : 'Load more travelers'),
+                ),
+              ),
+            if (_live?.failure != null && _travelers.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_live!.failure!.userMessage),
               ),
           ],
         ),

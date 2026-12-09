@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../domain/connect_models.dart';
 import 'connect_me_controller.dart';
@@ -50,7 +51,12 @@ final class ConnectMeMessagesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = ConnectMeScope.maybeOf(context);
-    if (live == null) return const MessagesScreen();
+    if (live == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Messages')),
+        body: const Center(child: Text('Messaging service is unavailable.')),
+      );
+    }
 
     return ListenableBuilder(
       listenable: live,
@@ -365,9 +371,11 @@ final class ConnectMeArchivedPage extends StatelessWidget {
 
                     return ListTile(
                       key: Key('archived_${chat.travelerId}'),
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFFE5EDE1),
-                        child: Icon(Icons.person, color: _forest),
+                      leading: ProfilePhotoAvatar(
+                        travelerId: chat.travelerId,
+                        radius: 20,
+                        backgroundColor: const Color(0xFFE5EDE1),
+                        child: const Icon(Icons.person, color: _forest),
                       ),
                       title: Text(chat.fullName),
                       subtitle: Text(

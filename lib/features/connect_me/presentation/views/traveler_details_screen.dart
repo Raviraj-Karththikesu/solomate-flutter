@@ -1,6 +1,7 @@
 import 'chat_conversation_screen.dart';
 
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../shared/widgets/api_image.dart';
 
@@ -15,10 +16,12 @@ class TravelerDetailsScreen extends StatefulWidget {
     super.key,
     required this.traveler,
     this.isConnected = false,
+    this.tripMatchScore,
   });
 
   final TravelerCardData traveler;
   final bool isConnected;
+  final int? tripMatchScore;
 
   @override
   State<TravelerDetailsScreen> createState() => _TravelerDetailsScreenState();
@@ -415,7 +418,8 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                               ),
                             ],
                           ),
-                          child: CircleAvatar(
+                          child: ProfilePhotoAvatar(
+                            travelerId: traveler.id,
                             radius: 60,
                             backgroundColor: sage,
                             foregroundImage: _travelerPhoto,
@@ -618,7 +622,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _sectionTitle('Trip Plan Match'),
+                                _sectionTitle('Interest Match'),
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
@@ -630,7 +634,9 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        traveler.tripLabel ?? 'No trip shared',
+                                        widget.tripMatchScore != null
+                                            ? 'Trip Match at selection: ${widget.tripMatchScore}%'
+                                            : traveler.tripLabel ?? 'No trip shared',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
@@ -644,7 +650,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                 Text(
                                   traveler.tripMatchPercentage == null
                                       ? 'Match unavailable'
-                                      : 'Trip compatibility',
+                                      : 'Shared interest compatibility',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     color: forest,

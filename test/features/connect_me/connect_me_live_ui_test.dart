@@ -12,6 +12,10 @@ final class _Server implements ApiTransport {
   final calls = <String>[];
   final bodies = <String>[];
   bool accepted = false;
+  bool discoveryEnabled = false;
+  bool paginated = false;
+  bool failRelations = false;
+  final searches = <String?>[];
 
   static const _travelers =
       '{"travelers":[{"userId":"u2","fullName":"Nimali Silva","country":"Sri Lanka",'
@@ -36,9 +40,22 @@ final class _Server implements ApiTransport {
     bodies.add(request.body ?? '');
 
     String body;
-    if (path.endsWith('/travelers')) {
-      body = _travelers;
+    if (path.endsWith('/discovery-preferences')) {
+      if (request.method.name == 'put') {
+        discoveryEnabled = request.body!.contains('"discoveryEnabled":true');
+      }
+      body = '{"discoveryEnabled":$discoveryEnabled,"showOnlineStatus":true,"nearMeEnabled":false}';
+    } else if (path.endsWith('/travelers')) {
+      searches.add(request.uri.queryParameters['SearchTerm']);
+      if (paginated && request.uri.queryParameters['Cursor'] == 'next') {
+        body = _travelers.replaceAll('u2', 'u4').replaceAll('Nimali Silva', 'Second Traveler');
+      } else if (paginated) {
+        body = _travelers.replaceFirst('"hasMore":false', '"hasMore":true,"nextCursor":"next"');
+      } else {
+        body = _travelers;
+      }
     } else if (path.endsWith('/requests')) {
+      if (failRelations) return const ApiResponse(statusCode: 503, body: '{}');
       body = accepted ? '[]' : _received;
     } else if (path.endsWith('/accept')) {
       accepted = true;
@@ -68,6 +85,43 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  test('discovery loads independently from relationship failures', () async {
+    final server = _Server()..failRelations = true;
+    final controller = ConnectMeController(repository: _repo(server), myUserId: 'me');
+    await controller.refresh();
+    expect(controller.travelers.single.name, 'Nimali Silva');
+    expect(controller.failure, isNull);
+    expect(controller.relationsFailure, isNotNull);
+    controller.dispose();
+  });
+
+  test('pagination appends distinct travelers and search resets the cursor', () async {
+    final server = _Server()..paginated = true;
+    final controller = ConnectMeController(repository: _repo(server), myUserId: 'me');
+    await controller.refresh();
+    expect(controller.hasMoreTravelers, isTrue);
+    await controller.loadMoreTravelers();
+    expect(controller.travelers.map((t) => t.id), ['u2', 'u4']);
+    expect(controller.hasMoreTravelers, isFalse);
+    await controller.search('Nimali');
+    expect(server.searches.last, 'Nimali');
+    expect(controller.travelers.length, 1);
+    expect(controller.hasMoreTravelers, isTrue);
+    controller.dispose();
+  });
+
+  test('discovery visibility saves only the chosen preference and preserves others', () async {
+    final server = _Server();
+    final controller = ConnectMeController(repository: _repo(server), myUserId: 'me');
+    await controller.loadPreferences();
+    expect(controller.preferences!.discoveryEnabled, isFalse);
+    await controller.setDiscoveryEnabled(true);
+    expect(controller.preferences!.discoveryEnabled, isTrue);
+    expect(server.bodies.where((b) => b.contains('discoveryEnabled')).single,
+        contains('"showOnlineStatus":true'));
+    controller.dispose();
+  });
+
   testWidgets('the Connect Me home shows real travelers and unread requests', (
     tester,
   ) async {

@@ -1,4 +1,5 @@
 import '../../trip_planning/domain/trip_models.dart';
+import 'popular_destination.dart';
 import '../../trip_planning/infrastructure/trip_planning_api_repository.dart';
 
 /// A destination as Home shows it: an attraction plus the district it is in.
@@ -50,6 +51,31 @@ final class DestinationCatalog {
 
     return [for (final list in lists) ...list];
   }
+
+  /// Live Google recommendations, not persisted or polled with trip updates.
+  Future<List<PopularDestination>> livePopular() async {
+    final data = await _trips.popularDestinations();
+    final raw = data['places'];
+    if (raw is! List) throw const FormatException('Invalid popular destination response.');
+    // Existing catalogue IDs enable the shared favourites store where possible.
+    List<Destination> catalogue = const [];
+    try { catalogue = await all(); } on Object { /* Live recommendations still work. */ }
+    final places = <PopularDestination>[];
+    final seen = <String>{};
+    for (final row in raw.whereType<Map>()) {
+      final place = PopularDestination.decode(Map<String, Object?>.from(row), catalogue);
+      if (place != null && seen.add(place.id)) places.add(place);
+    }
+    places.sort((a,b) {
+      final count = b.reviewCount.compareTo(a.reviewCount);
+      if (count != 0) return count;
+      final rating = b.rating.compareTo(a.rating);
+      return rating != 0 ? rating : a.id.compareTo(b.id);
+    });
+    return places.take(8).toList(growable: false);
+  }
+
+  Future<String?> popularPhoto(String name) => _trips.discoverPhoto(name);
 
   /// A short, varied selection for Home: one headline place from a few
   /// districts, preferring the well-known sights.

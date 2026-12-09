@@ -274,6 +274,10 @@ final class ChatMessage {
   final DateTime? deliveredAt;
   final DateTime? readAt;
   final DateTime? editedAt;
+  final List<ChatFile> files;
+  final ChatContact? contact;
+  final ChatLocation? location;
+  final SharedTrip? sharedTrip;
   final bool isDeleted;
   final bool isForwarded;
   final String version;
@@ -288,6 +292,7 @@ final class ChatMessage {
       'Pdf' => 'Document',
       'Location' => 'Shared a location',
       'Contact' => 'Shared a contact',
+      'TripShare' => 'Shared a trip plan',
       _ => text ?? '',
     };
   }

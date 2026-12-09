@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -288,13 +289,15 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
       child: ListTile(
         onTap: () => _open(chat),
         onLongPress: () => _menu(chat),
-        leading: CircleAvatar(
+        leading: ProfilePhotoAvatar(
+          travelerId: chat.travelerId,
+          radius: 20,
           backgroundColor: SoloPalette.sage,
-          foregroundColor: SoloPalette.forest,
           child: Text(
             chat.fullName.isEmpty
                 ? '?'
                 : chat.fullName.substring(0, 1).toUpperCase(),
+            style: const TextStyle(color: SoloPalette.forest),
           ),
         ),
         title: Row(

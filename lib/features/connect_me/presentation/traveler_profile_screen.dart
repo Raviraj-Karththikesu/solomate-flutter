@@ -7,6 +7,7 @@ import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
+import '../../../shared/widgets/profile_photo_avatar.dart';
 import '../../../shared/widgets/solo_feedback_widgets.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';

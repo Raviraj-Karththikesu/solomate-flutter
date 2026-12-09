@@ -305,7 +305,7 @@ final class _SoloShellState extends State<SoloShell> {
           loadTrips: _trips.trips,
         );
       default:
-        return HelpMeTab(repository: _help);
+        return HelpMeTab(repository: _help, active: _route == SoloRoutes.helpMe);
     }
   }
 

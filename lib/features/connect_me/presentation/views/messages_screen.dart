@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 const _forest = Color(0xFF075C36);
 const _ink = Color(0xFF17221C);
@@ -446,22 +447,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Widget _avatar(MessageChatItem chat) {
-    return ClipOval(
-      child: Image.asset(
-        chat.photo,
-        width: 60,
-        height: 60,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return Container(
-            width: 60,
-            height: 60,
-            color: const Color(0xFFE5EDE1),
-            alignment: Alignment.center,
-            child: const Icon(Icons.person, color: _forest, size: 30),
-          );
-        },
-      ),
+    return ProfilePhotoAvatar(
+      travelerId: chat.id,
+      radius: 30,
+      backgroundColor: const Color(0xFFE5EDE1),
+      previewImage: chat.id == null && chat.photo.startsWith('assets/')
+          ? AssetImage(chat.photo)
+          : null,
+      child: const Icon(Icons.person, color: _forest, size: 30),
     );
   }
 

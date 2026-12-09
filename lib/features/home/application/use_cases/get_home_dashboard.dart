@@ -7,4 +7,12 @@ final class GetHomeDashboard {
   final HomeDashboardRepository _repository;
 
   Future<HomeDashboard> call() => _repository.getDashboard();
+
+  Future<HomeTripCover?> loadTripCover(String tripId) async {
+    final repository = _repository;
+    if (repository is HomeTripCoverSource) {
+      return (repository as HomeTripCoverSource).loadTripCover(tripId);
+    }
+    return null;
+  }
 }

@@ -134,6 +134,9 @@ final class HttpApiTransport implements ApiTransport {
 
     final response = await _client.send(outgoing);
 
+    final binary = request.binaryResponse &&
+        response.statusCode >= 200 && response.statusCode < 300;
+    final limit = binary ? 10 * 1024 * 1024 : maxResponseBytes;
     final bytes = BytesBuilder(copy: false);
 
     // A packing snapshot may include multiple small photos (6 MiB request limit).
@@ -157,7 +160,9 @@ final class HttpApiTransport implements ApiTransport {
 
     return ApiResponse(
       statusCode: response.statusCode,
-      body: utf8.decode(bytes.takeBytes()),
+      body: binary ? '' : utf8.decode(data),
+      bodyBytes: binary ? data : null,
+      contentType: response.headers['content-type'],
     );
   }
 

@@ -68,7 +68,11 @@ final class _Repository implements ProfileCollectionsRepository {
   @override
   Future<List<TravelInterest>> replaceInterests(List<String> ids) async {
     mutations++;
-    storedInterests = storedInterests
+    const catalogue = [
+      TravelInterest(interestId: id, name: 'Hiking'),
+      TravelInterest(interestId: id2, name: 'Beaches'),
+    ];
+    storedInterests = catalogue
         .where((x) => ids.contains(x.interestId))
         .toList();
     return List.of(storedInterests);
@@ -143,6 +147,35 @@ void main() {
     expect(repo.mutations, 0);
     expect(await vm.replaceInterests([]), true);
     expect(vm.interests, isEmpty);
+    vm.dispose();
+  });
+
+  test('new account can save interests from the server catalogue', () async {
+    final repo = _Repository()..storedInterests = [];
+    final vm = ProfileCollectionsViewModel(ProfileCollectionsUseCases(repo));
+    await vm.loadInterests();
+    expect(await vm.replaceInterests(
+      [_Repository.id2], catalogueIds: [_Repository.id, _Repository.id2],
+    ), true);
+    expect(vm.interests.single.name, 'Beaches');
+    expect(repo.mutations, 1);
+    await vm.loadInterests();
+    expect(vm.interests.single.interestId, _Repository.id2);
+    vm.dispose();
+  });
+
+  test('catalogue picker rejects unknown and duplicate IDs', () async {
+    final repo = _Repository()..storedInterests = [];
+    final vm = ProfileCollectionsViewModel(ProfileCollectionsUseCases(repo));
+    await vm.loadInterests();
+    expect(await vm.replaceInterests(
+      [_Repository.id2], catalogueIds: [_Repository.id],
+    ), false);
+    expect(await vm.replaceInterests(
+      [_Repository.id, _Repository.id], catalogueIds: [_Repository.id],
+    ), false);
+    expect(repo.mutations, 0);
+    expect(vm.mutationError, isNotNull);
     vm.dispose();
   });
 

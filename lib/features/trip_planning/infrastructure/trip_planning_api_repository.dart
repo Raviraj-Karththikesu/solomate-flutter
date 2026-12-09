@@ -11,6 +11,12 @@ final class TripPlanningApiRepository {
 
   final ApiClient _api;
 
+  Future<Map<String, Object?>> popularDestinations() async {
+    return Json.map(await _api.request(
+      ApiMethod.get, const ['v1', 'attractions', 'popular'],
+    ));
+  }
+
   Future<List<CatalogueItem>> districts() => _catalogue('districts');
 
   Future<List<CatalogueItem>> interests() => _catalogue('interests');
@@ -121,6 +127,12 @@ final class TripPlanningApiRepository {
         status: Json.text(json, 'status'),
         totalDays: Json.integer(json, 'totalDays'),
         totalStops: Json.integer(json, 'totalStops'),
+        createdAtUtc: DateTime.tryParse(
+          Json.stringOrNull(json, 'createdAtUtc') ?? '',
+        )?.toUtc(),
+        updatedAtUtc: DateTime.tryParse(
+          Json.stringOrNull(json, 'updatedAtUtc') ?? '',
+        )?.toUtc(),
         totalDistanceMeters: Json.integerOrNull(json, 'totalDistanceMeters'),
         totalTravelDurationSeconds: Json.integerOrNull(
           json,

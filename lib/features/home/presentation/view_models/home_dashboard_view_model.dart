@@ -22,6 +22,9 @@ final class HomeDashboardViewModel extends ChangeNotifier {
   HomeDashboard? get dashboard => _dashboard;
   ApiFailure? get failure => _failure;
 
+  Future<HomeTripCover?> loadTripCover(String tripId) =>
+      _loadDashboard.loadTripCover(tripId);
+
   Future<void> load() async {
     if (_disposed) return;
     final generation = ++_generation;

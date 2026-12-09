@@ -7,10 +7,14 @@ import '../../../pack_checker/pack_dashboard.dart';
 import '../../../../shared/widgets/api_image.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../application/destination_catalog.dart';
+import '../../application/popular_destination.dart';
+import '../widgets/popular_destination_card.dart';
+import '../../application/home_trip_sections.dart';
 import '../../application/saved_places_store.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../view_models/home_dashboard_view_model.dart';
 import '../widgets/destination_widgets.dart';
+import '../widgets/home_trip_cover.dart';
 
 enum SearchScope { all, places, districts }
 
@@ -55,9 +59,10 @@ final class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-final class _HomeScreenState extends State<HomeScreen> {
-  late final Loadable<List<Destination>> _popular = Loadable(
-    () => widget.catalog.popular(),
+final class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver {
+  late final Loadable<List<PopularDestination>> _popular = Loadable(
+    () => widget.catalog.livePopular(),
   );
   final _query = TextEditingController();
   Timer? _debounce;
@@ -69,17 +74,30 @@ final class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.viewModel.load();
     _popular.load();
     widget.saved.load();
     _autoRefresh = Timer.periodic(
       const Duration(seconds: 20),
-      (_) => widget.viewModel.load(),
+      (_) => _refreshTripsIfIdle(),
     );
+  }
+
+  void _refreshTripsIfIdle() {
+    if (mounted && widget.viewModel.status != HomeLoadStatus.loading) {
+      unawaited(widget.viewModel.load());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshTripsIfIdle();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();
     _autoRefresh?.cancel();
     _query.dispose();
@@ -128,6 +146,7 @@ final class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         children: [
           _Hero(
@@ -176,12 +195,13 @@ final class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 20),
                   _SectionHeader(
                     title: 'Popular Destinations',
-                    action: 'See All',
+                    action: 'Explore',
                     onAction: widget.onOpenExplore,
                   ),
                   const SizedBox(height: 10),
                   _PopularRow(
                     popular: _popular,
+                    catalog: widget.catalog,
                     saved: widget.saved,
                     onOpen: widget.onOpenDestination,
                   ),
@@ -440,6 +460,9 @@ final class _ShortcutRow extends StatelessWidget {
         title: 'Trip Planning',
         sub: 'Plan your route',
         tap: onTrips,
+        cardColor: const Color(0xFFF4FCE8),
+        iconColor: const Color(0xFF2E7D32),
+        iconBackground: const Color(0xFFD7F57A),
       ),
       (
         key: 'shortcut_connect_me',
@@ -447,6 +470,9 @@ final class _ShortcutRow extends StatelessWidget {
         title: 'Connect Me',
         sub: 'Meet travelers',
         tap: onConnect,
+        cardColor: const Color(0xFFEAF8FF),
+        iconColor: const Color(0xFF1565C0),
+        iconBackground: const Color(0xFFB9E8FF),
       ),
       (
         key: 'shortcut_help_me',
@@ -454,6 +480,9 @@ final class _ShortcutRow extends StatelessWidget {
         title: 'Help Me',
         sub: 'Get or give help',
         tap: onHelp,
+        cardColor: const Color(0xFFFFF3EA),
+        iconColor: const Color(0xFFEF6C00),
+        iconBackground: const Color(0xFFFFD7B5),
       ),
     ];
 
@@ -465,6 +494,14 @@ final class _ShortcutRow extends StatelessWidget {
             child: Card(
               margin: EdgeInsets.zero,
               elevation: 3,
+              color: items[i].cardColor,
+              shadowColor: Colors.black.withValues(alpha: 0.18),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: items[i].iconBackground.withValues(alpha: 0.55),
+                ),
+              ),
               child: InkWell(
                 key: Key(items[i].key),
                 borderRadius: BorderRadius.circular(16),
@@ -476,13 +513,10 @@ final class _ShortcutRow extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: const Color(0xFFC9EC74),
-                        child: Icon(
-                          items[i].icon,
-                          color: const Color(0xFF073F2C),
-                        ),
+                      ShortcutAnimatedArt(
+                        index: i,
+                        fallbackIcon: items[i].icon,
+                        fallbackColor: items[i].iconColor,
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -732,11 +766,13 @@ final class _SectionHeader extends StatelessWidget {
     required this.title,
     required this.action,
     required this.onAction,
+    this.actionKey = const Key('home_see_all'),
   });
 
   final String title;
   final String action;
   final VoidCallback onAction;
+  final Key actionKey;
 
   @override
   Widget build(BuildContext context) {
@@ -750,7 +786,7 @@ final class _SectionHeader extends StatelessWidget {
           ),
         ),
         TextButton(
-          key: const Key('home_see_all'),
+          key: actionKey,
           onPressed: onAction,
           child: Text(action),
         ),
@@ -762,11 +798,13 @@ final class _SectionHeader extends StatelessWidget {
 final class _PopularRow extends StatelessWidget {
   const _PopularRow({
     required this.popular,
+    required this.catalog,
     required this.saved,
     required this.onOpen,
   });
 
-  final Loadable<List<Destination>> popular;
+  final Loadable<List<PopularDestination>> popular;
+  final DestinationCatalog catalog;
   final SavedPlacesStore saved;
   final ValueChanged<Destination> onOpen;
 
@@ -801,16 +839,17 @@ final class _PopularRow extends StatelessWidget {
         }
 
         return SizedBox(
-          height: 176,
+          height: PopularDestinationCard.heightFor(context),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
             separatorBuilder: (context, index) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => DestinationCard(
-              destination: items[index],
-              store: saved,
-              width: 168,
-              onTap: () => onOpen(items[index]),
+            itemBuilder: (context, index) => PopularDestinationCard(
+              key: ValueKey(items[index].id),
+              place: items[index],
+              catalog: catalog,
+              saved: saved,
+              onOpen: onOpen,
             ),
           ),
         );
@@ -825,12 +864,14 @@ final class _UpcomingTrip extends StatelessWidget {
     required this.onOpenTrip,
     required this.onPlanTrip,
     required this.color,
+    required this.onRefresh,
   });
 
   final HomeDashboardViewModel viewModel;
   final ValueChanged<String> onOpenTrip;
   final VoidCallback onPlanTrip;
   final Color color;
+  final VoidCallback onRefresh;
 
   static const _months = [
     'Jan',
@@ -857,7 +898,8 @@ final class _UpcomingTrip extends StatelessWidget {
       builder: (context, _) {
         final trips = viewModel.dashboard?.upcomingTrips;
 
-        if (viewModel.status == HomeLoadStatus.failed) {
+        if (viewModel.status == HomeLoadStatus.failed ||
+            viewModel.dashboard?.tripListFailed == true) {
           return Card(
             child: ListTile(
               leading: const Icon(Icons.cloud_off),
@@ -889,7 +931,8 @@ final class _UpcomingTrip extends StatelessWidget {
           );
         }
 
-        if (trips.isEmpty) {
+        final recent = recentHomeTrips(viewModel.dashboard!);
+        if (recent.isEmpty) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -898,11 +941,11 @@ final class _UpcomingTrip extends StatelessWidget {
                   const Icon(Icons.luggage_outlined, size: 36),
                   const SizedBox(height: 8),
                   const Text(
-                    'No upcoming trips yet',
+                    'No upcoming or active trips',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
-                  const Text('Plan one and it will show up here.'),
+                  const Text('Plan a new trip or view your saved trips.'),
                   const SizedBox(height: 12),
                   FilledButton(
                     key: const Key('home_plan_trip'),
@@ -915,24 +958,55 @@ final class _UpcomingTrip extends StatelessWidget {
           );
         }
 
-        final HomeUpcomingTrip next = trips.first;
-        return Card(
-          child: ListTile(
-            key: const Key('home_upcoming_trip'),
-            leading: CircleAvatar(
-              backgroundColor: const Color(0xFFC9EC74),
-              child: Icon(Icons.flight_takeoff, color: color),
-            ),
-            title: Text(
-              next.tripName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text('${_date(next.startDate)} – ${_date(next.endDate)}'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => onOpenTrip(next.tripId),
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final trip in recent)
+              _tripCard(trip),
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              key: const Key('home_trips_refresh'),
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Refresh'),
+            )),
+          ],
         );
       },
+    );
+  }
+
+  Widget _tripCard(HomeUpcomingTrip trip) {
+    final days = trip.endDate.difference(trip.startDate).inDays + 1;
+    final district = trip.districtName;
+    final owner = viewModel.dashboard?.traveler.userId;
+    final revision = trip.updatedAtUtc?.toIso8601String() ?? '';
+    return Card(
+      key: ValueKey('home_trip_${trip.tripId}'),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onOpenTrip(trip.tripId),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            SizedBox(width: 100, child: HomeTripCoverView(
+              key: ValueKey('$owner:${trip.tripId}:$revision'),
+              tripId: trip.tripId, viewModel: viewModel,
+            )),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(trip.tripName, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+              if (district != null && district.isNotEmpty) Text(district),
+              Text('${_date(trip.startDate)} – ${_date(trip.endDate)}',
+                style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 4),
+              Text('$days ${days == 1 ? 'day' : 'days'} · ${trip.statusLabel}',
+                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+            ])),
+            const Icon(Icons.chevron_right),
+          ]),
+        ),
+      ),
     );
   }
 }

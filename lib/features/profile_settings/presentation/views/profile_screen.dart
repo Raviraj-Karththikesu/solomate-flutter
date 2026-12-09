@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/theme_controller.dart';

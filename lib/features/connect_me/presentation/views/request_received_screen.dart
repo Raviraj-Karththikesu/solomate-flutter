@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../shared/widgets/api_image.dart';
 
@@ -119,7 +120,8 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
-              child: CircleAvatar(
+              child: ProfilePhotoAvatar(
+                travelerId: traveler.id,
                 radius: 48,
                 backgroundColor: sage,
                 foregroundImage: travelerPhoto,
@@ -226,7 +228,8 @@ class RequestReceivedScreen extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  CircleAvatar(
+                  ProfilePhotoAvatar(
+                    travelerId: traveler.id,
                     radius: 32,
                     backgroundColor: sage,
                     foregroundImage: travelerPhoto,

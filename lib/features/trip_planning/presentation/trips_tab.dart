@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
-import '../../home/presentation/widgets/destination_photo.dart';
+import 'trip_list_cover.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_detail_screen.dart';
@@ -501,62 +501,12 @@ final class _TripsTabState extends State<TripsTab> {
                 children: [
                   SizedBox(
                     width: width,
-                    height: 146,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          DestinationPhoto(
-                            name: trip.title,
-                            district: trip.districtName,
-                          ),
-                          Positioned(
-                            left: 6,
-                            top: 7,
-                            right: 4,
-                            child: Align(
-                              alignment: Alignment.topLeft,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FBE8),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      statusIcon,
-                                      size: 13,
-                                      color: label == 'Upcoming'
-                                          ? const Color(0xFFEAA321)
-                                          : label == 'Cancelled'
-                                          ? Colors.red
-                                          : const Color(0xFF197B32),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Flexible(
-                                      child: Text(
-                                        label,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF15562C),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: TripListCover(
+                      key: ValueKey(trip.tripId),
+                      trip: trip,
+                      repository: widget.repository,
+                      label: label,
+                      statusIcon: statusIcon,
                     ),
                   ),
                   const SizedBox(width: 9),

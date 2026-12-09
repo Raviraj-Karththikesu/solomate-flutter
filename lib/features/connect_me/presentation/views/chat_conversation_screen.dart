@@ -2,9 +2,17 @@ import 'traveler_details_screen.dart';
 import 'shared_trip_screen.dart';
 
 import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_native_contact_picker/flutter_native_contact_picker.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../shared/widgets/api_image.dart';
 
@@ -27,6 +35,7 @@ import '../../infrastructure/pdf_opener.dart';
 import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
+import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 class ChatConversationScreen extends StatefulWidget {
   const ChatConversationScreen({super.key, required this.traveler});
@@ -60,6 +69,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     })
   >
   _messages = [];
+  final _filesByMessage = <String, List<ChatFile>>{};
+  final _actionMessages = <String, ChatMessage>{};
+  ChatMessage? _replyTo;
+  bool _messageActionsOpen = false;
+  int _messageRefreshGeneration = 0;
+  final _contactsByMessage = <String, ChatContact>{};
+  final _sharedTripsByMessage = <String, ChatMessage>{};
+  final _locationsByMessage = <String, ChatLocation>{};
 
   // Live mode (a signed-in session with a real connection). Without it the
   // screen keeps its local preview behaviour.
@@ -122,8 +139,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     if (live == null || connectionId == null) return;
 
     try {
+      final generation = ++_messageRefreshGeneration;
       final latest = await live.repository.messages(connectionId);
-      if (!mounted) return;
+      if (!mounted || generation != _messageRefreshGeneration) return;
       latest.sort((a, b) => a.sequence.compareTo(b.sequence));
 
       _sharedTrips
@@ -162,9 +180,39 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ),
       ];
 
-      if (initial || !listEquals(mapped, _messages)) {
+      final metadataChanged = latest.where((m) => !m.isDeleted).any((m) {
+        final old = _actionMessages[m.messageId];
+        return old == null || old.version != m.version ||
+            old.editedAt != m.editedAt || old.deliveredAt != m.deliveredAt ||
+            old.readAt != m.readAt || old.replyToMessageId != m.replyToMessageId ||
+            old.isForwarded != m.isForwarded;
+      });
+      if (initial || !listEquals(mapped, _messages) || metadataChanged) {
         final grew = mapped.length != _messages.length;
         setState(() {
+          _actionMessages
+            ..clear()
+            ..addEntries(latest.where((m) => !m.isDeleted)
+                .map((m) => MapEntry(m.messageId, m)));
+          _locationsByMessage
+            ..clear()
+            ..addEntries(latest.where((m) => !m.isDeleted && m.location != null)
+                .map((m) => MapEntry(m.messageId, m.location!)));
+          _sharedTripsByMessage
+            ..clear()
+            ..addEntries(latest.where((m) => !m.isDeleted && m.sharedTrip != null)
+                .map((m) => MapEntry(m.messageId, m)));
+          _contactsByMessage
+            ..clear()
+            ..addEntries(latest.where((m) => !m.isDeleted && m.contact != null)
+                .map((m) => MapEntry(m.messageId, m.contact!)));
+          _filesByMessage
+            ..clear()
+            ..addEntries(
+              latest
+                  .where((m) => !m.isDeleted)
+                  .map((m) => MapEntry(m.messageId, m.files)),
+            );
           _messages
             ..clear()
             ..addAll(mapped);
@@ -586,6 +634,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     setState(() {
       _messages.add((
         text: message,
+        messageId: null,
         createdAt: DateTime.now(),
         mine: true,
         read: false,
@@ -619,9 +668,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     setState(() => _sending = true);
     try {
-      await live.repository.sendText(connectionId: connectionId, text: message);
+      final reply = _replyTo;
+      await live.repository.sendText(connectionId: connectionId, text: message,
+          replyToMessageId: reply?.messageId);
       if (!mounted) return;
-      _controller.clear();
+      if (_controller.text.trim() == message) _controller.clear();
+      if (_replyTo?.messageId == reply?.messageId) {
+        setState(() => _replyTo = null);
+      }
       await _refreshMessages();
       _scrollToEnd();
     } on Object catch (error) {
@@ -643,6 +697,17 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final traveler = widget.traveler;
+    final scope = ConnectMeScope.maybeOf(context);
+    if ((scope != null || traveler.id != null) &&
+        (_live == null || traveler.id == null ||
+            scope?.connectionIdFor(traveler.id!) != _connectionId)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Chat')),
+        body: const Center(
+          child: Text('Chat is unavailable until you are connected.'),
+        ),
+      );
+    }
     final photo = traveler.photoUrl;
 
     return Scaffold(
@@ -683,10 +748,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  CircleAvatar(
+                  ProfilePhotoAvatar(
+                    travelerId: traveler.id,
                     radius: 27,
                     backgroundColor: const Color(0xFFE8F3E7),
-                    foregroundImage: photo == null || photo.isEmpty
+                    previewImage: photo == null || photo.isEmpty
                         ? null
                         : photo.startsWith('assets/')
                         ? AssetImage(photo)
@@ -1098,6 +1164,186 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     );
   }
 
+  Widget _withMessageActions(String? messageId, bool mine, Widget bubble) {
+    final record = _actionMessages[messageId];
+    if (record == null || _live == null) return bubble;
+    final replied = _actionMessages[record.replyToMessageId];
+    return Column(
+      crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        if (record.isForwarded)
+          const Text('Forwarded', style: TextStyle(color: forest, fontSize: 11)),
+        if (record.replyToMessageId != null)
+          Container(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
+            margin: const EdgeInsets.only(bottom: 3),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: const Color(0xFFE3EEE1),
+              borderRadius: BorderRadius.circular(8)),
+            child: Text('Reply to: ${replied?.preview ?? 'Message unavailable'}',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: forest, fontSize: 12)),
+          ),
+        GestureDetector(
+          key: ValueKey('chat-message-actions-${record.messageId}'),
+          onTap: () => _showMessageActions(record.messageId),
+          onLongPress: () => _showMessageActions(record.messageId),
+          onSecondaryTap: () => _showMessageActions(record.messageId),
+          child: bubble,
+        ),
+        if (record.editedAt != null)
+          const Padding(padding: EdgeInsets.only(bottom: 4),
+            child: Text('Edited', style: TextStyle(color: forest, fontSize: 11))),
+      ],
+    );
+  }
+
+  Widget _replyBanner() {
+    final reply = _replyTo!;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      decoration: BoxDecoration(color: const Color(0xFFE3EEE1),
+        borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.reply, color: forest)),
+        Expanded(child: Text('Replying to: ${reply.preview}', maxLines: 2,
+          overflow: TextOverflow.ellipsis, style: const TextStyle(color: forest))),
+        IconButton(tooltip: 'Cancel reply', onPressed: _sending ? null : () {
+          setState(() => _replyTo = null);
+        }, icon: const Icon(Icons.close, color: forest)),
+      ]),
+    );
+  }
+
+  Future<void> _showMessageActions(String messageId) async {
+    final live = _live;
+    final message = _actionMessages[messageId];
+    if (live == null || message == null || message.isDeleted || _sending || _messageActionsOpen) return;
+    _messageActionsOpen = true;
+    final mine = message.senderId == live.myUserId;
+    final isText = message.kind == 'Text';
+    final canForward = const ['Text', 'Location', 'Contact'].contains(message.kind);
+    try {
+      final action = await showModalBottomSheet<String>(
+        context: context, showDragHandle: true, isScrollControlled: true,
+        builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
+          ListTile(title: Text(message.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: const Text('Message actions')),
+          ListTile(leading: const Icon(Icons.reply), title: const Text('Reply'),
+            onTap: () => Navigator.pop(ctx, 'reply')),
+          if (isText) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy text'),
+            onTap: () => Navigator.pop(ctx, 'copy')),
+          if (mine && isText && message.version.isNotEmpty)
+            ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
+              onTap: () => Navigator.pop(ctx, 'edit')),
+          if (canForward) ListTile(leading: const Icon(Icons.forward), title: const Text('Forward'),
+            onTap: () => Navigator.pop(ctx, 'forward')),
+          if (mine) ListTile(leading: const Icon(Icons.info_outline), title: const Text('Message info'),
+            onTap: () => Navigator.pop(ctx, 'info')),
+          ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red),
+            title: const Text('Delete for me'), onTap: () => Navigator.pop(ctx, 'delete')),
+        ])),
+      );
+      if (!mounted || action == null) return;
+      switch (action) {
+        case 'reply':
+          setState(() { _replyTo = message; _attachmentsOpen = false; });
+          break;
+        case 'copy':
+          if (!isText) return;
+          await Clipboard.setData(ClipboardData(text: message.text ?? ''));
+          if (mounted) _showChatFeedback('Copied.');
+          break;
+        case 'edit':
+          if (!mine || !isText) return;
+          await _editTextMessage(message);
+          break;
+        case 'forward':
+          if (canForward) await _forwardChatMessage(message);
+          break;
+        case 'info':
+          await _showMessageInfo(message);
+          break;
+        case 'delete':
+          final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+            title: const Text('Delete for me?'),
+            content: const Text('This hides the message only for you. The other traveler can still see it.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
+          if (!mounted || confirmed != true) return;
+          await live.repository.deleteForMe(message.messageId);
+          if (!mounted) return;
+          if (_replyTo?.messageId == message.messageId) setState(() => _replyTo = null);
+          await _refreshMessages();
+          if (mounted) _showChatFeedback('Message deleted for you.');
+          break;
+      }
+    } on Object catch (error) {
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+    } finally {
+      _messageActionsOpen = false;
+    }
+  }
+
+  Future<void> _editTextMessage(ChatMessage message) async {
+    var text = message.text ?? '';
+    final formKey = GlobalKey<FormState>();
+    final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit message'),
+      content: Form(key: formKey, child: TextFormField(
+        initialValue: text, autofocus: true, minLines: 1, maxLines: 5,
+        onChanged: (value) => text = value,
+        validator: (value) => (value?.trim().isEmpty ?? true) ? 'Enter a message.' : null,
+      )),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () {
+          if (formKey.currentState?.validate() ?? false) Navigator.pop(ctx, text.trim());
+        }, child: const Text('Save'))],
+    ));
+    if (!mounted || updated == null || updated == message.text) return;
+    await _live!.repository.edit(message, updated);
+    if (mounted) await _refreshMessages();
+  }
+
+  Future<void> _forwardChatMessage(ChatMessage message) async {
+    final live = _live!;
+    final targets = (await live.repository.connections())
+        .where((c) => c.connectionId != message.connectionId).toList();
+    if (!mounted) return;
+    if (targets.isEmpty) { _showChatFeedback('You have no other connections to forward to.'); return; }
+    final target = await showModalBottomSheet<Connection>(context: context,
+      showDragHandle: true, isScrollControlled: true, builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const ListTile(title: Text('Forward to')),
+          for (final c in targets) ListTile(leading: const Icon(Icons.person_outline),
+            title: Text(c.fullName), onTap: () => Navigator.pop(ctx, c)),
+        ])));
+    if (!mounted || target == null) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Forward to ${target.fullName}?'),
+      content: Text(message.kind == 'Location' || message.kind == 'Contact'
+          ? 'This shares the original location or contact details with another traveler. Only continue if you have permission to share them.'
+          : 'Send a copy of this message to your selected connection?'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Forward'))]));
+    if (!mounted || confirmed != true) return;
+    await live.repository.forward(message.messageId, target.connectionId);
+    if (mounted) _showChatFeedback('Forwarded to ${target.fullName}.');
+  }
+
+  Future<void> _showMessageInfo(ChatMessage message) async {
+    String when(DateTime? date) => date == null ? 'Not recorded' : date.toLocal().toString().split('.').first;
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Message info'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Sent: ${when(message.sentAt)}'),
+        Text('Delivered: ${when(message.deliveredAt)}'),
+        Text('Read: ${when(message.readAt)}'),
+        if (message.editedAt != null) Text('Edited: ${when(message.editedAt)}'),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))]));
+  }
+
   Widget _messageComposer() {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: _controller,
@@ -1110,6 +1356,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_sending) const LinearProgressIndicator(),
+              if (_replyTo != null) _replyBanner(),
+              if (_pendingFile != null && !_sending)
+                Row(
+                  children: [
+                    const Expanded(child: Text('File not sent yet.')),
+                    TextButton(
+                      onPressed: _retryFile,
+                      child: const Text('Retry'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _pendingFile = null;
+                        _pendingFileMessageId = null;
+                      }),
+                      child: const Text('Discard'),
+                    ),
+                  ],
+                ),
               if (_attachmentsOpen) _attachmentPanel(),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -2219,7 +2484,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ),
           content: Text(
             '$description\n\n'
-            'Attachment sharing is not connected yet.',
+            'This sharing option is not available yet.',
             style: const TextStyle(
               fontSize: 15,
               height: 1.4,
@@ -2284,7 +2549,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             builder: (context, constraints) {
               final largeText = MediaQuery.textScalerOf(context).scale(12) > 14;
 
-              final columns = constraints.maxWidth >= 320 && !largeText ? 5 : 3;
+              final columns = constraints.maxWidth >= 360 && !largeText ? 6 : 3;
 
               final itemWidth = (constraints.maxWidth / columns)
                   .floorToDouble();
