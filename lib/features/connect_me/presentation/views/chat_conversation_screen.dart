@@ -41,12 +41,17 @@ class ChatConversationScreen extends StatefulWidget {
     super.key,
     required this.traveler,
     this.headerSubtitle,
+    this.initialDraft,
   });
 
   final TravelerCardData traveler;
 
   /// Replaces the "Online"/"Traveler" line under the name (the support chat uses it).
   final String? headerSubtitle;
+
+  /// Text placed in the message box when the chat opens; the traveler can edit or
+  /// clear it before sending (a question about a Local Lens service).
+  final String? initialDraft;
 
   @override
   State<ChatConversationScreen> createState() => _ChatConversationScreenState();
@@ -56,7 +61,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   static Color get forest => SoloColors.brand;
   static Color get cream => SoloColors.background;
 
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialDraft);
   final _scrollController = ScrollController();
   final List<
     ({
