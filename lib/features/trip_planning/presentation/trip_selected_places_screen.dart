@@ -42,7 +42,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               Image.asset(
                 'assets/images/home/dest_ella.jpg',
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+                errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
               ),
               const DecoratedBox(
                 decoration: BoxDecoration(
@@ -95,7 +95,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
           child: Row(
             children: [
-              const Icon(Icons.explore_outlined, color: tripGreen, size: 27),
+              Icon(Icons.explore_outlined, color: tripGreen, size: 27),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -147,7 +147,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(9, 9, 7, 9),
         child: Row(
           children: [
-            const Icon(Icons.location_on, color: tripGreen, size: 23),
+            Icon(Icons.location_on, color: tripGreen, size: 23),
             const SizedBox(width: 4),
             Expanded(
               flex: 2,
@@ -167,7 +167,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 34, child: VerticalDivider(width: 10)),
-            const Icon(Icons.grid_view_rounded, color: tripGreen, size: 19),
+            Icon(Icons.grid_view_rounded, color: tripGreen, size: 19),
             const SizedBox(width: 4),
             Expanded(
               flex: 3,
@@ -223,7 +223,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                 children: [
                   ReorderableDragStartListener(
                     index: index,
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(
                         vertical: 25,
                         horizontal: 1,
@@ -268,11 +268,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
-                              Icons.location_on,
-                              size: 14,
-                              color: tripGreen,
-                            ),
+                            Icon(Icons.location_on, size: 14, color: tripGreen),
                             const SizedBox(width: 2),
                             Expanded(
                               child: Text(
@@ -289,10 +285,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                         if (place.category != null || categories.isNotEmpty)
                           Text(
                             place.category ?? categories,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: tripGreen,
-                            ),
+                            style: TextStyle(fontSize: 11, color: tripGreen),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -409,11 +402,11 @@ class TripSelectedPlacesScreen extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: tripMint,
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.calendar_month, color: tripGreen),
                 SizedBox(width: 7),

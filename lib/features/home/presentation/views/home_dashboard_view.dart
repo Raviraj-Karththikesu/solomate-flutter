@@ -7,6 +7,7 @@ import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../domain/entities/home_dashboard.dart';
 import '../view_models/home_dashboard_view_model.dart';
 import '../widgets/home_journey_hero.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Feature-only view. Shared navigation and root routing remain lead-owned.
 /// Optional callbacks only appear when an approved route has been wired.
@@ -62,7 +63,7 @@ final class _HomeDashboardViewState extends State<HomeDashboardView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: SoloPalette.cream,
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         child: ListenableBuilder(
           listenable: widget.viewModel,
@@ -130,7 +131,7 @@ final class _DashboardBody extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: onRefresh,
-      color: SoloPalette.forest,
+      color: SoloColors.brand,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -176,7 +177,7 @@ final class _DashboardBody extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: SoloPalette.forest,
+                  color: SoloColors.brand,
                   borderRadius: BorderRadius.circular(SoloRadius.md),
                 ),
                 child: const Icon(
@@ -185,7 +186,7 @@ final class _DashboardBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: SoloSpacing.sm),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -194,7 +195,7 @@ final class _DashboardBody extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
-                        color: SoloPalette.darkForest,
+                        color: SoloColors.text,
                         letterSpacing: -.3,
                       ),
                     ),
@@ -204,7 +205,7 @@ final class _DashboardBody extends StatelessWidget {
                         fontSize: 9,
                         letterSpacing: 1.4,
                         fontWeight: FontWeight.w700,
-                        color: SoloPalette.mutedText,
+                        color: SoloColors.textMuted,
                       ),
                     ),
                   ],
@@ -240,8 +241,8 @@ final class _DashboardBody extends StatelessWidget {
                 )
               else
                 CircleAvatar(
-                  backgroundColor: SoloPalette.sage,
-                  foregroundColor: SoloPalette.forest,
+                  backgroundColor: SoloColors.surfaceMuted,
+                  foregroundColor: SoloColors.brand,
                   child: Text(
                     firstName.substring(0, 1).toUpperCase(),
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -252,7 +253,7 @@ final class _DashboardBody extends StatelessWidget {
           const SizedBox(height: SoloSpacing.xl),
           AppText(
             'Welcome back,',
-            style: textTheme.bodyMedium?.copyWith(color: SoloPalette.mutedText),
+            style: textTheme.bodyMedium?.copyWith(color: SoloColors.textMuted),
           ),
           const SizedBox(height: SoloSpacing.xs),
           Text(
@@ -262,7 +263,7 @@ final class _DashboardBody extends StatelessWidget {
               fontSize: 30,
               letterSpacing: -.8,
               fontWeight: FontWeight.w800,
-              color: SoloPalette.darkForest,
+              color: SoloColors.text,
             ),
           ),
           const SizedBox(height: SoloSpacing.lg),
@@ -276,7 +277,7 @@ final class _DashboardBody extends StatelessWidget {
                   style: textTheme.titleLarge?.copyWith(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: SoloPalette.darkForest,
+                    color: SoloColors.text,
                   ),
                 ),
               ),
@@ -298,22 +299,18 @@ final class _DashboardBody extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(SoloSpacing.md),
             decoration: BoxDecoration(
-              color: SoloPalette.sage,
+              color: SoloColors.surfaceMuted,
               borderRadius: BorderRadius.circular(SoloRadius.lg),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(
-                  Icons.shield_outlined,
-                  color: SoloPalette.forest,
-                  size: 26,
-                ),
+                Icon(Icons.shield_outlined, color: SoloColors.brand, size: 26),
                 SizedBox(width: SoloSpacing.md),
                 Expanded(
                   child: Text(
                     'Plan thoughtfully. Travel confidently.',
                     style: TextStyle(
-                      color: SoloPalette.darkForest,
+                      color: SoloColors.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -383,19 +380,19 @@ final class _TripStatusCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(SoloSpacing.lg),
       decoration: BoxDecoration(
-        color: SoloPalette.white,
-        border: Border.all(color: SoloPalette.border),
+        color: SoloColors.surface,
+        border: Border.all(color: SoloColors.border),
         borderRadius: BorderRadius.circular(SoloRadius.xl),
       ),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(SoloSpacing.md),
-            decoration: const BoxDecoration(
-              color: SoloPalette.sage,
+            decoration: BoxDecoration(
+              color: SoloColors.surfaceMuted,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: SoloPalette.forest, size: 28),
+            child: Icon(icon, color: SoloColors.brand, size: 28),
           ),
           const SizedBox(height: SoloSpacing.md),
           Text(
@@ -407,9 +404,9 @@ final class _TripStatusCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: SoloPalette.mutedText,
+              color: SoloColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -447,8 +444,8 @@ final class _TripSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(SoloSpacing.md),
       decoration: BoxDecoration(
-        color: SoloPalette.white,
-        border: Border.all(color: SoloPalette.border),
+        color: SoloColors.surface,
+        border: Border.all(color: SoloColors.border),
         borderRadius: BorderRadius.circular(SoloRadius.lg),
       ),
       child: Row(
@@ -457,13 +454,10 @@ final class _TripSummaryCard extends StatelessWidget {
             width: 54,
             height: 54,
             decoration: BoxDecoration(
-              color: SoloPalette.sage,
+              color: SoloColors.surfaceMuted,
               borderRadius: BorderRadius.circular(SoloRadius.md),
             ),
-            child: const Icon(
-              Icons.landscape_outlined,
-              color: SoloPalette.forest,
-            ),
+            child: Icon(Icons.landscape_outlined, color: SoloColors.brand),
           ),
           const SizedBox(width: SoloSpacing.md),
           Expanded(
@@ -480,10 +474,7 @@ final class _TripSummaryCard extends StatelessWidget {
                 const SizedBox(height: SoloSpacing.xs),
                 Text(
                   '${_date(trip.startDate)} – ${_date(trip.endDate)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: SoloPalette.mutedText,
-                  ),
+                  style: TextStyle(fontSize: 11, color: SoloColors.textMuted),
                 ),
               ],
             ),

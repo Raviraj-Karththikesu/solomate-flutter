@@ -122,7 +122,7 @@ class SchematicMap extends StatelessWidget {
                     ),
                     child: Text(
                       safeRadius ? '$label · 150 m radius' : label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: forest,
                         fontSize: 12,

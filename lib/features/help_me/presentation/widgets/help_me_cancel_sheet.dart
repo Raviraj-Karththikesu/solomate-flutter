@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
+import '../../../../core/theme/solo_colors.dart';
+
 class HelpMeCancelSheet extends StatefulWidget {
   const HelpMeCancelSheet({super.key, this.previewMode = false});
 
@@ -32,7 +34,7 @@ class HelpMeCancelSheet extends StatefulWidget {
 }
 
 class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
-  static const forest = Color(0xFF073F2C);
+  static Color get forest => SoloColors.brand;
   static const green = Color(0xFF008A14);
   static const cream = Color(0xFFFFFDF6);
 
@@ -82,8 +84,8 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
       padding: EdgeInsets.only(bottom: keyboard),
       child: Container(
         constraints: BoxConstraints(maxHeight: screenHeight * 0.90),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: SoloColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
         child: SafeArea(
@@ -112,7 +114,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 5),
 
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
                     'If you no longer need assistance, '
@@ -125,7 +127,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                const AppText(
+                AppText(
                   'Reason (Optional)',
                   style: TextStyle(
                     color: forest,
@@ -151,7 +153,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                       child: Text(
                         reason,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: forest, fontSize: 14),
+                        style: TextStyle(color: forest, fontSize: 14),
                       ),
                     );
                   }).toList(),
@@ -162,7 +164,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                const AppText(
+                AppText(
                   'Add a quick note (optional)',
                   style: TextStyle(
                     color: forest,
@@ -177,7 +179,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                   controller: _description,
                   maxLines: 2,
                   decoration: _decoration('Add a quick note (optional)...'),
-                  style: const TextStyle(color: forest, fontSize: 14),
+                  style: TextStyle(color: forest, fontSize: 14),
                 ),
 
                 const SizedBox(height: 11),
@@ -243,7 +245,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                   const SizedBox(height: 4),
 
-                  const Text(
+                  Text(
                     'Change your mind?',
                     style: TextStyle(
                       color: forest,

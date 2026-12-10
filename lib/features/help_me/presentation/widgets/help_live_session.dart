@@ -14,8 +14,9 @@ import '../../../trip_planning/presentation/trip_ui.dart';
 import '../../domain/help_models.dart';
 import '../../infrastructure/help_me_api_repository.dart';
 import '../../infrastructure/device_location.dart';
+import '../../../../core/theme/solo_colors.dart';
 
-const _green = Color(0xff00695c);
+Color get _green => SoloColors.brand;
 const _blue = Color(0xff1976d2);
 const _native = !kIsWeb;
 
@@ -76,7 +77,7 @@ class _Pin extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
     Icon(Icons.location_on, color: color, size: 33),
-    Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: Colors.white,
+    Flexible(child: Container(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), color: SoloColors.surface,
       child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 11)))),
   ]);
 }
@@ -123,7 +124,7 @@ class _NearbyHelpMapState extends State<NearbyHelpMap> {
         const Text('Blue: your selected request point. Shaded areas are approximate, not helper GPS pins. Only the assigned pair can share precise live locations.', style: TextStyle(fontSize: 12)),
         if (helpers.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: AppText('No eligible helper found yet. We are still searching.')),
         for (final h in helpers.take(12)) ListTile(contentPadding: EdgeInsets.zero,
-          leading: ProfilePhotoAvatar(travelerId: h['helperUserId']?.toString(), radius: 20, backgroundColor: const Color(0xffe4efe7), child: const Icon(Icons.person, color: _green)),
+          leading: ProfilePhotoAvatar(travelerId: h['helperUserId']?.toString(), radius: 20, backgroundColor: const Color(0xffe4efe7), child: Icon(Icons.person, color: _green)),
           title: Text(h['displayName']?.toString() ?? 'Helper'),
           subtitle: Text(h['approximateDistanceKm'] is num ? 'Within ${(h['approximateDistanceKm'] as num).toStringAsFixed(1)} km · approximate' : 'Available nearby'),
         ),
@@ -492,24 +493,24 @@ class _HelpJourneyScreenState extends State<HelpJourneyScreen> with WidgetsBindi
             : _android ? 'Ready to navigate' : 'Live assistance map');
     return PopScope(canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_back()); },
-      child: Theme(data: tripPlanningTheme(), child: Scaffold(
+      child: Theme(data: tripPlanningTheme(context), child: Scaffold(
         appBar: AppBar(title: const AppText('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)),
           leading: IconButton(onPressed: _leaving ? null : _back, icon: const Icon(Icons.arrow_back))),
         body: SafeArea(child: Column(children: [
           Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-            const Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
+            Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const AppText('Help requester', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               Text(message),
             ])),
           ])),
           if (!_closed && (_busy || (_ready && !_running))) const LinearProgressIndicator(),
-          Expanded(child: _closed ? const Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))
+          Expanded(child: _closed ? Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))
             : _ready ? nav.GoogleMapsNavigationView(onViewCreated: _view, initialNavigationUIEnabledPreference: nav.NavigationUIEnabledPreference.disabled)
             : (peer != null || _own != null) ? LayoutBuilder(builder: (context, constraints) => _SessionMap(
                 key: ValueKey('helper_${_own != null}_${peer != null}'), center: peer ?? _own!, you: _own, other: peer,
                 otherLabel: 'Requester', height: constraints.maxHeight))
-            : const Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))),
+            : Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))),
           Padding(padding: const EdgeInsets.all(12), child: Column(children: [
             if (_running) Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
               Text('Remaining: ${_meters == null ? '—' : _distance(_meters!)}'),

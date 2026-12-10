@@ -1,6 +1,6 @@
 {
-    "name": "solomate_flutter",
-    "short_name": "solomate_flutter",
+    "name": "Solo Mate",
+    "short_name": "Solo Mate",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

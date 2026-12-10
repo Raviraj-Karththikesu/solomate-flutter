@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
+import '../../../../core/theme/solo_colors.dart';
+
 class HelpMeArrivedScreen extends StatelessWidget {
   const HelpMeArrivedScreen({
     super.key,
@@ -28,9 +30,9 @@ class HelpMeArrivedScreen extends StatelessWidget {
   final VoidCallback? onMessage;
   final VoidCallback? onComplete;
 
-  static const forest = Color(0xFF073F2C);
-  static const green = Color(0xFF009B19);
-  static const cream = Color(0xFFFAF8F0);
+  static Color get forest => SoloColors.brand;
+  static const green = Color(0xFF159447);
+  static Color get cream => SoloColors.background;
   static const mint = Color(0xFFDFF5D5);
 
   void _notice(BuildContext context) {
@@ -56,7 +58,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F3),
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
@@ -68,7 +70,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: SoloColors.surface,
                     borderRadius: BorderRadius.circular(25),
                     boxShadow: const [
                       BoxShadow(
@@ -159,7 +161,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const AppText(
+                          AppText(
                             'Helper Arrived!',
                             style: TextStyle(
                               color: forest,
@@ -172,7 +174,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                             arrivalConfirmed
                                 ? 'Your helper has reached your location.'
                                 : 'Arrival screen preview.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: forest,
                               fontWeight: FontWeight.w600,
@@ -207,7 +209,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           const Icon(Icons.location_on_rounded, color: green, size: 30),
           const SizedBox(height: 5),
-          const AppText(
+          AppText(
             'Location Tracking',
             style: TextStyle(
               color: forest,
@@ -215,7 +217,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
-          const AppText(
+          AppText(
             'Live map unavailable',
             style: TextStyle(fontSize: 12, color: forest),
           ),
@@ -223,18 +225,18 @@ class HelpMeArrivedScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: SoloColors.surface,
               borderRadius: BorderRadius.circular(30),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_on_outlined, color: forest, size: 20),
+                Icon(Icons.location_on_outlined, color: forest, size: 20),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
                     'Distance: ${distanceLabel ?? "--"}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                       color: forest,
@@ -293,7 +295,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               children: [
                 Text(
                   helperName ?? 'Helper details',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                     color: forest,
@@ -309,7 +311,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                     color: mint,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const AppText(
+                  child: AppText(
                     'SoloMate Traveler',
                     style: TextStyle(
                       color: forest,
@@ -407,7 +409,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
       decoration: _panel(),
       child: Column(
         children: [
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: AppText(
@@ -534,7 +536,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 10),
             color: const Color(0xFFC9D0C8),
           ),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

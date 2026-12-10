@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
-import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../view_models/profile_collections_view_model.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 final class SavedPlacesView extends StatefulWidget {
   const SavedPlacesView({super.key, required this.viewModel});
@@ -99,9 +99,9 @@ final class _SavedPlacesViewState extends State<SavedPlacesView> {
                     child: Column(
                       children: [
                         ListTile(
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.place_outlined,
-                            color: SoloPalette.forest,
+                            color: SoloColors.brand,
                           ),
                           title: Text(place.name),
                           subtitle: Text(

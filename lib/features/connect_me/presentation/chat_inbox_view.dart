@@ -11,6 +11,7 @@ import '../../../shared/widgets/loadable_view.dart';
 import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import 'chat_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// CM-J09, CM-J10: the messages inbox with All / Unread / Archived filters and
 /// long-press actions (pin, mute, archive, mark unread, clear, delete).
@@ -293,12 +294,12 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
         leading: ProfilePhotoAvatar(
           travelerId: chat.travelerId,
           radius: 20,
-          backgroundColor: SoloPalette.sage,
+          backgroundColor: SoloColors.surfaceMuted,
           child: Text(
             chat.fullName.isEmpty
                 ? '?'
                 : chat.fullName.substring(0, 1).toUpperCase(),
-            style: const TextStyle(color: SoloPalette.forest),
+            style: TextStyle(color: SoloColors.brand),
           ),
         ),
         title: Row(

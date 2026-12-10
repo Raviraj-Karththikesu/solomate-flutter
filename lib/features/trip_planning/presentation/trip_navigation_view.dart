@@ -11,6 +11,7 @@ import 'place_detail_screen.dart';
 import 'trip_map.dart';
 import 'trip_plan_details_view.dart';
 import 'trip_ui.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// Active trip dashboard. The route is a planned road estimate, not live GPS
 /// tracking until the traveler opens the embedded Android guidance page.
@@ -226,7 +227,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
   }
 
   void _viewItinerary(Map<String, Attraction> places, RouteEstimate? route) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: tripPlanningTheme(), child: Scaffold(
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: tripPlanningTheme(context), child: Scaffold(
       appBar: AppBar(title: const AppText('SoloMate | Trip Planner', style: TextStyle(fontSize: 18))),
       body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: TripPlanDetailsView(
         repository: widget.repository, title: _trip.title, district: _trip.districtName,
@@ -251,7 +252,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
           leading: CircleAvatar(backgroundColor: i == _selected ? tripGreen : tripMint, foregroundColor: i == _selected ? Colors.white : tripGreen, child: Text('${i + 1}')),
           title: Text(stop.attractionName),
           subtitle: Text('${_statusOf(stop)} · Day ${_dayFor(stop)} · ${tripArrivalLabel(stop.arrival)} · ${formatDuration(_leg(route, stop)?.durationSeconds)} planned drive'),
-          trailing: i == _selected ? const Icon(Icons.check_circle, color: tripGreen) : const Icon(Icons.chevron_right),
+          trailing: i == _selected ? Icon(Icons.check_circle, color: tripGreen) : const Icon(Icons.chevron_right),
           onTap: () => Navigator.pop(sheet, i),
         ),
       ])),
@@ -295,7 +296,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
                   final n = int.tryParse(pin.markerText ?? ''); if (n != null) _select(n - 1, places);
                 }),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  IconButton(tooltip: 'Switch map type', onPressed: () => setState(() => _terrain = !_terrain), icon: const Icon(Icons.layers_outlined, color: tripGreen)),
+                  IconButton(tooltip: 'Switch map type', onPressed: () => setState(() => _terrain = !_terrain), icon: Icon(Icons.layers_outlined, color: tripGreen)),
                   IconButton(tooltip: 'Centre selected stop', onPressed: place != null && _hasCoordinates(place) ? () => _focus(place) : null, icon: const Icon(Icons.my_location)),
                   IconButton(tooltip: 'Zoom in', onPressed: place != null && _hasCoordinates(place) ? () => _focus(place, _zoom + 1) : null, icon: const Icon(Icons.add)),
                   IconButton(tooltip: 'Zoom out', onPressed: place != null && _hasCoordinates(place) ? () => _focus(place, _zoom - 1) : null, icon: const Icon(Icons.remove)),
@@ -307,7 +308,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
               ],
               const SizedBox(height: 6), _stats(place, leg),
               const Padding(padding: EdgeInsets.fromLTRB(2, 7, 2, 4), child: Text('Distance and time are planned incoming road-leg estimates, not remaining distance or live ETA.', style: TextStyle(fontSize: 11))),
-              Row(children: [const Icon(Icons.place_outlined, color: tripGreen, size: 24), const SizedBox(width: 5), Expanded(child: Text('Trip Itinerary${stop == null ? '' : ' – Day ${_dayFor(stop)}'}', style: const TextStyle(color: tripInk, fontSize: 17, fontWeight: FontWeight.w900))), TextButton(onPressed: () => _viewItinerary(places, route), child: const AppText('View Itinerary ›', style: TextStyle(fontSize: 12)))]),
+              Row(children: [Icon(Icons.place_outlined, color: tripGreen, size: 24), const SizedBox(width: 5), Expanded(child: Text('Trip Itinerary${stop == null ? '' : ' – Day ${_dayFor(stop)}'}', style: const TextStyle(color: tripInk, fontSize: 17, fontWeight: FontWeight.w900))), TextButton(onPressed: () => _viewItinerary(places, route), child: const AppText('View Itinerary ›', style: TextStyle(fontSize: 12)))]),
               if (_stops.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No scheduled stops are available.'))
               else SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final (i, item) in _stops.indexed) _stopCard(i, item, _place(item, places), _leg(route, item), places),
@@ -318,7 +319,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
           ])),
           Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 8), child: LayoutBuilder(builder: (context, constraints) {
             final stopsButton = OutlinedButton(onPressed: _locked || _stops.isEmpty ? null : () => _chooseStop(places, route),
-              style: OutlinedButton.styleFrom(foregroundColor: tripGreen, side: const BorderSide(color: tripGreen), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: const AppText('Trip Stops', textAlign: TextAlign.center));
+              style: OutlinedButton.styleFrom(foregroundColor: tripGreen, side: BorderSide(color: tripGreen), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: const AppText('Trip Stops', textAlign: TextAlign.center));
             final navigateButton = TripActionButton(label: kIsWeb || defaultTargetPlatform != TargetPlatform.android ? 'Open Google Maps' : 'Start Navigation', onPressed: _locked || stop == null || !_isOpen(stop) || place == null || !_canNavigate(place) ? null : () => _navigate(place));
             final endButton = OutlinedButton(onPressed: _locked ? null : () => widget.onEnd(_version),
               style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB42318), side: const BorderSide(color: Color(0xFFB42318)), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: Text(widget.busy ? 'Updating…' : '■ End Trip', textAlign: TextAlign.center));
@@ -338,12 +339,12 @@ class _TripNavigationViewState extends State<TripNavigationView> {
   );
 
   Widget _titleCard() => Card(margin: const EdgeInsets.only(bottom: 7), child: Padding(padding: const EdgeInsets.all(9), child: Row(children: [
-    SizedBox(width: 88, height: 85, child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset(TripHero.imageFor(_trip.districtName), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: tripMint, child: Icon(Icons.landscape_outlined, color: tripGreen))))),
+    SizedBox(width: 88, height: 85, child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset(TripHero.imageFor(_trip.districtName), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: tripMint, child: Icon(Icons.landscape_outlined, color: tripGreen))))),
     const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_trip.title, style: const TextStyle(color: tripInk, fontWeight: FontWeight.w900, fontSize: 18)),
       Text('${formatDay(_trip.startDate)} – ${formatDay(_trip.endDate)} (${tripCalendarDays(_trip.startDate, _trip.endDate)} days)', style: const TextStyle(fontSize: 12)),
       Text('${_trip.districtName}, Sri Lanka', style: const TextStyle(fontSize: 12)),
-      Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: tripMint, borderRadius: BorderRadius.circular(20)), child: const Text('▶ In Progress', style: TextStyle(color: tripGreen, fontSize: 12, fontWeight: FontWeight.w800))),
+      Container(margin: const EdgeInsets.only(top: 4), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: tripMint, borderRadius: BorderRadius.circular(20)), child: Text('▶ In Progress', style: TextStyle(color: tripGreen, fontSize: 12, fontWeight: FontWeight.w800))),
     ])),
   ])));
 
@@ -355,7 +356,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
 
   Widget _metric(IconData icon, String title, String value) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Column(children: [Icon(icon, color: tripGreen, size: 24), AppText(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)), Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))])));
 
-  Widget _stopCard(int index, TripStop stop, Attraction place, RouteLeg? leg, Map<String, Attraction> places) => SizedBox(width: 150, child: Card(margin: const EdgeInsets.only(right: 7, bottom: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: index == _selected ? tripGreen : const Color(0xFFE2E8DF), width: index == _selected ? 2 : 1)), child: Padding(padding: const EdgeInsets.all(5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+  Widget _stopCard(int index, TripStop stop, Attraction place, RouteLeg? leg, Map<String, Attraction> places) => SizedBox(width: 150, child: Card(margin: const EdgeInsets.only(right: 7, bottom: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: index == _selected ? tripGreen : SoloColors.border, width: index == _selected ? 2 : 1)), child: Padding(padding: const EdgeInsets.all(5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     InkWell(onTap: () => _select(index, places), child: Stack(children: [TripPlacePhoto(repository: widget.repository, place: place, asset: tripDetailPhotoAsset(place), height: 90), Positioned(top: 5, left: 5, child: CircleAvatar(radius: 13, backgroundColor: tripGreen, foregroundColor: Colors.white, child: Text('${index + 1}')))])),
     TripPlaceCredits(place: place),
     InkWell(onTap: () => _viewPlace(place), child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(stop.attractionName, textAlign: TextAlign.center, style: const TextStyle(color: tripInk, fontSize: 13, fontWeight: FontWeight.w800)))),

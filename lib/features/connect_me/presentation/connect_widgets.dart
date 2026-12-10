@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/theme/solo_colors.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../shared/widgets/api_image.dart';
@@ -98,9 +99,9 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 34,
-              backgroundColor: Color(0xFFE8F3E7),
+              backgroundColor: SoloColors.surfaceMuted,
               child: Icon(Icons.send, size: 32, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
@@ -163,9 +164,9 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 34,
-              backgroundColor: Color(0xFFE8F3E7),
+              backgroundColor: SoloColors.surfaceMuted,
               child: Icon(Icons.check, size: 36, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
@@ -185,7 +186,7 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F3E7),
+                color: SoloColors.surfaceMuted,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -297,7 +298,7 @@ final class _Steps extends StatelessWidget {
                 height: 2,
                 color: i <= active
                     ? const Color(0xFF159447)
-                    : const Color(0xFFDFE7DF),
+                    : SoloColors.border,
               ),
             ),
           Column(
@@ -306,7 +307,7 @@ final class _Steps extends StatelessWidget {
                 radius: 12,
                 backgroundColor: i <= active
                     ? const Color(0xFF159447)
-                    : const Color(0xFFDFE7DF),
+                    : SoloColors.border,
                 child: Icon(
                   i < active ? Icons.check : Icons.circle,
                   size: i < active ? 14 : 8,

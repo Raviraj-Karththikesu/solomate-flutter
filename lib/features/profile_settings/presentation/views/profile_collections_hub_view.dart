@@ -7,6 +7,7 @@ import '../view_models/profile_collections_view_model.dart';
 import 'emergency_contacts_view.dart';
 import 'saved_places_view.dart';
 import 'travel_interests_view.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Feature-local navigation. Shared app router and bottom navigation remain lead-owned.
 final class ProfileCollectionsHubView extends StatelessWidget {
@@ -38,9 +39,9 @@ final class ProfileCollectionsHubView extends StatelessWidget {
           ],
           Card(
             child: ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.contact_emergency_outlined,
-                color: SoloPalette.forest,
+                color: SoloColors.brand,
               ),
               title: const AppText('Emergency contacts'),
               subtitle: const Text('View and manage your trusted contacts'),

@@ -85,7 +85,7 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
     final dayStops = widget.days.where((d) => d.dayNumber == dayNumber).expand((d) => d.stops).toList();
     return ListView(padding: const EdgeInsets.only(bottom: 12), children: [
       SizedBox(height: 138, child: Stack(fit: StackFit.expand, children: [
-        Image.asset(TripHero.imageFor(widget.district), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen)),
+        Image.asset(TripHero.imageFor(widget.district), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: tripGreen)),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xE6003029), Color(0x33003029)]))),
         const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 23), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           AppText('Trip Plan – Details', style: TextStyle(color: Colors.white, fontSize: 27, height: 1.05, fontWeight: FontWeight.w900)),
@@ -110,28 +110,28 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
     ]);
   }
   Widget _titleCard() => Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(9), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-    SizedBox(width: 76, height: 86, child: ClipRRect(borderRadius: BorderRadius.circular(11), child: Image.asset(TripHero.imageFor(widget.district), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: tripMint, child: Icon(Icons.landscape, color: tripGreen))))),
+    SizedBox(width: 76, height: 86, child: ClipRRect(borderRadius: BorderRadius.circular(11), child: Image.asset(TripHero.imageFor(widget.district), fit: BoxFit.cover, errorBuilder: (_, _, _) => ColoredBox(color: tripMint, child: Icon(Icons.landscape, color: tripGreen))))),
     const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.title, style: const TextStyle(color: tripInk, fontSize: 20, fontWeight: FontWeight.w900)),
       _line(Icons.calendar_month, '${formatDay(widget.startDate)} – ${formatDay(widget.endDate)} ($_days ${_days == 1 ? 'day' : 'days'})'),
       _line(Icons.location_on, '${widget.district}, Sri Lanka'),
-      if (widget.status != null) Text(widget.status!, style: const TextStyle(color: tripGreen, fontSize: 11, fontWeight: FontWeight.w700)),
+      if (widget.status != null) Text(widget.status!, style: TextStyle(color: tripGreen, fontSize: 11, fontWeight: FontWeight.w700)),
       if (widget.onEdit != null) Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined, size: 15), label: const AppText('Edit Trip'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 9), visualDensity: VisualDensity.compact))),
     ])),
   ])));
   Widget _line(IconData icon, String value) => Padding(padding: const EdgeInsets.only(top: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: tripGreen, size: 15), const SizedBox(width: 4), Expanded(child: Text(value, style: const TextStyle(fontSize: 12, height: 1.25)))]));
-  Widget _pill(String text, bool selected, VoidCallback onTap, [IconData? icon]) => Material(color: selected ? tripGreen : Colors.white, shape: StadiumBorder(side: const BorderSide(color: tripGreen)), child: InkWell(customBorder: const StadiumBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [if (icon != null) ...[Icon(icon, color: selected ? Colors.white : tripGreen, size: 20), const SizedBox(width: 5)], AppText(text, style: TextStyle(color: selected ? Colors.white : tripGreen, fontSize: 13, fontWeight: FontWeight.w800))]))));
+  Widget _pill(String text, bool selected, VoidCallback onTap, [IconData? icon]) => Material(color: selected ? tripGreen : Colors.white, shape: StadiumBorder(side: BorderSide(color: tripGreen)), child: InkWell(customBorder: const StadiumBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [if (icon != null) ...[Icon(icon, color: selected ? Colors.white : tripGreen, size: 20), const SizedBox(width: 5)], AppText(text, style: TextStyle(color: selected ? Colors.white : tripGreen, fontSize: 13, fontWeight: FontWeight.w800))]))));
   Widget _timeline(TripStop stop, bool last) {
     final place = _place(stop);
     final leg = _leg(stop);
     final legLabel = leg == null ? '${stop.visitMinutes} min visit' : '${formatDuration(leg.durationSeconds)} (${formatDistance(leg.distanceMeters)})';
     return Padding(padding: const EdgeInsets.only(bottom: 9), child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(width: 14, child: Column(children: [const SizedBox(height: 9), Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: tripCream, border: Border.all(color: tripGreen, width: 3))), if (!last) Expanded(child: Container(width: 1.5, color: tripGreen))])),
-      const SizedBox(width: 4), SizedBox(width: 64, child: Align(alignment: Alignment.topCenter, child: Container(margin: const EdgeInsets.only(top: 5), padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3), decoration: BoxDecoration(color: tripMint, borderRadius: BorderRadius.circular(16)), child: Text(tripArrivalLabel(stop.arrival), textAlign: TextAlign.center, style: const TextStyle(color: tripGreen, fontSize: 10, fontWeight: FontWeight.w800))))),
+      const SizedBox(width: 4), SizedBox(width: 64, child: Align(alignment: Alignment.topCenter, child: Container(margin: const EdgeInsets.only(top: 5), padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3), decoration: BoxDecoration(color: tripMint, borderRadius: BorderRadius.circular(16)), child: Text(tripArrivalLabel(stop.arrival), textAlign: TextAlign.center, style: TextStyle(color: tripGreen, fontSize: 10, fontWeight: FontWeight.w800))))),
       const SizedBox(width: 5), Expanded(child: Card(margin: EdgeInsets.zero, child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => widget.onView(place), child: Padding(padding: const EdgeInsets.all(7), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         SizedBox(width: 67, child: Column(mainAxisSize: MainAxisSize.min, children: [TripPlacePhoto(repository: widget.repository, place: place, asset: tripDetailPhotoAsset(place), height: 65), TripPlaceCredits(place: place)])),
         const SizedBox(width: 7), Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(stop.attractionName, style: const TextStyle(color: tripInk, fontSize: 14, fontWeight: FontWeight.w900, height: 1.15)), if (widget.status == 'InProgress' || widget.status == 'Completed') _line(stop.stopStatus == 'Visited' ? Icons.check_circle : stop.stopStatus == 'Skipped' ? Icons.skip_next : Icons.circle_outlined, stop.stopStatus), _line(Icons.location_on, place.address ?? widget.district), _line(leg == null ? Icons.schedule : Icons.directions_car, legLabel)])),
-        const Icon(Icons.chevron_right, size: 18, color: tripGreen),
+        Icon(Icons.chevron_right, size: 18, color: tripGreen),
       ]))))),
     ])));
   }
@@ -141,7 +141,7 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
     final travel = route?.isAvailable == true ? route?.durationSeconds : widget.travelSeconds;
     final visits = _stops.fold<int>(0, (sum, stop) => sum + stop.visitMinutes);
     return Card(margin: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: tripMint, borderRadius: BorderRadius.vertical(top: Radius.circular(16))), child: const Row(children: [Icon(Icons.layers_outlined, color: tripGreen), SizedBox(width: 7), AppText('Trip Summary', style: TextStyle(color: tripInk, fontSize: 18, fontWeight: FontWeight.w900))])),
+      Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: tripMint, borderRadius: BorderRadius.vertical(top: Radius.circular(16))), child: Row(children: [Icon(Icons.layers_outlined, color: tripGreen), SizedBox(width: 7), AppText('Trip Summary', style: TextStyle(color: tripInk, fontSize: 18, fontWeight: FontWeight.w900))])),
       Padding(padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _metric(Icons.alt_route, 'Distance', formatDistance(distance)), _metric(Icons.schedule, 'Drive + visit', travel == null ? 'Unknown' : formatDuration(travel + visits * 60)), _metric(Icons.place_outlined, 'Places', '${_stops.length}'), _metric(Icons.calendar_month, 'Trip days', '$_days'),
       ])),

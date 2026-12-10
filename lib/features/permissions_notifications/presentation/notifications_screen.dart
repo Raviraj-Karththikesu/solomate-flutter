@@ -7,6 +7,7 @@ import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
 import '../infrastructure/notifications_api_repository.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// N01 to N03: the notification inbox. Rows are generic ("You have a new
 /// request"), never private content. Opening one marks it read and asks the
@@ -353,7 +354,7 @@ final class _NotificationPreferencesScreenState
                     ? null
                     : (value) => _save(prefs.copyWith(helpMePush: value)),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(SoloSpacing.md),
                 child: AppText(
                   'In-app alerts work while SoloMate is open. Background delivery requires a configured push service and device permission.',

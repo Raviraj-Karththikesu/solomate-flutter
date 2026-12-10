@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/theme/solo_colors.dart';
 
 import '../../../pack_checker/pack_checker_screen.dart';
 import '../../../pack_checker/pack_dashboard.dart';
@@ -262,7 +263,7 @@ final class _Hero extends StatelessWidget {
             alignment: Alignment.topCenter,
             excludeFromSemantics: true,
             errorBuilder: (context, error, stack) =>
-                const ColoredBox(color: Color(0xFF073F2C)),
+                ColoredBox(color: SoloColors.brand),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -610,7 +611,7 @@ final class _SearchBar extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFF073F2C),
+              color: SoloColors.brand,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Icon(

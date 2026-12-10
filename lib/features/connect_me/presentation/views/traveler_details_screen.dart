@@ -11,6 +11,7 @@ import 'request_received_screen.dart';
 import '../widgets/traveler_card.dart';
 
 import 'request_sent_screen.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class TravelerDetailsScreen extends StatefulWidget {
   const TravelerDetailsScreen({
@@ -60,9 +61,9 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
     });
   }
 
-  static const Color forest = Color(0xFF073F2C);
-  static const Color cream = Color(0xFFFAF8F1);
-  static const Color sage = Color(0xFFE8F3E7);
+  static final Color forest = SoloColors.brand;
+  static final Color cream = SoloColors.background;
+  static final Color sage = SoloColors.surfaceMuted;
 
   ImageProvider? get _travelerPhoto {
     final photo = traveler.photoUrl;
@@ -245,7 +246,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             height: 1.15,
                             fontWeight: FontWeight.w700,
@@ -267,7 +268,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
   Widget _sectionTitle(String title) {
     return Text(
       title,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.w800,
         color: forest,
@@ -384,7 +385,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: const Color(0xFF073F2C)
+                          backgroundColor: SoloColors.brand
                               .withValues(alpha: 0.48),
                           child: IconButton(
                             tooltip: 'Back',
@@ -410,7 +411,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white,
+                            color: SoloColors.surface,
                             boxShadow: [
                               BoxShadow(
                                 color: forest.withValues(alpha: 0.15),
@@ -427,7 +428,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             onForegroundImageError: _travelerPhoto == null
                                 ? null
                                 : (_, _) {},
-                            child: const Icon(
+                            child: Icon(
                               Icons.person_outline,
                               size: 48,
                               color: forest,
@@ -470,7 +471,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             color: const Color(0xFFEAF5D3),
                             borderRadius: BorderRadius.circular(30),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
@@ -507,7 +508,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                     const SizedBox(height: 10),
                     Text(
                       traveler.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 23,
                         fontWeight: FontWeight.w800,
                         color: forest,
@@ -531,12 +532,12 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             style: TextStyle(fontSize: 20),
                           )
                         else
-                          const Icon(Icons.public, size: 19, color: forest),
+                          Icon(Icons.public, size: 19, color: forest),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             traveler.subtitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               color: forest,
                               fontWeight: FontWeight.w600,
@@ -596,7 +597,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             Expanded(
                               child: Text(
                                 traveler.biography!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
                                   height: 1.3,
                                   color: forest,
@@ -613,7 +614,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F3E7),
+                        color: SoloColors.surfaceMuted,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: const Color(0xFFD6E7D2)),
                       ),
@@ -638,7 +639,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                         widget.tripMatchScore != null
                                             ? 'Trip Match at selection: ${widget.tripMatchScore}%'
                                             : traveler.tripLabel ?? 'No trip shared',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
                                           color: forest,
@@ -652,7 +653,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                   traveler.tripMatchPercentage == null
                                       ? 'Match unavailable'
                                       : 'Shared interest compatibility',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     color: forest,
                                     fontWeight: FontWeight.w500,
@@ -686,13 +687,13 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                     children: [
                                       Text(
                                         '${traveler.tripMatchPercentage}%',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w800,
                                           color: forest,
                                         ),
                                       ),
-                                      const AppText(
+                                      AppText(
                                         'Match',
                                         style: TextStyle(
                                           fontSize: 10,
@@ -728,7 +729,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                   vertical: 7,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F3E7),
+                                  color: SoloColors.surfaceMuted,
                                   borderRadius: BorderRadius.circular(30),
                                   border: Border.all(
                                     color: const Color(0xFFD8E8D3),
@@ -746,7 +747,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                     Flexible(
                                       child: Text(
                                         interest,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: forest,
@@ -766,7 +767,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                       children: [
                         _sectionTitle('Why Connect?'),
                         const SizedBox(height: 5),
-                        const AppText(
+                        AppText(
                           'Select your reasons to connect',
                           style: TextStyle(
                             fontSize: 12,

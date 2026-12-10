@@ -4,7 +4,6 @@ import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/errors/api_failure.dart';
-import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
 import '../../../shared/state/loadable.dart';
 import '../../../shared/widgets/loadable_view.dart';
@@ -14,6 +13,7 @@ import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import 'chat_screen.dart';
 import 'connect_widgets.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// CM-J01 to CM-J02, CM-J07, CM-J13: a traveler's approved profile, the match
 /// score, sending a request, and block / report.
@@ -289,7 +289,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                     alignment: Alignment.topCenter,
                     excludeFromSemantics: true,
                     errorBuilder: (context, error, stack) =>
-                        const ColoredBox(color: Color(0xFF073F2C)),
+                        ColoredBox(color: SoloColors.brand),
                   ),
                 ),
               ),
@@ -297,8 +297,8 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                 alignment: Alignment.bottomCenter,
                 child: Container(
                   padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
+                  decoration: BoxDecoration(
+                    color: SoloColors.surface,
                     shape: BoxShape.circle,
                   ),
                   child: TravelerAvatar(
@@ -334,7 +334,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
           Text(
             '$flag ${profile.country!}  |  Solo Traveler'.trim(),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: SoloPalette.mutedText),
+            style: TextStyle(color: SoloColors.textMuted),
           ),
         const SizedBox(height: SoloSpacing.sm),
         Wrap(
@@ -376,9 +376,9 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
             ],
           ),
         const SizedBox(height: SoloSpacing.sm),
-        const Text(
+        Text(
           'Email verified only means the email address was confirmed. It is not proof of identity or safety.',
-          style: TextStyle(fontSize: 12, color: SoloPalette.mutedText),
+          style: TextStyle(fontSize: 12, color: SoloColors.textMuted),
         ),
         const SizedBox(height: SoloSpacing.lg),
         _action(profile),

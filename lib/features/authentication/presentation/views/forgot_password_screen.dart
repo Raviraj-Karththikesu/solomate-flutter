@@ -148,7 +148,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         children: [
                           const SizedBox(height: 8),
                           SizedBox(
-                            height: 49,
+                            height: 88,
                             child: Stack(
                               alignment: Alignment.center,
                               children: [

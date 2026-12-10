@@ -4,6 +4,7 @@ import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../../shared/widgets/api_image.dart';
 
 import '../widgets/traveler_card.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class SendConnectionRequestScreen extends StatelessWidget {
   const SendConnectionRequestScreen({super.key, required this.traveler});
@@ -12,8 +13,8 @@ class SendConnectionRequestScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const forest = Color(0xFF073F2C);
-    const cream = Color(0xFFFAF8F1);
+    final forest = SoloColors.brand;
+    final cream = SoloColors.background;
 
     final photo = traveler.photoUrl;
 
@@ -32,13 +33,13 @@ class SendConnectionRequestScreen extends StatelessWidget {
               const Spacer(),
               CircleAvatar(
                 radius: 52,
-                backgroundColor: const Color(0xFFE8F3E7),
+                backgroundColor: SoloColors.surfaceMuted,
                 foregroundImage: photo == null || photo.isEmpty
                     ? null
                     : photo.startsWith('assets/')
                     ? AssetImage(photo) as ImageProvider
                     : apiImage(photo),
-                child: const Icon(
+                child: Icon(
                   Icons.person_outline,
                   size: 50,
                   color: forest,
@@ -48,14 +49,14 @@ class SendConnectionRequestScreen extends StatelessWidget {
               Text(
                 traveler.name,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: forest,
                 ),
               ),
               const SizedBox(height: 16),
-              const AppText(
+              AppText(
                 'Send a connection request?',
                 textAlign: TextAlign.center,
                 style: TextStyle(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/shared/widgets/solo_logo_badge.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -24,6 +25,7 @@ import 'trip_itinerary_preview.dart';
 import 'trip_plan_details_view.dart';
 import 'trip_detail_screen.dart';
 import 'trip_edit_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// Plan a new trip, or edit a saved one: basics, places, order, route, review.
 final class TripWizardScreen extends StatefulWidget {
@@ -292,7 +294,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: tripPlanningTheme(),
+      data: tripPlanningTheme(context),
       child: ListenableBuilder(
         listenable: _draft,
         builder: (context, _) {
@@ -322,7 +324,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 title: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.terrain, color: Colors.white, size: 27),
+                    const SoloLogoBadge(),
                     const SizedBox(width: 7),
                     Flexible(
                       child: AppText(
@@ -678,7 +680,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       context: context,
       showDragHandle: true,
       builder: (sheet) => Theme(
-        data: tripPlanningTheme(),
+        data: tripPlanningTheme(context),
         child: SafeArea(
           child: ListView(
             shrinkWrap: true,
@@ -692,13 +694,13 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               ),
               for (final anchor in TripAnchor.all)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.location_on_outlined,
                     color: tripGreen,
                   ),
                   title: Text(anchor.name),
                   trailing: anchor == _pendingOrigin
-                      ? const Icon(Icons.check, color: tripGreen)
+                      ? Icon(Icons.check, color: tripGreen)
                       : null,
                   onTap: () => Navigator.pop(sheet, anchor),
                 ),
@@ -879,7 +881,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
         Image.asset(
           'assets/images/home/dest_ella.jpg',
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(
@@ -992,7 +994,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     );
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoloColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFC5E5D9)),
       ),
@@ -1011,7 +1013,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.tune, color: tripGreen),
+                    Icon(Icons.tune, color: tripGreen),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: AppText(
@@ -1023,7 +1025,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                       ),
                     ),
                     AppText(_filtersExpanded ? 'Collapse' : 'Expand',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: tripGreen,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
@@ -1095,7 +1097,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
                         'Search & start from: ${_pendingOrigin.name}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           color: tripGreen,
                           fontWeight: FontWeight.w700,
@@ -1448,7 +1450,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               const SizedBox(height: 9),
               if (_filtersApplied) _appliedFilters(),
               if (_filtersApplied && _filtersDirty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 7),
                   child: AppText(
                     'Filters changed. Tap Apply Filter to refresh results.',
@@ -1507,7 +1509,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialog) => Theme(
-        data: tripPlanningTheme(),
+        data: tripPlanningTheme(context),
         child: StatefulBuilder(
           builder: (context, update) => AlertDialog(
             title: const AppText('Trip details'),
@@ -1659,7 +1661,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 padding: const EdgeInsets.fromLTRB(10, 9, 8, 9),
                 child: Row(
                   children: [
-                    const Icon(Icons.location_on, color: tripGreen, size: 24),
+                    Icon(Icons.location_on, color: tripGreen, size: 24),
                     const SizedBox(width: 5),
                     Expanded(
                       flex: 2,
@@ -1682,7 +1684,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                       height: 35,
                       child: VerticalDivider(width: 12),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.grid_view_rounded,
                       color: tripGreen,
                       size: 20,
@@ -1764,7 +1766,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 )
               else if (items.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const AppText(
+                AppText(
                   'Local catalogue',
                   style: TextStyle(
                     fontSize: 17,
@@ -1791,7 +1793,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
         Image.asset(
           'assets/images/home/dest_ella.jpg',
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen),
+          errorBuilder: (_, _, _) => ColoredBox(color: tripGreen),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(

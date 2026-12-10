@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/solo_colors.dart';
+
 /// The green landscape banner used by the module tabs in the approved designs
 /// (Trip Planner, Connect Me, HelpMe): the Sri Lankan hills behind a white
 /// title and one line of subtitle.
@@ -13,7 +15,7 @@ PreferredSizeWidget soloHeroAppBar({
   return AppBar(
     automaticallyImplyLeading: showBack,
     foregroundColor: Colors.white,
-    backgroundColor: const Color(0xFF073F2C),
+    backgroundColor: SoloColors.brand,
     toolbarHeight: 92,
     titleSpacing: 16,
     actions: actions,
@@ -46,7 +48,7 @@ PreferredSizeWidget soloHeroAppBar({
           alignment: Alignment.topCenter,
           excludeFromSemantics: true,
           errorBuilder: (context, error, stack) =>
-              const ColoredBox(color: Color(0xFF073F2C)),
+              ColoredBox(color: SoloColors.brand),
         ),
         const DecoratedBox(
           decoration: BoxDecoration(

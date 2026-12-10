@@ -12,6 +12,7 @@ import '../../../../core/realtime/realtime_connection.dart';
 import '../../../../core/realtime/signalr_realtime_connection.dart';
 import '../../domain/help_models.dart';
 import '../../infrastructure/help_me_api_repository.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// Decodes a Google encoded polyline into points. Pure, so it is unit tested.
 List<LatLng> decodePolyline(String encoded) {
@@ -552,12 +553,12 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
         ),
         if (tracking.remainingSeconds == null &&
             tracking.remainingMeters == null)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 2),
             child: Text(
               'Distance and arrival time appear once your helper starts '
               'turn-by-turn navigation.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF53645A)),
+              style: TextStyle(fontSize: 12, color: SoloColors.textMuted),
             ),
           ),
         Padding(
@@ -565,7 +566,7 @@ class _HelperTrackingCardState extends State<HelperTrackingCard> {
           child: Text(
             age < 5 ? 'Updated just now' : 'Updated ${age}s ago',
             key: const Key('tracking_updated'),
-            style: const TextStyle(fontSize: 12, color: Color(0xFF53645A)),
+            style: TextStyle(fontSize: 12, color: SoloColors.textMuted),
           ),
         ),
       ],

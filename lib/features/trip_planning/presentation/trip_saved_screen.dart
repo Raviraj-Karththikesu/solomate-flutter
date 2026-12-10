@@ -30,7 +30,7 @@ final class TripSavedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: tripPlanningTheme(),
+      data: tripPlanningTheme(context),
       child: Scaffold(
         appBar: AppBar(title: const AppText('SoloMate | Trip Planner')),
         body: SafeArea(
@@ -79,7 +79,7 @@ final class TripSavedScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const AppText(
+                        AppText(
                           'Trip Overview',
                           style: TextStyle(
                             color: tripGreen,
@@ -120,7 +120,7 @@ final class TripSavedScreen extends StatelessWidget {
                           for (final stop in day.stops)
                             ListTile(
                               dense: true,
-                              leading: const Icon(
+                              leading: Icon(
                                 Icons.place_outlined,
                                 color: tripGreen,
                               ),

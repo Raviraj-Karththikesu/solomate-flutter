@@ -21,6 +21,7 @@ import 'solo_services_scope.dart';
 import 'solo_shell.dart';
 import '../core/auth/solo_session_scope.dart';
 import '../core/routing/solo_router.dart';
+import '../core/theme/solo_colors.dart';
 import '../core/theme/solo_theme.dart';
 import '../core/theme/theme_controller.dart';
 
@@ -91,7 +92,13 @@ class _SoloAppState extends State<SoloApp> {
             debugShowCheckedModeBanner: false,
             theme: SoloTheme.light,
             darkTheme: SoloTheme.dark,
-            themeMode: _theme.mode,
+            // Onboarding and sign-in keep the light illustrated design; the
+            // traveler's Light/Dark/System choice applies once signed in.
+            themeMode: _services.session.isAuthenticated
+                ? _theme.mode
+                : ThemeMode.light,
+            builder: (context, child) =>
+                SoloColorsScope(child: child ?? const SizedBox.shrink()),
             initialRoute: SoloRoutes.root,
             home: const _SoloMateLaunchScreen(),
             onGenerateRoute: SoloRouter(

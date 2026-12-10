@@ -34,19 +34,27 @@ import '../../infrastructure/connect_me_realtime.dart';
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class ChatConversationScreen extends StatefulWidget {
-  const ChatConversationScreen({super.key, required this.traveler});
+  const ChatConversationScreen({
+    super.key,
+    required this.traveler,
+    this.headerSubtitle,
+  });
 
   final TravelerCardData traveler;
+
+  /// Replaces the "Online"/"Traveler" line under the name (the support chat uses it).
+  final String? headerSubtitle;
 
   @override
   State<ChatConversationScreen> createState() => _ChatConversationScreenState();
 }
 
 class _ChatConversationScreenState extends State<ChatConversationScreen> {
-  static const forest = Color(0xFF073F2C);
-  static const cream = Color(0xFFFAF8F1);
+  static Color get forest => SoloColors.brand;
+  static Color get cream => SoloColors.background;
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -233,9 +241,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
-                color: Color(0xFF111B21),
+                color: SoloColors.text,
                 fontWeight: FontWeight.w400,
               ),
             ),
@@ -299,15 +307,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       context: context,
       builder: (dialogContext) {
         return SimpleDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: SoloColors.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFF111111),
+            style: TextStyle(
+              color: SoloColors.text,
               fontSize: 20,
               fontWeight: FontWeight.w600,
             ),
@@ -317,8 +325,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
               child: Text(
                 description,
-                style: const TextStyle(
-                  color: Color(0xFF53645A),
+                style: TextStyle(
+                  color: SoloColors.textMuted,
                   fontSize: 15,
                   height: 1.4,
                 ),
@@ -335,7 +343,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.radio_button_unchecked,
                       color: forest,
                       size: 22,
@@ -344,9 +352,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     Expanded(
                       child: Text(
                         choice,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
-                          color: Color(0xFF111111),
+                          color: SoloColors.text,
                         ),
                       ),
                     ),
@@ -388,24 +396,24 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: SoloColors.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
-              color: Color(0xFF111111),
+              color: SoloColors.text,
               fontWeight: FontWeight.w600,
             ),
           ),
           content: Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
-              color: Color(0xFF53645A),
+              color: SoloColors.textMuted,
               height: 1.4,
             ),
           ),
@@ -709,9 +717,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             IconButton(
               tooltip: 'Back',
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back,
-                color: Color(0xFF17221C),
+                color: SoloColors.text,
                 size: 24,
               ),
             ),
@@ -725,13 +733,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ProfilePhotoAvatar(
                     travelerId: traveler.id,
                     radius: 27,
-                    backgroundColor: const Color(0xFFE8F3E7),
+                    backgroundColor: SoloColors.surfaceMuted,
                     previewImage: photo == null || photo.isEmpty
                         ? null
                         : photo.startsWith('assets/')
                         ? AssetImage(photo)
                         : apiImage(photo),
-                    child: const Icon(Icons.person_rounded, color: forest),
+                    child: Icon(Icons.person_rounded, color: forest),
                   ),
                   if (traveler.isOnline)
                     Positioned(
@@ -764,8 +772,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           child: Text(
                             traveler.name,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF17221C),
+                            style: TextStyle(
+                              color: SoloColors.text,
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                             ),
@@ -783,8 +791,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      traveler.isOnline ? 'Online' : 'Traveler',
-                      style: const TextStyle(
+                      widget.headerSubtitle ??
+                          (traveler.isOnline ? 'Online' : 'Traveler'),
+                      style: TextStyle(
                         color: forest,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -805,9 +814,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
-              icon: const Icon(
+              icon: Icon(
                 Icons.more_vert,
-                color: Color(0xFF111B21),
+                color: SoloColors.text,
                 size: 24,
               ),
               onSelected: _handleChatMenu,
@@ -856,7 +865,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             children: [
               Expanded(
                 child: _messages.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: AppText(
                           'Start your conversation!',
                           style: TextStyle(color: forest),
@@ -978,14 +987,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         margin: const EdgeInsets.only(top: 5, bottom: 14),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: SoloColors.surface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0xFFE5E5DC)),
         ),
         child: Text(
           _messageDateLabel(date),
-          style: const TextStyle(
-            color: Color(0xFF667781),
+          style: TextStyle(
+            color: SoloColors.textMuted,
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -1018,8 +1027,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ),
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(11, 8, 9, 6),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: SoloColors.surface,
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(3),
             topRight: Radius.circular(10),
@@ -1044,7 +1053,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 ),
             Text(
               _messageTimeLabel(createdAt),
-              style: const TextStyle(color: Color(0xFF667781), fontSize: 12),
+              style: TextStyle(color: SoloColors.textMuted, fontSize: 12),
             ),
           ],
         ),
@@ -1103,8 +1112,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               children: [
                 Text(
                   _messageTimeLabel(createdAt),
-                  style: const TextStyle(
-                    color: Color(0xFF667781),
+                  style: TextStyle(
+                    color: SoloColors.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -1144,7 +1153,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         if (record.isForwarded)
-          const AppText('Forwarded', style: TextStyle(color: forest, fontSize: 11)),
+          AppText('Forwarded', style: TextStyle(color: forest, fontSize: 11)),
         if (record.replyToMessageId != null)
           Container(
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
@@ -1154,7 +1163,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               borderRadius: BorderRadius.circular(8)),
             child: Text('Reply to: ${replied?.preview ?? 'Message unavailable'}',
               maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: forest, fontSize: 12)),
+              style: TextStyle(color: forest, fontSize: 12)),
           ),
         GestureDetector(
           key: ValueKey('chat-message-actions-${record.messageId}'),
@@ -1164,7 +1173,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           child: bubble,
         ),
         if (record.editedAt != null)
-          const Padding(padding: EdgeInsets.only(bottom: 4),
+          Padding(padding: EdgeInsets.only(bottom: 4),
             child: AppText('Edited', style: TextStyle(color: forest, fontSize: 11))),
       ],
     );
@@ -1177,12 +1186,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       decoration: BoxDecoration(color: const Color(0xFFE3EEE1),
         borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
-        const Padding(padding: EdgeInsets.all(10), child: Icon(Icons.reply, color: forest)),
+        Padding(padding: EdgeInsets.all(10), child: Icon(Icons.reply, color: forest)),
         Expanded(child: Text('Replying to: ${reply.preview}', maxLines: 2,
-          overflow: TextOverflow.ellipsis, style: const TextStyle(color: forest))),
+          overflow: TextOverflow.ellipsis, style: TextStyle(color: forest))),
         IconButton(tooltip: 'Cancel reply', onPressed: _sending ? null : () {
           setState(() => _replyTo = null);
-        }, icon: const Icon(Icons.close, color: forest)),
+        }, icon: Icon(Icons.close, color: forest)),
       ]),
     );
   }
@@ -1338,7 +1347,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 52),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: SoloColors.surface,
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(color: const Color(0xFFE2E5DC)),
                         boxShadow: [
@@ -1360,9 +1369,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                 _attachmentsOpen = !_attachmentsOpen;
                               });
                             },
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.attach_file_rounded,
-                              color: Color(0xFF17221C),
+                              color: SoloColors.text,
                               size: 25,
                             ),
                           ),
@@ -1373,9 +1382,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                               maxLines: 4,
                               textInputAction: TextInputAction.send,
                               onSubmitted: (_) => _sendMessage(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
-                                color: Color(0xFF17221C),
+                                color: SoloColors.text,
                               ),
                               decoration: const InputDecoration(
                                 hint: AppText('Type a message'),
@@ -2467,26 +2476,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white,
+          backgroundColor: SoloColors.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
             attachmentType,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF111111),
+              color: SoloColors.text,
             ),
           ),
           content: Text(
             '$description\n\n'
             'This sharing option is not available yet.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               height: 1.4,
-              color: Color(0xFF53645A),
+              color: SoloColors.textMuted,
             ),
           ),
           actions: [
@@ -2515,7 +2524,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(8, 3, 8, 15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SoloColors.surface,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: const Color(0xFFE2E5DC)),
         boxShadow: [
@@ -2536,9 +2545,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               onPressed: () {
                 setState(() => _attachmentsOpen = false);
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.close_rounded,
-                color: Color(0xFF111111),
+                color: SoloColors.text,
                 size: 24,
               ),
             ),
@@ -2613,7 +2622,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Text(
             _live == null ? 'Attachment sharing is not available yet.' : 'You can share photos, a PDF, your location, a contact and a saved trip plan.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xFF53645A), fontSize: 12),
+            style: TextStyle(color: SoloColors.textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -2654,8 +2663,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 Text(
                   label,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFF111111),
+                  style: TextStyle(
+                    color: SoloColors.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     height: 1.2,

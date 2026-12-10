@@ -298,7 +298,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                   horizontal: 16,
                                 ),
                                 child: SizedBox(
-                                  height: 48,
+                                  height: 88,
                                   child: Stack(
                                     alignment: Alignment.center,
                                     children: [

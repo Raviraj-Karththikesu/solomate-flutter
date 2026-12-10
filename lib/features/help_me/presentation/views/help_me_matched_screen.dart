@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_cancel_sheet.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class HelpMeMatchedScreen extends StatelessWidget {
   const HelpMeMatchedScreen({
@@ -170,7 +171,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         Text(
           _confirmed ? "We've found your helper!" : 'Helper match status',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 23,
             color: forest,
             fontWeight: FontWeight.w900,
@@ -191,7 +192,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
 
   BoxDecoration _cardDecoration() {
     return BoxDecoration(
-      color: Colors.white,
+      color: SoloColors.surface,
       borderRadius: BorderRadius.circular(21),
       boxShadow: const [
         BoxShadow(
@@ -288,7 +289,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               color: forest,
               fontSize: 10,
               fontWeight: FontWeight.w700,
@@ -306,7 +307,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.my_location_rounded, color: green, size: 23),
               SizedBox(width: 6),
@@ -421,7 +422,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   color: forest,
                   fontWeight: FontWeight.w900,

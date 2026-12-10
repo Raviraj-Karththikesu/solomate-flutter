@@ -218,6 +218,21 @@ final class ConnectMeApiRepository {
     return Json.listOf(body, _request);
   }
 
+  /// The traveler's "Report and Support" conversation with the SoloMate team,
+  /// created on first use. Messages then use the normal chat calls.
+  Future<({String connectionId, String supportUserId, String name})>
+      supportConversation() async {
+    final json = Json.map(
+      await _api.request(ApiMethod.post, [..._base, 'support', 'conversation']),
+    );
+
+    return (
+      connectionId: Json.string(json, 'connectionId'),
+      supportUserId: Json.string(json, 'supportUserId'),
+      name: Json.string(json, 'displayName'),
+    );
+  }
+
   Future<String> accept(ConnectionRequest request) async {
     final json = Json.map(
       await _api.request(

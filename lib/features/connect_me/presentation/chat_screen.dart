@@ -16,6 +16,7 @@ import '../domain/connect_models.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import '../infrastructure/connect_me_realtime.dart';
 import 'traveler_profile_screen.dart';
+import '../../../core/theme/solo_colors.dart';
 
 /// CM-J04, CM-J11: a conversation with an accepted connection. Messages are
 /// stored first and shown as sent only after the server accepts them. The chat
@@ -430,7 +431,7 @@ final class _ChatScreenState extends State<ChatScreen> {
         : _messages
               .where((m) => m.messageId == message.replyToMessageId)
               .firstOrNull;
-    final color = mine ? SoloPalette.forest : SoloPalette.white;
+    final color = mine ? SoloColors.brand : SoloPalette.white;
     final textColor = mine ? SoloPalette.white : SoloPalette.darkForest;
 
     final status = !mine
@@ -454,7 +455,7 @@ final class _ChatScreenState extends State<ChatScreen> {
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(SoloRadius.lg),
-            border: mine ? null : Border.all(color: SoloPalette.border),
+            border: mine ? null : Border.all(color: SoloColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,7 +517,7 @@ final class _ChatScreenState extends State<ChatScreen> {
     final target = _editing ?? _replyTo!;
 
     return Container(
-      color: SoloPalette.sage,
+      color: SoloColors.surfaceMuted,
       padding: const EdgeInsets.symmetric(horizontal: SoloSpacing.md),
       child: Row(
         children: [

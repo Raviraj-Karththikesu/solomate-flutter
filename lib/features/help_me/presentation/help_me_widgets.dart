@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/help_models.dart';
+import '../../../core/theme/solo_colors.dart';
 
 const _green = Color(0xFF159447);
-const _forest = Color(0xFF073F2C);
+Color get _forest => SoloColors.brand;
 const _lime = Color(0xFFC9EC74);
 
 /// Picks an icon for a directory entry from its name. Only the icon is chosen
@@ -352,7 +353,7 @@ final class _SearchingPanelState extends State<SearchingPanel>
             animation: _pulse,
             builder: (context, _) => CustomPaint(
               painter: _RadarPainter(_pulse.value),
-              child: const Center(
+              child: Center(
                 child: CircleAvatar(
                   radius: 24,
                   backgroundColor: _forest,
@@ -458,14 +459,14 @@ final class RequestProgress extends StatelessWidget {
               child: Container(
                 height: 2,
                 margin: const EdgeInsets.only(bottom: 26),
-                color: i <= _reached ? _green : const Color(0xFFDFE7DF),
+                color: i <= _reached ? _green : SoloColors.border,
               ),
             ),
           Column(
             children: [
               CircleAvatar(
                 radius: 11,
-                backgroundColor: i <= _reached ? _green : const Color(0xFFDFE7DF),
+                backgroundColor: i <= _reached ? _green : SoloColors.border,
                 child: Icon(
                   i < _reached || (i == 4 && _reached == 4)
                       ? Icons.check

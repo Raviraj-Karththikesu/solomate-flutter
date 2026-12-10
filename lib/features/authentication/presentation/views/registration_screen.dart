@@ -144,7 +144,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     children: [
                       const SizedBox(height: 10),
                       SizedBox(
-                        height: 45,
+                        height: 88,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [

@@ -17,6 +17,7 @@ import 'traveler_details_screen.dart';
 import 'trip_match_screen.dart';
 import 'near_me_screen.dart';
 import 'request_received_screen.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class ExploreTravelersScreen extends StatefulWidget {
   const ExploreTravelersScreen({
@@ -71,7 +72,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
   Future<void> _openNotifications() async {
     final selected = await showModalBottomSheet<TravelerCardData>(
       context: context,
-      backgroundColor: const Color(0xFFFAF8F1),
+      backgroundColor: SoloColors.background,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) {
@@ -84,12 +85,12 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AppText(
+                AppText(
                   'Notifications',
                   style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF073F2C),
+                    color: SoloColors.brand,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -102,13 +103,13 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                   ),
                 for (final traveler in requests)
                   Card(
-                    color: Colors.white,
+                    color: SoloColors.surface,
                     child: ListTile(
                       contentPadding: const EdgeInsets.all(12),
                       leading: ProfilePhotoAvatar(
                         travelerId: traveler.id,
                         radius: 24,
-                        backgroundColor: const Color(0xFFE8F3E7),
+                        backgroundColor: SoloColors.surfaceMuted,
                         previewImage: traveler.photoUrl == null
                             ? null
                             : traveler.photoUrl!.startsWith('assets/')
@@ -277,7 +278,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
     final result = await showModalBottomSheet<Set<String>>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: SoloColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
@@ -308,18 +309,18 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.filter_alt_outlined,
-                            color: Color(0xFF073F2C),
+                            color: SoloColors.brand,
                           ),
                           const SizedBox(width: 10),
-                          const Expanded(
+                          Expanded(
                             child: AppText(
                               'Filter Travelers',
                               style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF073F2C),
+                                color: SoloColors.brand,
                               ),
                             ),
                           ),
@@ -333,12 +334,12 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const AppText(
+                      AppText(
                         'Travel Interests',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF073F2C),
+                          color: SoloColors.brand,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -354,14 +355,14 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 label: Text(entry.value),
                                 selected: draft.contains(entry.key),
                                 showCheckmark: false,
-                                backgroundColor: const Color(0xFFE8F3E7),
-                                selectedColor: const Color(0xFF075C2C),
+                                backgroundColor: SoloColors.surfaceMuted,
+                                selectedColor: SoloColors.brand,
                                 labelStyle: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: draft.contains(entry.key)
                                       ? Colors.white
-                                      : const Color(0xFF073F2C),
+                                      : SoloColors.brand,
                                 ),
                                 onSelected: (selected) {
                                   updateSheet(() {
@@ -389,24 +390,24 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       else
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: const Color(0xFF075C2C),
-                        secondary: const Icon(
+                        activeColor: SoloColors.brand,
+                        secondary: Icon(
                           Icons.location_on_outlined,
-                          color: Color(0xFF073F2C),
+                          color: SoloColors.brand,
                         ),
-                        title: const AppText(
+                        title: AppText(
                           'Trip Match',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF073F2C),
+                            color: SoloColors.brand,
                           ),
                         ),
-                        subtitle: const Text(
+                        subtitle: Text(
                           'Same destination and overlapping dates',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF53645A),
+                            color: SoloColors.textMuted,
                           ),
                         ),
                         value: draftTripMatch,
@@ -429,24 +430,24 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       else
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: const Color(0xFF075C2C),
-                        secondary: const Icon(
+                        activeColor: SoloColors.brand,
+                        secondary: Icon(
                           Icons.my_location_outlined,
-                          color: Color(0xFF073F2C),
+                          color: SoloColors.brand,
                         ),
-                        title: const AppText(
+                        title: AppText(
                           'Near Me',
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF073F2C),
+                            color: SoloColors.brand,
                           ),
                         ),
-                        subtitle: const AppText(
+                        subtitle: AppText(
                           'Discover nearby travelers',
                           style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF53645A),
+                            color: SoloColors.textMuted,
                           ),
                         ),
                         value: draftNearMe,
@@ -458,14 +459,14 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         },
                       ),
                       if (showDependencyNotice)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(vertical: 8),
                           child: Text(
                             'Trip Match and Near Me require connected trip or location data. '
                             'Deselect them to apply interest filters for now.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF53645A),
+                              color: SoloColors.textMuted,
                               height: 1.4,
                             ),
                           ),
@@ -477,9 +478,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           Expanded(
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFF073F2C),
-                                side: const BorderSide(
-                                  color: Color(0xFF075C2C),
+                                foregroundColor: SoloColors.brand,
+                                side: BorderSide(
+                                  color: SoloColors.brand,
                                 ),
                                 minimumSize: const Size(0, 48),
                               ),
@@ -493,7 +494,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           Expanded(
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF075C2C),
+                                backgroundColor: SoloColors.brand,
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size(0, 48),
                               ),
@@ -608,7 +609,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
                           colors: [
-                            const Color(0xFF073F2C).withValues(alpha: 0.65),
+                            SoloColors.brand.withValues(alpha: 0.65),
                             Colors.transparent,
                           ],
                         ),
@@ -627,9 +628,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              const Color(0xFFFAF8F1).withValues(alpha: 0),
-                              const Color(0xFFFAF8F1).withValues(alpha: 0.30),
-                              const Color(0xFFFAF8F1),
+                              SoloColors.background.withValues(alpha: 0),
+                              SoloColors.background.withValues(alpha: 0.30),
+                              SoloColors.background,
                             ],
                           ),
                         ),
@@ -642,7 +643,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       left: 16,
                       child: CircleAvatar(
                         radius: 20,
-                        backgroundColor: const Color(0xFF073F2C)
+                        backgroundColor: SoloColors.brand
                             .withValues(alpha: 0.48),
                         child: IconButton(
                           tooltip: 'Back',
@@ -667,7 +668,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         children: [
                           CircleAvatar(
                             radius: 20,
-                            backgroundColor: const Color(0xFF073F2C)
+                            backgroundColor: SoloColors.brand
                                 .withValues(alpha: 0.48),
                             child: IconButton(
                               tooltip: 'Messages',
@@ -730,7 +731,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: const Color(0xFF073F2C)
+                          backgroundColor: SoloColors.brand
                               .withValues(alpha: 0.48),
                           child: IconButton(
                             tooltip: 'Notifications',
@@ -795,7 +796,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               children: [
                                 Icon(
                                   Icons.groups_outlined,
-                                  color: const Color(0xFFFFFEFB),
+                                  color: SoloColors.background,
                                   size: compact ? 23 : 28,
                                 ),
                                 const SizedBox(width: 7),
@@ -806,7 +807,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: const Color(0xFFFFFEFB),
+                                      color: SoloColors.background,
                                       fontSize: compact ? 19 : 23,
                                       fontWeight: FontWeight.w800,
                                       height: 1.1,
@@ -827,7 +828,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               'plan together and explore safely.',
                               maxLines: 3,
                               style: TextStyle(
-                                color: const Color(0xFFFFFEFB),
+                                color: SoloColors.background,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 height: 1.25,
@@ -859,7 +860,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           child: Container(
                             height: 52,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFFEFB),
+                              color: SoloColors.background,
                               borderRadius: BorderRadius.circular(30),
                               boxShadow: [
                                 BoxShadow(
@@ -888,7 +889,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 },
                                 textAlignVertical: TextAlignVertical.center,
                                 style: const TextStyle(fontSize: 13),
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   hint: AppText('Search travelers by name...'),
                                   counterText: '',
                                   hintStyle: TextStyle(fontSize: 13),
@@ -901,7 +902,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                     vertical: 15,
                                   ),
                                   filled: true,
-                                  fillColor: Colors.white,
+                                  fillColor: SoloColors.surface,
                                 ),
                               ),
                             ),
@@ -925,9 +926,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           child: IconButton(
                             tooltip: 'Filter travelers',
                             onPressed: _openAdvancedFilters,
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.filter_alt_outlined,
-                              color: Color(0xFF073F2C),
+                              color: SoloColors.brand,
                             ),
                           ),
                         ),
@@ -949,7 +950,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         padding: const EdgeInsets.only(right: 6),
                         child: Material(
                           color: _selectedFilter == filter
-                              ? const Color(0xFF075C2C)
+                              ? SoloColors.brand
                               : Colors.white,
                           elevation: 2,
                           shadowColor: Colors.black.withValues(alpha: 0.12),
@@ -974,7 +975,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                     size: 16,
                                     color: _selectedFilter == filter
                                         ? Colors.white
-                                        : const Color(0xFF073F2C),
+                                        : SoloColors.brand,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(

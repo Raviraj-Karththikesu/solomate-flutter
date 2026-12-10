@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
+import '../../../../core/theme/solo_colors.dart';
+
 class HelpMeCancelledScreen extends StatelessWidget {
   const HelpMeCancelledScreen({
     super.key,
@@ -19,7 +21,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
   final VoidCallback? onBackToHelpMe;
   final VoidCallback? onRequestAgain;
 
-  static const forest = Color(0xFF073F2C);
+  static Color get forest => SoloColors.brand;
   static const green = Color(0xFF008514);
   static const cream = Color(0xFFFAF7EE);
 
@@ -32,7 +34,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F3),
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
@@ -45,7 +47,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: SoloColors.surface,
                     borderRadius: BorderRadius.circular(26),
                     boxShadow: const [
                       BoxShadow(
@@ -60,7 +62,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                     children: [
                       _successBanner(),
                       const SizedBox(height: 5),
-                      const AppText(
+                      AppText(
                         'Request Cancelled',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -320,7 +322,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
             child: Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: forest,
                 fontWeight: FontWeight.w800,
@@ -350,7 +352,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AppText(
+          AppText(
             'Request Summary',
             style: TextStyle(
               fontSize: 19,
@@ -406,7 +408,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
                     color: forest,

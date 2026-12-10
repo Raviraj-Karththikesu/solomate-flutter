@@ -3,6 +3,7 @@ import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_search_header.dart';
 import '../widgets/help_me_search_radar.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class HelpMeSearchingScreen extends StatelessWidget {
   const HelpMeSearchingScreen({super.key, this.onCancel, this.live = false});
@@ -19,7 +20,7 @@ class HelpMeSearchingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6F3),
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         child: SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
@@ -165,14 +166,14 @@ class HelpMeSearchingScreen extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               color: forest,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             '--',
             style: TextStyle(
               fontSize: 22,
@@ -207,7 +208,7 @@ class HelpMeSearchingScreen extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: forest,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,

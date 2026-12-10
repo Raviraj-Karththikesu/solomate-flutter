@@ -8,16 +8,17 @@ import '../../../../shared/widgets/api_image.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 class RequestSentScreen extends StatelessWidget {
   const RequestSentScreen({super.key, required this.traveler});
 
   final TravelerCardData traveler;
 
-  static const forest = Color(0xFF073F2C);
-  static const cream = Color(0xFFFAF8F1);
+  static Color get forest => SoloColors.brand;
+  static Color get cream => SoloColors.background;
   static const green = Color(0xFF159447);
-  static const sage = Color(0xFFE8F3E0);
+  static Color get sage => SoloColors.surfaceMuted;
 
   ImageProvider? get _photo {
     final photo = traveler.photoUrl;
@@ -37,11 +38,11 @@ class RequestSentScreen extends StatelessWidget {
   }
 
   BoxDecoration _cardDecoration({
-    Color color = const Color(0xFFFFFEFB),
+    Color? color,
     double radius = 20,
   }) {
     return BoxDecoration(
-      color: color,
+      color: color ?? SoloColors.background,
       borderRadius: BorderRadius.circular(radius),
       border: Border.all(color: const Color(0xFFE7E8DF)),
       boxShadow: [
@@ -133,7 +134,7 @@ class RequestSentScreen extends StatelessWidget {
                 backgroundColor: sage,
                 foregroundImage: _photo,
                 onForegroundImageError: _photo == null ? null : (_, _) {},
-                child: const Icon(
+                child: Icon(
                   Icons.person_outline,
                   color: forest,
                   size: 30,
@@ -165,7 +166,7 @@ class RequestSentScreen extends StatelessWidget {
                     Flexible(
                       child: Text(
                         traveler.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           color: forest,
@@ -185,7 +186,7 @@ class RequestSentScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$_flag ${traveler.subtitle}'.trim(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: forest,
                     fontWeight: FontWeight.w500,
@@ -205,7 +206,7 @@ class RequestSentScreen extends StatelessWidget {
                         child: Text(
                           '${traveler.rating!.toStringAsFixed(1)}'
                           '${traveler.reviewCount == null ? '' : ' (${traveler.reviewCount})'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             color: forest,
                             fontWeight: FontWeight.w600,
@@ -238,7 +239,7 @@ class RequestSentScreen extends StatelessWidget {
                   Text(
                     traveler.tripLabel!.replaceFirst(' - ', '\n'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       height: 1.3,
                       fontWeight: FontWeight.w700,
@@ -332,7 +333,7 @@ class RequestSentScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded, color: forest, size: 27),
+          Icon(Icons.info_outline_rounded, color: forest, size: 27),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -369,7 +370,7 @@ class RequestSentScreen extends StatelessWidget {
             label: const AppText('Cancel Request'),
             style: OutlinedButton.styleFrom(
               foregroundColor: forest,
-              backgroundColor: Colors.white,
+              backgroundColor: SoloColors.surface,
               minimumSize: const Size(0, 52),
               side: const BorderSide(color: Color(0xFFD9E2D5)),
               shape: const StadiumBorder(),
@@ -474,7 +475,7 @@ class RequestSentScreen extends StatelessWidget {
                           decoration: _cardDecoration(color: cream, radius: 28),
                           child: Column(
                             children: [
-                              const AppText(
+                              AppText(
                                 'Connection Request Sent!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -507,7 +508,7 @@ class RequestSentScreen extends StatelessWidget {
                                   ],
                                 ),
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: forest,
                                   fontSize: 14,
                                   height: 1.4,

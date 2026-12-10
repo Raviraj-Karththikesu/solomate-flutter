@@ -6,6 +6,7 @@ import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/localization/app_language.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../../connect_me/infrastructure/connect_me_api_repository.dart';
+import '../../../connect_me/presentation/views/support_chat_screen.dart';
 import '../../../help_me/domain/help_models.dart';
 import '../../../help_me/infrastructure/help_me_api_repository.dart';
 import '../../../home/application/saved_places_store.dart';
@@ -18,6 +19,7 @@ import 'change_password_screen.dart';
 import 'emergency_contacts_view.dart';
 import 'profile_editor_view.dart';
 import 'saved_places_view.dart';
+import '../../../../core/theme/solo_colors.dart';
 
 /// The Profile screen from the approved design. Every row is wired to a real
 /// feature or says plainly that it is not available yet; nothing is faked.
@@ -35,6 +37,7 @@ final class ProfileScreen extends StatefulWidget {
     required this.changePassword,
     required this.onSignOut,
     required this.onOpenInterests,
+    this.myUserId = '',
   });
 
   final ProfileSettingsViewModel viewModel;
@@ -48,6 +51,9 @@ final class ProfileScreen extends StatefulWidget {
   final ChangePasswordRepository changePassword;
   final VoidCallback onSignOut;
   final VoidCallback onOpenInterests;
+
+  /// The signed-in traveler, used by the support chat to tell own messages apart.
+  final String myUserId;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -324,9 +330,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 _card([
                   ListTile(
                     key: const Key('profile_edit_options'),
-                    leading: const CircleAvatar(
+                    leading: CircleAvatar(
                       backgroundColor: Color(0xFFC9EC74),
-                      child: Icon(Icons.edit, color: Color(0xFF073F2C)),
+                      child: Icon(Icons.edit, color: SoloColors.brand),
                     ),
                     title: Text(_tr("Profile Editing Options"),
                       style: TextStyle(fontWeight: FontWeight.w700),
@@ -726,11 +732,13 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             key: const Key('row_support'),
             icon: Icons.headset_mic_outlined,
             title: 'Report and Support',
-            onTap: () => _info(
-              'Report and Support',
-              'In-app support requests are not available yet. To report a '
-                  'safety problem with another traveler, use Help Me, or '
-                  'contact local emergency services if you are in danger.',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SupportChatScreen(
+                  repository: widget.connect,
+                  myUserId: widget.myUserId,
+                ),
+              ),
             ),
           ),
           _row(

@@ -201,15 +201,15 @@ class _InAppNavigationScreenState extends State<InAppNavigationScreen> {
   Widget build(BuildContext context) => PopScope<bool>(
     canPop: _allowPop,
     onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_close(_arrived)); },
-    child: Theme(data: tripPlanningTheme(), child: Scaffold(
+    child: Theme(data: tripPlanningTheme(context), child: Scaffold(
       appBar: AppBar(title: const AppText('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)), leading: IconButton(onPressed: _closing ? null : () => _close(_arrived), icon: const Icon(Icons.arrow_back))),
       body: SafeArea(child: Column(children: [
         Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-          const Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
+          Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(widget.place.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), Text(_message)])),
         ])),
         if (_busy && !_closing) const LinearProgressIndicator(),
-        Expanded(child: _ready && _initialized && _location != null ? nav.GoogleMapsNavigationView(onViewCreated: _onViewCreated, initialNavigationUIEnabledPreference: nav.NavigationUIEnabledPreference.disabled) : const Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))),
+        Expanded(child: _ready && _initialized && _location != null ? nav.GoogleMapsNavigationView(onViewCreated: _onViewCreated, initialNavigationUIEnabledPreference: nav.NavigationUIEnabledPreference.disabled) : Center(child: Icon(Icons.map_outlined, size: 72, color: tripGreen))),
         Padding(padding: const EdgeInsets.all(12), child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [Text('Remaining: $_distance'), Text('Live ETA: $_eta')]),
           const SizedBox(height: 8),
