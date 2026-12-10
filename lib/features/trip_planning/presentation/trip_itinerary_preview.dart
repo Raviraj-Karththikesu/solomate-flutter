@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
@@ -136,7 +137,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                     OutlinedButton.icon(
                       onPressed: widget.onEdit,
                       icon: const Icon(Icons.edit_outlined, size: 15),
-                      label: const Text('Edit Plan'),
+                      label: const AppText('Edit Plan'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: tripGreen,
                         padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -152,7 +153,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                     children: [
                       CircularProgressIndicator(),
                       SizedBox(height: 10),
-                      Text('Calculating your route…'),
+                      AppText('Calculating your route…'),
                     ],
                   ),
                 )
@@ -199,7 +200,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
                     child: ExpansionTile(
                       tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                       leading: Icon(Icons.info_outline, color: tripGreen),
-                      title: const Text(
+                      title: const AppText(
                         'Plan notes & warnings',
                         style: TextStyle(
                           fontSize: 13,
@@ -303,7 +304,7 @@ class _TripItineraryPreviewState extends State<TripItineraryPreview> {
             OutlinedButton.icon(
               onPressed: widget.onEdit,
               icon: const Icon(Icons.edit_outlined, size: 15),
-              label: const Text('Edit Day'),
+              label: const AppText('Edit Day'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: tripGreen,
                 padding: const EdgeInsets.symmetric(horizontal: 9),

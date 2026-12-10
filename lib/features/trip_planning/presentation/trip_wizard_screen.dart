@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../shared/widgets/solo_logo_badge.dart';
+import 'package:solomate_flutter/shared/widgets/solo_logo_badge.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../app/solo_services_scope.dart';
@@ -19,8 +20,6 @@ import 'trip_saved_screen.dart';
 import 'trip_ui.dart';
 import 'live_places_panel.dart';
 import 'place_detail_screen.dart';
-import 'nearby_attraction_photo.dart';
-import 'nearby_recommendations.dart';
 import 'trip_selected_places_screen.dart';
 import 'trip_itinerary_preview.dart';
 import 'trip_plan_details_view.dart';
@@ -56,6 +55,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   final _routeMapController = TripMapController();
   final _searchController = TextEditingController();
   final _interestSearch = TextEditingController();
+  bool _interestsExpanded = false;
   bool _discoveryInitialized = false;
   bool _filtersExpanded = true;
   bool _filtersApplied = false;
@@ -66,13 +66,11 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   TripAnchor _pendingOrigin = TripAnchor.all.first;
   TripAnchor _nearbyOrigin = TripAnchor.all.first;
   bool _nearbyStarted = false;
-  bool _nearbyLoading = false;
+  bool _nearbyLocationReady = false;
   bool _locating = false;
-  int _nearbyRevision = 0;
-  List<Attraction> _nearby = const [];
-  int _nearbyLimit = 4;
-  bool _nearbyReady = false;
-  String? _nearbyError;
+  int _nearbyLiveRevision = 0;
+  double _nearbyLiveRadius = 10;
+  Set<String> _nearbyLiveInterests = {};
   String? _locationNote;
   (double, double)? _gpsCenter;
   int _step = 0;
@@ -240,6 +238,9 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       try {
         await widget.repository.start(trip.tripId, trip.rowVersion);
         if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: AppText('Trip started.')),
+        );
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
             builder: (_) => TripDetailScreen(
@@ -264,7 +265,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     if (_savedEditor) {
       // Return to the caller (My Trips or Trip Details), which refreshes its data.
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Trip changes saved.')));
+          .showSnackBar(const SnackBar(content: AppText('Trip changes saved.')));
       Navigator.of(context).pop();
       return;
     }
@@ -327,7 +328,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     const SoloLogoBadge(),
                     const SizedBox(width: 7),
                     Flexible(
-                      child: Text(
+                      child: AppText(
                         'SoloMate | Trip Planner',
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -525,16 +526,16 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Save and start trip?'),
+        title: const AppText('Save and start trip?'),
         content: const Text('Your trip will be saved and marked in progress.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Not now'),
+            child: const AppText('Not now'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Start Trip'),
+            child: const AppText('Start Trip'),
           ),
         ],
       ),
@@ -593,6 +594,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     _nearbyOrigin = _draft.start;
     _filtersApplied = _draft.district != null && _draft.catalogue.isNotEmpty;
     _gpsCenter = _draft.discoveryCenter;
+    _nearbyLiveRadius = _pendingRadius;
+    _nearbyLiveInterests = {..._pendingInterests};
   }
 
   bool get _filtersDirty =>
@@ -647,10 +650,11 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     if (_pendingDistrict == null) {
       setState(() {
         _filtersApplied = false;
-        _nearbyLimit = 4;
+        _nearbyLiveRadius = _pendingRadius;
+        _nearbyLiveInterests = {..._pendingInterests};
+        _nearbyLiveRevision++;
         _error = null;
       });
-      if (!_nearbyReady && !_nearbyLoading) await _loadNearby();
       return;
     }
     await _applyDiscoveryFilters();
@@ -662,12 +666,14 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       _pendingOrigin = _nearbyOrigin;
       _pendingInterests.clear();
       _pendingRadius = 10;
+      _interestsExpanded = false;
       _interestSearch.clear();
-      _nearbyLimit = 4;
+      _nearbyLiveRadius = 10;
+      _nearbyLiveInterests.clear();
+      _nearbyLiveRevision++;
       _filtersApplied = false;
       _error = null;
     });
-    if (!_nearbyReady && !_nearbyLoading) _loadNearby();
   }
 
   Future<void> _chooseDiscoveryOrigin() async {
@@ -682,7 +688,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             children: [
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text(
+                child: AppText(
                   'Choose a public starting location',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
@@ -712,16 +718,12 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       _locationNote = null;
       _filtersApplied = false;
     });
-    await _loadNearby();
   }
 
   // Automatic preview uses device location only when permission is already
   // granted; the location button lets the traveler explicitly grant permission.
   Future<void> _startNearby() async {
-    if (widget.editing != null) {
-      await _loadNearby();
-      return;
-    }
+    if (widget.editing != null) return;
     await _locate(requestPermission: false);
   }
 
@@ -771,60 +773,6 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     } finally {
       if (mounted) setState(() => _locating = false);
     }
-    if (mounted) await _loadNearby();
-  }
-
-  Future<void> _loadNearby() async {
-    if (!mounted || _draft.districts.isEmpty) return;
-    final revision = ++_nearbyRevision;
-    final origin = _nearbyOrigin;
-    final center = _gpsCenter;
-    final districts = List<CatalogueItem>.of(_draft.districts);
-    setState(() {
-      _nearbyLoading = true;
-      _nearbyError = null;
-      _nearby = const [];
-      _nearbyReady = false;
-      _nearbyLimit = 4;
-    });
-    final found = <Attraction>[];
-    var failures = 0;
-    // Existing API requires a district. Small batches avoid flooding the local API.
-    for (var i = 0; i < districts.length; i += 5) {
-      final batch = await Future.wait(
-        districts.skip(i).take(5).map((district) async {
-          try {
-            return await TripDraft.searchNear(
-              repository: widget.repository,
-              districtId: district.id,
-              origin: origin,
-              radiusKm: 50,
-              center: center,
-              allPages: true,
-            );
-          } on Object {
-            failures++;
-            return <Attraction>[];
-          }
-        }),
-      );
-      if (!mounted || revision != _nearbyRevision) return;
-      for (final items in batch) {
-        found.addAll(items);
-      }
-    }
-    found.sort(
-      (a, b) => (a.distanceKm ?? double.infinity).compareTo(
-        b.distanceKm ?? double.infinity,
-      ),
-    );
-    setState(() {
-      _nearby = found;
-      _nearbyReady = failures == 0;
-      _nearbyLoading = false;
-      if (failures > 0)
-        _nearbyError = 'Some nearby places could not be loaded. Try again.';
-    });
   }
 
   void _toggleLivePlace(Attraction place) {
@@ -902,7 +850,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             TextSpan(
               children: [
                 TextSpan(
-                  text: title,
+                  text: appText(context, title),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -910,7 +858,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 ),
                 if (hint != null)
                   TextSpan(
-                    text: ' $hint',
+                    text: ' ${appText(context, hint)}',
                     style: TextStyle(
                       color: hint == '(Required)'
                           ? const Color(0xFFC62828)
@@ -954,7 +902,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 'Discover\nPlaces Near You',
                 style: TextStyle(
                   color: Colors.white,
@@ -964,7 +912,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 ),
               ),
               SizedBox(height: 7),
-              Text(
+              AppText(
                 'Find beautiful stops for your next trip.',
                 style: TextStyle(
                   color: Colors.white,
@@ -1071,7 +1019,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     Icon(Icons.tune, color: tripGreen),
                     const SizedBox(width: 8),
                     const Expanded(
-                      child: Text(
+                      child: AppText(
                         'Filter Places',
                         style: TextStyle(
                           fontSize: 19,
@@ -1079,8 +1027,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                         ),
                       ),
                     ),
-                    Text(
-                      _filtersExpanded ? 'Collapse' : 'Expand',
+                    AppText(_filtersExpanded ? 'Collapse' : 'Expand',
                       style: TextStyle(
                         color: tripGreen,
                         fontWeight: FontWeight.w700,
@@ -1119,7 +1066,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                         : null,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      hintText: 'All nearby districts',
+                      hint: AppText('All nearby districts'),
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(
                         horizontal: 12,
@@ -1137,7 +1084,6 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     ],
                     onChanged: (id) => setState(() {
                       _pendingDistrict = id;
-                      _nearbyLimit = 4;
                       final selected = _draft.districts
                           .where((d) => d.id == id)
                           .firstOrNull;
@@ -1166,64 +1112,154 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     'Select Interests',
                     hint: '(Optional)',
                   ),
-                  TextField(
-                    controller: _interestSearch,
-                    onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'Search interests (Hiking, Food...)',
-                      prefixIcon: Icon(Icons.search, size: 19),
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+                  Semantics(
+                    button: true,
+                    expanded: _interestsExpanded,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => setState(() {
+                        _interestsExpanded = !_interestsExpanded;
+                        if (!_interestsExpanded) _interestSearch.clear();
+                      }),
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _pendingInterests.isEmpty
+                                    ? appText(context, 'Select your interests')
+                                    : '${_pendingInterests.length} '
+                                        "${appText(context, _pendingInterests.length == 1 ? 'interest selected' : 'interests selected')}",
+                                style: TextStyle(
+                                  color: _pendingInterests.isEmpty
+                                      ? Theme.of(context).hintColor
+                                      : tripGreen,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              _interestsExpanded
+                                  ? Icons.arrow_drop_up
+                                  : Icons.arrow_drop_down,
+                              color: tripGreen,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final interest in interests)
-                        FilterChip(
-                          label: Text(
-                            interest.name,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: _pendingInterests.contains(interest.id)
-                                  ? Colors.white
-                                  : const Color(0xFF142D28),
+                  if (_interestsExpanded) ...[
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFC4D9CC)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _interestSearch,
+                            onChanged: (_) => setState(() {}),
+                            decoration: const InputDecoration(
+                              hint: AppText('Search interests...'),
+                              prefixIcon: Icon(Icons.search, size: 19),
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                             ),
                           ),
-                          avatar: Icon(
-                            _interestIcon(interest.name),
-                            size: 15,
-                            color: _pendingInterests.contains(interest.id)
-                                ? Colors.white
-                                : tripGreen,
+                          if (interests.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(8),
+                              child: AppText('No matching interests.'),
+                            )
+                          else
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 240),
+                              child: ListView(
+                                primary: false,
+                                shrinkWrap: true,
+                                padding: EdgeInsets.zero,
+                                children: [
+                                  for (final interest in interests)
+                                    CheckboxListTile(
+                                      contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      dense: true,
+                                      secondary: Icon(
+                                        _interestIcon(interest.name),
+                                        size: 19,
+                                        color: tripGreen,
+                                      ),
+                                      title: AppText(interest.name),
+                                      value: _pendingInterests.contains(interest.id),
+                                      activeColor: tripGreen,
+                                      onChanged: (selected) => setState(() {
+                                        if (selected == true) {
+                                          _pendingInterests.add(interest.id);
+                                        } else {
+                                          _pendingInterests.remove(interest.id);
+                                        }
+                                      }),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          TripActionButton(
+                            label: 'Done (${_pendingInterests.length} selected)',
+                            onPressed: () {
+                              FocusScope.of(context).unfocus();
+                              setState(() {
+                                _interestsExpanded = false;
+                                _interestSearch.clear();
+                              });
+                            },
                           ),
-                          selected: _pendingInterests.contains(interest.id),
-                          selectedColor: tripGreen,
-                          checkmarkColor: Colors.white,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (selected) => setState(() {
-                            if (selected) {
-                              _pendingInterests.add(interest.id);
-                            } else {
-                              _pendingInterests.remove(interest.id);
-                            }
-                            _nearbyLimit = 4;
-                          }),
-                        ),
-                    ],
-                  ),
-                  if (interests.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Text('No matching interests.'),
+                        ],
+                      ),
                     ),
+                  ],
+                  if (_pendingInterests.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final interest in _draft.interests)
+                          if (_pendingInterests.contains(interest.id))
+                            InputChip(
+                              label: AppText(interest.name,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              avatar: Icon(
+                                _interestIcon(interest.name),
+                                size: 15,
+                                color: tripGreen,
+                              ),
+                              backgroundColor: tripMint,
+                              deleteIconColor: tripGreen,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              onDeleted: () => setState(() {
+                                _pendingInterests.remove(interest.id);
+                              }),
+                            ),
+                      ],
+                    ),
+                  ],
                   _filterHeading(Icons.radar, 'Distance', hint: '(Within)'),
                   Row(
                     children: [
@@ -1252,7 +1288,6 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                                   MaterialTapTargetSize.shrinkWrap,
                               onSelected: (_) => setState(() {
                                 _pendingRadius = radius;
-                                _nearbyLimit = 4;
                               }),
                             ),
                           ),
@@ -1304,7 +1339,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       runSpacing: 3,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Text(
+        const AppText(
           'Applied Filters:',
           style: TextStyle(
             color: Color(0xFF17632C),
@@ -1322,7 +1357,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           (i) => _draft.interestIds.contains(i.id),
         ))
           InputChip(
-            label: Text(interest.name),
+            label: AppText(interest.name),
             visualDensity: VisualDensity.compact,
             onDeleted: _draft.catalogueLoading
                 ? null
@@ -1347,154 +1382,36 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     return null;
   }
 
-  Widget _discoveryCard(BuildContext context, Attraction place) {
-    final picked = _draft.isPicked(place);
-    final photo = _discoveryPhoto(place);
-    final categories = _draft.interests
-        .where((i) => place.interestIds.contains(i.id))
-        .map((i) => i.name)
-        .join(' · ');
-    final placeholder = ColoredBox(
-      color: tripMint,
-      child: Center(
-        child: Icon(Icons.landscape_outlined, color: tripGreen, size: 30),
-      ),
-    );
-    return Card(
-      margin: const EdgeInsets.only(bottom: 9),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            if (!_filtersApplied)
-              SizedBox(
-                width: 104,
-                child: NearbyAttractionPhoto(
-                  key: ValueKey(place.attractionId),
-                  repository: widget.repository,
-                  place: place,
-                  asset: photo,
-                ),
-              )
-            else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(11),
-                child: SizedBox(
-                  width: 104,
-                  height: 82,
-                  child: photo == null
-                      ? placeholder
-                      : Image.asset(
-                          photo,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => placeholder,
-                        ),
-                ),
-              ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    place.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF102032),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    categories.isEmpty
-                        ? (_draft.districts
-                                  .where((d) => d.id == place.districtId)
-                                  .firstOrNull
-                                  ?.name ??
-                              'Attraction')
-                        : categories,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF50665D),
-                    ),
-                  ),
-                  if (place.distanceKm != null)
-                    Text(
-                      '${place.distanceKm!.toStringAsFixed(1)} km away',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 5),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton(
-                  onPressed: () => _toggleDiscoveryPlace(place),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: tripGreen,
-                    backgroundColor: picked ? tripMint : Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(0, 32),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: Text(
-                    picked ? 'Added ✓' : 'Select +',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _showPlace(context, place),
-                  style: TextButton.styleFrom(
-                    foregroundColor: tripGreen,
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  child: const Text(
-                    'View →',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.underline,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _basics(BuildContext context) {
     _initializeDiscovery();
     if (!_nearbyStarted && _draft.districts.isNotEmpty) {
       _nearbyStarted = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startNearby();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _startNearby();
+        if (mounted) setState(() => _nearbyLocationReady = true);
       });
     }
-    final nearbyMatches = nearbyRecommendations(
-      _nearby, interestIds: _pendingInterests, radiusKm: _pendingRadius,
-    );
-    final items = _filtersApplied
-        ? _draft.visibleCatalogue
-        : nearbyMatches.take(_nearbyLimit).toList();
+    // Live discovery uses the closest public town, not private device GPS.
+    // Recommendations are live only; precise-distance filtering stays local.
+    final nearbyLiveDistrict = _draft.districts.where((d) =>
+      TripAnchor.forDistrict(d.name)?.name == _nearbyOrigin.name).firstOrNull
+      ?? _draft.districts.where((d) =>
+        d.name.toLowerCase() == _nearbyOrigin.name.toLowerCase()).firstOrNull;
+    // Some public anchors (Ella, Sigiriya, Mirissa) are towns, not districts.
+    final anchorDistrictName = switch (_nearbyOrigin.name) {
+      'Ella' => 'badulla',
+      'Sigiriya' => 'matale',
+      'Mirissa' => 'matara',
+      _ => '',
+    };
+    final liveDistrict = nearbyLiveDistrict ?? _draft.districts.where((d) =>
+      d.name.toLowerCase() == anchorDistrictName).firstOrNull;
+    final recommendationDistrict = _filtersApplied ? _draft.district : liveDistrict;
+    final recommendationOrigin = _filtersApplied ? _draft.start : _nearbyOrigin;
+    final recommendationRadius = _filtersApplied ? _draft.radiusKm : _nearbyLiveRadius;
+    final recommendationCenter = _filtersApplied ? null : _gpsCenter;
+    final recommendationInterests = _filtersApplied ? _draft.interestIds : _nearbyLiveInterests;
     return ListView(
       padding: const EdgeInsets.only(bottom: 12),
       children: [
@@ -1516,7 +1433,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: AppText(
                       _locationNote ??
                           (_gpsCenter == null
                               ? 'Nearby places are based on your selected public location.'
@@ -1528,7 +1445,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     onPressed: _locating || _draft.catalogueLoading
                         ? null
                         : _chooseDiscoveryOrigin,
-                    child: const Text('Change location'),
+                    child: const AppText('Change location'),
                   ),
                 ],
               ),
@@ -1538,101 +1455,47 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               if (_filtersApplied && _filtersDirty)
                 Padding(
                   padding: EdgeInsets.only(top: 7),
-                  child: Text(
+                  child: AppText(
                     'Filters changed. Tap Apply Filter to refresh results.',
                     style: TextStyle(color: tripGreen, fontSize: 12),
                   ),
                 ),
               const SizedBox(height: 12),
-              Text(
-                _filtersApplied ? 'Filtered Attractions' : 'Nearby Attractions',
-                style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF004E46),
-                ),
-              ),
-              Text(
-                _filtersApplied
-                    ? 'Matching places within ${_draft.radiusKm.toInt()} km of ${_draft.start.name}.'
-                    : '${nearbyMatches.length} catalogue matches within ${_pendingRadius.toInt()} km of ${_gpsCenter == null ? _nearbyOrigin.name : 'your current location'}.',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF37574E)),
-              ),
-              const SizedBox(height: 3),
-              const Text(
-                'Distances are straight-line estimates.',
-                style: TextStyle(fontSize: 11, color: Color(0xFF52675E)),
-              ),
+              Row(children: [
+                const Expanded(child: AppText('Nearby Attractions', style: TextStyle(
+                  fontSize: 23, fontWeight: FontWeight.w900, color: Color(0xFF004E46)))),
+                TextButton.icon(
+                  onPressed: _locating ? null : () => setState(() {
+                    _nearbyLiveRevision++;
+                    _liveSearchRevision++;
+                  }),
+                  icon: const Icon(Icons.refresh, size: 18), label: const AppText('Refresh')),
+              ]),
+              Text(appText(context, 'Up to 3 well-rated places within {distance} km of {origin}.')
+                .replaceAll('{distance}', recommendationRadius.toInt().toString())
+                .replaceAll('{origin}', recommendationCenter == null ? recommendationOrigin.name : appText(context, 'your current location')),
+                style: const TextStyle(fontSize: 13, color: Color(0xFF37574E))),
+              const AppText('Straight-line distance. Google search uses a public starting point; GPS stays on your device.',
+                style: TextStyle(fontSize: 11, color: Color(0xFF52675E))),
               const SizedBox(height: 10),
-              if (_filtersApplied && _draft.district != null) ...[
-                const SizedBox(height: 12),
+              if (_locating || !_nearbyLocationReady)
+                const Center(child: CircularProgressIndicator())
+              else if (recommendationDistrict == null)
+                const AppText('Choose a nearby public starting location or district to find recommendations.')
+              else
                 LivePlacesPanel(
-                  key: ValueKey(_liveSearchRevision),
+                  key: ValueKey(('recommendations', recommendationDistrict.id,
+                    recommendationOrigin.name, recommendationCenter, _nearbyLiveRevision, _liveSearchRevision)),
                   repository: widget.repository,
                   isSelected: _draft.isPicked,
-                  onToggle: _toggleLivePlace,
-                  district: _draft.district!,
-                  origin: _draft.start,
-                  radiusKm: _draft.radiusKm.clamp(1.0, 50.0).toDouble(),
-                  interests: _draft.interests
-                      .where((i) => _draft.interestIds.contains(i.id))
-                      .toList(),
+                  onToggle: _toggleDiscoveryPlace,
+                  district: recommendationDistrict,
+                  origin: recommendationOrigin,
+                  radiusKm: recommendationRadius.clamp(1.0, 50.0).toDouble(),
+                  interests: _draft.interests.where((i) => recommendationInterests.contains(i.id)).toList(),
+                  recommendedOnly: true,
+                  deviceCenter: recommendationCenter,
                 ),
-              ],
-              if (_filtersApplied)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'Selectable catalogue places',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              if ((!_filtersApplied &&
-                      (_nearbyLoading || _locating || !_nearbyStarted)) ||
-                  (_filtersApplied && _draft.catalogueLoading))
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_filtersApplied && _draft.catalogueFailure != null)
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    children: [
-                      Text(_draft.catalogueFailure!.userMessage),
-                      TextButton(
-                        onPressed: () async {
-                          await _applyDiscoveryFilters();
-                        },
-                        child: const Text('Try again'),
-                      ),
-                    ],
-                  ),
-                )
-              else if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    _filtersApplied
-                        ? 'No catalogue attractions match. Try a larger distance, a different public location or fewer interests.'
-                        : 'No nearby catalogue places match your interests and distance. Try more interests or a larger radius.',
-                  ),
-                )
-              else
-                for (final place in items) _discoveryCard(context, place),
-              if (!_filtersApplied && !_nearbyLoading && !_locating &&
-                  nearbyMatches.length > _nearbyLimit)
-                OutlinedButton(
-                  onPressed: () => setState(() => _nearbyLimit += 4),
-                  child: const Text('Show more nearby places'),
-                ),
-              if (!_filtersApplied && _nearbyError != null) ...[
-                Text(_nearbyError!, style: const TextStyle(fontSize: 12)),
-                TextButton(
-                  onPressed: _loadNearby,
-                  child: const Text('Retry nearby places'),
-                ),
-              ],
             ],
           ),
         ),
@@ -1652,7 +1515,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
         data: tripPlanningTheme(context),
         child: StatefulBuilder(
           builder: (context, update) => AlertDialog(
-            title: const Text('Trip details'),
+            title: const AppText('Trip details'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1666,7 +1529,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                     onChanged: (value) => name = value,
                     maxLength: 140,
                     decoration: const InputDecoration(
-                      labelText: 'Trip name',
+                      label: AppText('Trip name'),
                       hintText: 'Weekend adventure',
                     ),
                   ),
@@ -1709,7 +1572,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                   DropdownButtonFormField<TripAnchor>(
                     initialValue: finish,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Finish at'),
+                    decoration: const InputDecoration(label: AppText('Finish at')),
                     items: [
                       for (final anchor in TripAnchor.all)
                         DropdownMenuItem(
@@ -1734,7 +1597,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('Cancel'),
+                child: const AppText('Cancel'),
               ),
               FilledButton(
                 onPressed: () {
@@ -1756,7 +1619,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                   }
                   Navigator.pop(dialog, true);
                 },
-                child: const Text('Continue'),
+                child: const AppText('Continue'),
               ),
             ],
           ),
@@ -1808,7 +1671,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          const AppText(
                             'District',
                             style: TextStyle(fontSize: 11),
                           ),
@@ -1835,7 +1698,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          const AppText(
                             'Interests',
                             style: TextStyle(fontSize: 11),
                           ),
@@ -1861,7 +1724,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 9),
                         minimumSize: const Size(0, 36),
                       ),
-                      child: const Text('Edit'),
+                      child: const AppText('Edit'),
                     ),
                   ],
                 ),
@@ -1906,7 +1769,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 )
               else if (items.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text(
+                AppText(
                   'Local catalogue',
                   style: TextStyle(
                     fontSize: 17,
@@ -1951,7 +1814,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 'Choose Places\nfor Your Trip',
                 style: TextStyle(
                   color: Colors.white,
@@ -2165,14 +2028,14 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
                 _draft.start.longitude,
               ),
               icon: const Icon(Icons.my_location, size: 17),
-              label: const Text('Start'),
+              label: const AppText('Start'),
               style: OutlinedButton.styleFrom(foregroundColor: tripGreen),
             ),
             const Spacer(),
             OutlinedButton.icon(
               key: const Key('wizard_open_map'),
               icon: const Icon(Icons.fullscreen, size: 19),
-              label: const Text('Full map'),
+              label: const AppText('Full map'),
               onPressed: openFullMap,
               style: OutlinedButton.styleFrom(foregroundColor: tripGreen),
             ),
@@ -2218,7 +2081,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
               const Icon(Icons.schedule, color: SoloPalette.warning),
               const SizedBox(width: SoloSpacing.sm),
               Expanded(
-                child: Text(
+                child: AppText(
                   'Adjust your itinerary',
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -2257,7 +2120,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           OutlinedButton.icon(
             onPressed: () => setState(() => _step = 2),
             icon: const Icon(Icons.schedule),
-            label: const Text('Adjust visit times'),
+            label: const AppText('Adjust visit times'),
           ),
         ],
       ),

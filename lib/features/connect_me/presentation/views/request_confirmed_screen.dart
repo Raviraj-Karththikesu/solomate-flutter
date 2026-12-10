@@ -1,9 +1,12 @@
 import 'traveler_details_screen.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+
+import '../../../../shared/widgets/api_image.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -168,7 +171,7 @@ class RequestConfirmedScreen extends StatelessWidget {
         ? null
         : photo.startsWith('assets/')
         ? AssetImage(photo)
-        : NetworkImage(photo);
+        : apiImage(photo);
 
     return Container(
       width: double.infinity,
@@ -194,8 +197,9 @@ class RequestConfirmedScreen extends StatelessWidget {
                   ProfilePhotoAvatar(
                     travelerId: traveler.id,
                     radius: 34,
-                    backgroundColor: SoloColors.surfaceMuted,
-                    previewImage: image,
+                    backgroundColor: const Color(0xFFE8F3E7),
+                    foregroundImage: image,
+                    onForegroundImageError: image == null ? null : (_, _) {},
                     child: Icon(
                       Icons.person_rounded,
                       color: forest,
@@ -411,7 +415,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                           ),
                           child: Column(
                             children: [
-                              Text(
+                              AppText(
                                 'Request Confirmed!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -571,7 +575,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                     color: Colors.white,
                                     size: 27,
                                   ),
-                                  label: const Text('Start Chat'),
+                                  label: const AppText('Start Chat'),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     foregroundColor: Colors.white,
@@ -604,7 +608,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                     Icons.people_outline_rounded,
                                     size: 24,
                                   ),
-                                  label: const Text('View Connection'),
+                                  label: const AppText('View Connection'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: forest,
                                     backgroundColor: cream,
@@ -628,7 +632,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                   Icons.arrow_back_rounded,
                                   size: 19,
                                 ),
-                                label: const Text('Back to Connect Me'),
+                                label: const AppText('Back to Connect Me'),
                                 style: TextButton.styleFrom(
                                   foregroundColor: forest,
                                   minimumSize: const Size(0, 44),

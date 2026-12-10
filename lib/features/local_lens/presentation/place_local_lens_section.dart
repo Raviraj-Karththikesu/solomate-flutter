@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../app/solo_services_scope.dart';
 import '../../../core/config/api_config.dart';
@@ -94,7 +95,7 @@ class _PlaceLocalLensSectionState extends State<PlaceLocalLensSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            const Text(
+            const AppText(
               'Local Lens at this place',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),

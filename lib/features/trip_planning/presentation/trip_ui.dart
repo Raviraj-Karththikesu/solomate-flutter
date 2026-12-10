@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/solo_theme.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../core/theme/solo_colors.dart';
 
@@ -16,6 +18,7 @@ ThemeData tripPlanningTheme(BuildContext context) {
     borderSide: BorderSide(color: SoloColors.border),
   );
   return app.copyWith(
+    snackBarTheme: feedbackSnackBarTheme(app.colorScheme),
     appBarTheme: app.appBarTheme.copyWith(
       backgroundColor: SoloColors.brand,
       foregroundColor: Colors.white,
@@ -91,8 +94,7 @@ class TripHero extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
+              AppText(title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -103,8 +105,7 @@ class TripHero extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
-                subtitle,
+              AppText(subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -143,7 +144,7 @@ class TripActionButton extends StatelessWidget {
             height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : Text(label, textAlign: TextAlign.center);
+        : AppText(label, textAlign: TextAlign.center);
     if (secondary) {
       return OutlinedButton(
         onPressed: action,

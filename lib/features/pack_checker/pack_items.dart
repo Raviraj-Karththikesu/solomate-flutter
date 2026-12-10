@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'item_sheets.dart';
 import 'pack_models.dart';
@@ -49,17 +50,17 @@ class _PackItemsState extends State<PackItems> {
             ),
           OutlinedButton(
             onPressed: () => Navigator.pop(c, 'status'),
-            child: const Text('Change status'),
+            child: const AppText('Change status'),
           ),
           Wrap(
             children: [
               TextButton(
                 onPressed: () => Navigator.pop(c, 'edit'),
-                child: const Text('Edit item'),
+                child: const AppText('Edit item'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(c, 'delete'),
-                child: const Text('Delete item'),
+                child: const AppText('Delete item'),
               ),
             ],
           ),
@@ -217,7 +218,7 @@ class _PackItemsState extends State<PackItems> {
             FilledButton.icon(
               onPressed: () => editPackItem(context, widget.store),
               icon: const Icon(Icons.add),
-              label: const Text('Quick Add'),
+              label: const AppText('Quick Add'),
             ),
           ],
         ),
@@ -226,7 +227,7 @@ class _PackItemsState extends State<PackItems> {
           onChanged: (v) => setState(() => query = v),
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.search),
-            hintText: 'Search items',
+            hint: AppText('Search items'),
           ),
         ),
         const SizedBox(height: 10),

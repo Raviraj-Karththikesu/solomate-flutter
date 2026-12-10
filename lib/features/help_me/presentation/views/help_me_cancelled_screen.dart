@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_colors.dart';
 
@@ -61,7 +62,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                     children: [
                       _successBanner(),
                       const SizedBox(height: 5),
-                      Text(
+                      AppText(
                         'Request Cancelled',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -151,7 +152,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                       child: Center(
                         child: Image.asset(
                           'assets/branding/logo/solomate_logo_transparent.png',
-                          height: 58,
+                          height: 38,
                           filterQuality: FilterQuality.high,
                         ),
                       ),
@@ -171,7 +172,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const AppText(
                           'HelpMe',
                           style: TextStyle(
                             fontSize: 25,
@@ -351,7 +352,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          AppText(
             'Request Summary',
             style: TextStyle(
               fontSize: 19,
@@ -435,7 +436,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(17),
             ),
           ),
-          child: const Text(
+          child: const AppText(
             'Back to HelpMe',
             style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
           ),
@@ -451,7 +452,7 @@ class HelpMeCancelledScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(17),
             ),
           ),
-          child: const Text(
+          child: const AppText(
             'Request Help Again',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
           ),

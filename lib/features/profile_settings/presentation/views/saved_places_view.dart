@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
@@ -46,7 +47,7 @@ final class _SavedPlacesViewState extends State<SavedPlacesView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Saved places')),
+    appBar: AppBar(title: const AppText('Saved places')),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: widget.viewModel,
@@ -76,7 +77,7 @@ final class _SavedPlacesViewState extends State<SavedPlacesView> {
               TextField(
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  labelText: 'Search saved places',
+                  label: AppText('Search saved places'),
                 ),
                 onChanged: (value) => setState(() => _query = value),
               ),
@@ -115,7 +116,7 @@ final class _SavedPlacesViewState extends State<SavedPlacesView> {
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             icon: const Icon(Icons.bookmark_remove_outlined),
-                            label: const Text('Remove'),
+                            label: const AppText('Remove'),
                             onPressed: vm.busy
                                 ? null
                                 : () => _remove(place.attractionId, place.name),

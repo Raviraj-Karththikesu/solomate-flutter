@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
@@ -52,7 +54,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
     final vm = widget.viewModel;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Profile'),
+        title: const AppText('My Profile'),
         actions: widget.appBarActions,
       ),
       body: SafeArea(
@@ -68,14 +70,14 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
               case ProfileScreenStatus.failed:
                 final failure = vm.failure;
                 return failure == null
-                    ? const Center(child: Text('Profile unavailable.'))
+                    ? const Center(child: AppText('Profile unavailable.'))
                     : SoloErrorState(failure: failure, onRetry: vm.load);
               case ProfileScreenStatus.missing:
                 return _buildMissing(context);
               case ProfileScreenStatus.ready:
                 final profile = vm.profile;
                 return profile == null
-                    ? const Center(child: Text('Profile unavailable.'))
+                    ? const Center(child: AppText('Profile unavailable.'))
                     : _buildProfile(context, profile);
             }
           },
@@ -130,14 +132,12 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            CircleAvatar(
+            SoloAvatar(
+              name: profile.displayName,
+              photoUrl: profile.photoUrl,
               radius: 44,
-              backgroundColor: SoloColors.surfaceMuted,
-              child: Text(
-                profile.displayName.substring(0, 1).toUpperCase(),
-                style: Theme.of(context).textTheme.headlineLarge
-                    ?.copyWith(color: SoloColors.brand),
-              ),
+              backgroundColor: SoloPalette.sage,
+              foregroundColor: SoloPalette.forest,
             ),
             const SizedBox(height: SoloSpacing.md),
             Text(
@@ -155,7 +155,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
             const SizedBox(height: SoloSpacing.sm),
             if (profile.isEmailVerified)
               const Chip(
-                label: Text('Email verified'),
+                label: AppText('Email verified'),
                 avatar: Icon(Icons.verified_outlined, size: 18),
               ),
             const SizedBox(height: SoloSpacing.sm),
@@ -176,7 +176,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
       ),
       const SizedBox(height: SoloSpacing.lg),
       if (widget.collectionsViewModel != null) ...[
-        Text(
+        AppText(
           'My travel tools',
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w700),
@@ -188,8 +188,8 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
               Icons.contact_emergency_outlined,
               color: SoloColors.brand,
             ),
-            title: const Text('Emergency contacts'),
-            subtitle: const Text('Manage your trusted contacts'),
+            title: const AppText('Emergency contacts'),
+            subtitle: const AppText('Manage your trusted contacts'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -204,8 +204,11 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.sm),
         Card(
           child: ListTile(
-            leading: Icon(Icons.bookmarks_outlined, color: SoloColors.brand),
-            title: const Text('Saved places'),
+            leading: const Icon(
+              Icons.bookmarks_outlined,
+              color: SoloPalette.forest,
+            ),
+            title: const AppText('Saved places'),
             subtitle: const Text('View your saved attractions'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -219,8 +222,11 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.sm),
         Card(
           child: ListTile(
-            leading: Icon(Icons.interests_outlined, color: SoloColors.brand),
-            title: const Text('Travel interests'),
+            leading: const Icon(
+              Icons.interests_outlined,
+              color: SoloPalette.forest,
+            ),
+            title: const AppText('Travel interests'),
             subtitle: const Text('Review your saved interests'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -235,7 +241,7 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
         const SizedBox(height: SoloSpacing.lg),
       ],
 
-      Text(
+      AppText(
         'Settings',
         style: Theme.of(context).textTheme.titleLarge
             ?.copyWith(fontWeight: FontWeight.w700),
@@ -243,9 +249,9 @@ final class _ProfileSettingsViewState extends State<ProfileSettingsView> {
       const SizedBox(height: SoloSpacing.sm),
       Card(
         child: ListTile(
-          leading: Icon(Icons.tune, color: SoloColors.brand),
-          title: const Text('Language & appearance'),
-          subtitle: const Text('Save your preferences'),
+          leading: const Icon(Icons.tune, color: SoloPalette.forest),
+          title: const AppText('Language & appearance'),
+          subtitle: const AppText('Save your preferences'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../../../../core/theme/solo_colors.dart';
 
@@ -251,15 +252,15 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       itemBuilder: (context) => const [
                         PopupMenuItem(
                           value: 'unread',
-                          child: Text('Mark as unread'),
+                          child: AppText('Mark as unread'),
                         ),
                         PopupMenuItem(
                           value: 'clear',
-                          child: Text('Clear chat'),
+                          child: AppText('Clear chat'),
                         ),
                         PopupMenuItem(
                           value: 'delete',
-                          child: Text('Delete chat'),
+                          child: AppText('Delete chat'),
                         ),
                       ],
                     ),
@@ -296,7 +297,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         value: 'back',
                         child: ListTile(
                           leading: Icon(Icons.arrow_back),
-                          title: Text('Back'),
+                          title: AppText('Back'),
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
@@ -304,28 +305,28 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         value: 'select',
                         child: ListTile(
                           leading: Icon(Icons.checklist_rounded),
-                          title: Text('Select'),
+                          title: AppText('Select'),
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
                       const PopupMenuDivider(),
                       const PopupMenuItem(
                         value: 'all',
-                        child: Text('All chats'),
+                        child: AppText('All chats'),
                       ),
                       const PopupMenuItem(
                         value: 'muted',
-                        child: Text('Muted chats'),
+                        child: AppText('Muted chats'),
                       ),
                       if (widget.onOpenArchived != null)
                         const PopupMenuItem(
                           value: 'archived',
-                          child: Text('Archived chats'),
+                          child: AppText('Archived chats'),
                         ),
                       if (widget.onOpenBlocked != null)
                         const PopupMenuItem(
                           value: 'blocked',
-                          child: Text('Blocked travelers'),
+                          child: AppText('Blocked travelers'),
                         ),
                     ],
                   ),
@@ -341,7 +342,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Search chats',
+                  hint: AppText('Search chats'),
                   prefixIcon: Icon(Icons.search, color: _forest),
                   filled: true,
                   fillColor: const Color(0xFFF3F5F1),
@@ -767,7 +768,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         value: 'profile',
                         child: ListTile(
                           leading: Icon(Icons.person_outline),
-                          title: Text('View Profile'),
+                          title: AppText('View Profile'),
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
@@ -776,7 +777,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                         value: 'chat',
                         child: ListTile(
                           leading: Icon(Icons.chat_bubble_outline),
-                          title: Text('Start Chat'),
+                          title: AppText('Start Chat'),
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
@@ -1003,7 +1004,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                       vertical: 10,
                     ),
                   ),
-                  child: const Text('Cancel'),
+                  child: const AppText('Cancel'),
                 ),
             ],
           ),

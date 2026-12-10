@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../trip_planning/presentation/place_detail_screen.dart';
 import '../../application/destination_catalog.dart';
@@ -61,7 +62,7 @@ final class _PopularDestinationCardState extends State<PopularDestinationCard> {
           const SizedBox(height: 8), Text(p.address),
           Text('${p.rating.toStringAsFixed(1)} / 5 · ${p.reviewCount} Google reviews'),
           const Text('Google Maps'),
-          TextButton(onPressed: () => openTripLink(sheet, _maps), child: const Text('View on Google Maps')),
+          TextButton(onPressed: () => openTripLink(sheet, _maps), child: const AppText('View on Google Maps')),
           if (p.catalogue != null) TextButton(onPressed: () {
             Navigator.pop(sheet); widget.onOpen(p.catalogue!);
           }, child: const Text('Open SoloMate attraction')),

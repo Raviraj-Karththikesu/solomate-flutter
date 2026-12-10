@@ -84,12 +84,12 @@ final class NotificationsApiRepository {
 
   static const _base = ['v1', 'me'];
 
-  Future<NotificationPage> inbox({bool unreadOnly = false}) async {
+  Future<NotificationPage> inbox({bool unreadOnly = false, String? cursor}) async {
     final json = Json.map(
       await _api.request(
         ApiMethod.get,
         [..._base, 'notifications'],
-        query: {'limit': '50', 'filter': unreadOnly ? 'unread' : 'all'},
+        query: {'limit': '50', 'filter': unreadOnly ? 'unread' : 'all', if (cursor != null) 'cursor': cursor},
       ),
     );
 

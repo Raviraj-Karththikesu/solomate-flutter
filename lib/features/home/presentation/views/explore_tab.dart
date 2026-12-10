@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../shared/state/loadable.dart';
 import '../../../local_lens/infrastructure/local_lens_api_repository.dart';
@@ -79,7 +80,7 @@ final class _ExploreTabState extends State<ExploreTab> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
+            child: AppText(
               'Explore',
               style: Theme.of(context).textTheme.headlineSmall
                   ?.copyWith(fontWeight: FontWeight.w800),
@@ -95,12 +96,12 @@ final class _ExploreTabState extends State<ExploreTab> {
                   ButtonSegment(
                     value: false,
                     icon: Icon(Icons.place_outlined),
-                    label: Text('Destinations'),
+                    label: AppText('Destinations'),
                   ),
                   ButtonSegment(
                     value: true,
                     icon: Icon(Icons.local_activity_outlined),
-                    label: Text('Local Lens'),
+                    label: AppText('Local Lens'),
                   ),
                 ],
                 selected: {_showLens},
@@ -123,7 +124,7 @@ final class _ExploreTabState extends State<ExploreTab> {
                 controller: _query,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  hintText: 'Search destinations',
+                  hint: AppText('Search destinations'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _query.text.isEmpty
                       ? null
@@ -150,7 +151,7 @@ final class _ExploreTabState extends State<ExploreTab> {
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           key: const Key('explore_chip_all'),
-                          label: const Text('All'),
+                          label: const AppText('All'),
                           selected: _district == null,
                           onSelected: (_) => setState(() => _district = null),
                         ),
@@ -183,11 +184,11 @@ final class _ExploreTabState extends State<ExploreTab> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('Destinations could not load.'),
+                            const AppText('Destinations could not load.'),
                             TextButton(
                               key: const Key('explore_retry'),
                               onPressed: _all.load,
-                              child: const Text('Retry'),
+                              child: const AppText('Retry'),
                             ),
                           ],
                         ),
@@ -283,6 +284,7 @@ final class DestinationDetailScreen extends StatelessWidget {
               background: DestinationPhoto(
                 name: destination.name,
                 district: destination.districtName,
+                imageUrl: destination.imageUrl,
               ),
             ),
             actions: [
@@ -343,7 +345,7 @@ final class DestinationDetailScreen extends StatelessWidget {
                       key: const Key('destination_plan_trip'),
                       onPressed: onPlanTrip,
                       icon: const Icon(Icons.event_note),
-                      label: const Text('Plan a trip'),
+                      label: const AppText('Plan a trip'),
                     ),
                   ),
                 ],

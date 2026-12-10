@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../shared/state/loadable.dart';
 import '../domain/local_lens_models.dart';
@@ -71,7 +72,7 @@ final class _LocalLensViewState extends State<LocalLensView> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _page.load(),
             decoration: InputDecoration(
-              hintText: 'Search food, guides, places, festivals',
+              hint: AppText('Search food, guides, places, festivals'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 tooltip: 'Search',
@@ -96,7 +97,7 @@ final class _LocalLensViewState extends State<LocalLensView> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       key: const Key('lens_chip_all'),
-                      label: const Text('All'),
+                      label: const AppText('All'),
                       selected: _category == null,
                       onSelected: (_) => _select(null),
                     ),
@@ -136,7 +137,7 @@ final class _LocalLensViewState extends State<LocalLensView> {
                         TextButton(
                           key: const Key('lens_retry'),
                           onPressed: _page.load,
-                          child: const Text('Retry'),
+                          child: const AppText('Retry'),
                         ),
                       ],
                     ),
@@ -149,7 +150,7 @@ final class _LocalLensViewState extends State<LocalLensView> {
                 return const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text(
+                    child: AppText(
                       'No local experiences here yet. Try another category or search.',
                       key: Key('lens_empty'),
                       textAlign: TextAlign.center,
@@ -323,7 +324,7 @@ final class LocalLensDetailScreen extends StatelessWidget {
           ),
           if (listing.latitude != null && listing.longitude != null) ...[
             const SizedBox(height: 20),
-            Text(
+            AppText(
               'Location',
               style: textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,

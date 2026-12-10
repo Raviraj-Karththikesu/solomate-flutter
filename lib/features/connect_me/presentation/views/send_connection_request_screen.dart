@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
+
+import '../../../../shared/widgets/api_image.dart';
 
 import '../widgets/traveler_card.dart';
 import '../../../../core/theme/solo_colors.dart';
@@ -18,7 +21,7 @@ class SendConnectionRequestScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: cream,
       appBar: AppBar(
-        title: const Text('Connection Request'),
+        title: const AppText('Connection Request'),
         backgroundColor: cream,
         foregroundColor: forest,
       ),
@@ -35,8 +38,12 @@ class SendConnectionRequestScreen extends StatelessWidget {
                     ? null
                     : photo.startsWith('assets/')
                     ? AssetImage(photo) as ImageProvider
-                    : NetworkImage(photo),
-                child: Icon(Icons.person_outline, size: 50, color: forest),
+                    : apiImage(photo),
+                child: Icon(
+                  Icons.person_outline,
+                  size: 50,
+                  color: forest,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
@@ -49,7 +56,7 @@ class SendConnectionRequestScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
+              AppText(
                 'Send a connection request?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -74,7 +81,7 @@ class SendConnectionRequestScreen extends StatelessWidget {
                 width: double.infinity,
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('Cancel'),
+                  child: const AppText('Cancel'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -83,7 +90,7 @@ class SendConnectionRequestScreen extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => Navigator.of(context).pop(true),
                   icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Send Request'),
+                  label: const AppText('Send Request'),
                   style: FilledButton.styleFrom(
                     backgroundColor: forest,
                     padding: const EdgeInsets.symmetric(vertical: 16),

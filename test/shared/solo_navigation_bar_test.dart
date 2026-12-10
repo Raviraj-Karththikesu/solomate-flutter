@@ -14,6 +14,14 @@ void main() {
     SoloRoutes.helpMe,
   };
 
+  const order = [
+    SoloRoutes.home,
+    SoloRoutes.explore,
+    SoloRoutes.connectMe,
+    SoloRoutes.tripPlanning,
+    SoloRoutes.helpMe,
+  ];
+
   Widget host({
     String selectedRoute = SoloRoutes.home,
     Set<String> availableRoutes = allRoutes,
@@ -32,16 +40,27 @@ void main() {
     );
   }
 
-  NavigationBar navigation(WidgetTester tester) {
-    return tester.widget<NavigationBar>(find.byType(NavigationBar));
-  }
+  Finder item(String route) => find.byKey(Key('nav_$route'));
 
-  List<String> labels(WidgetTester tester) {
-    return navigation(tester).destinations
-        .cast<NavigationDestination>()
-        .map((item) => item.label)
-        .toList();
-  }
+  List<String> labels(WidgetTester tester) => [
+    for (final route in order)
+      if (tester.any(item(route)))
+        tester
+            .widget<Text>(
+              find.descendant(of: item(route), matching: find.byType(Text)),
+            )
+            .data!,
+  ];
+
+  /// The selected item's label is bold.
+  bool isSelected(WidgetTester tester, String route) =>
+      tester
+          .widget<Text>(
+            find.descendant(of: item(route), matching: find.byType(Text)),
+          )
+          .style
+          ?.fontWeight ==
+      FontWeight.w700;
 
   testWidgets('renders five destinations in common order', (tester) async {
     await tester.pumpWidget(host());
@@ -54,7 +73,8 @@ void main() {
       'Help Me',
     ]);
 
-    expect(navigation(tester).selectedIndex, 0);
+    expect(isSelected(tester, SoloRoutes.home), isTrue);
+    expect(isSelected(tester, SoloRoutes.explore), isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -84,7 +104,7 @@ void main() {
     ]) {
       await tester.pumpWidget(host(availableRoutes: routes));
 
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(item(SoloRoutes.home), findsNothing);
     }
   });
 
@@ -96,7 +116,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(item(SoloRoutes.home), findsNothing);
   });
 
   testWidgets('reports the correct selected destination', (tester) async {
@@ -104,7 +124,7 @@ void main() {
 
     await tester.pumpWidget(host(onNavigate: requests.add));
 
-    await tester.tap(find.byIcon(Icons.event_note_outlined));
+    await tester.tap(item(SoloRoutes.tripPlanning));
 
     await tester.pumpAndSettle();
 
@@ -116,9 +136,7 @@ void main() {
 
     await tester.pumpWidget(host(onNavigate: requests.add));
 
-    final bar = navigation(tester);
-
-    bar.onDestinationSelected!(0);
+    await tester.tap(item(SoloRoutes.home));
 
     await tester.pumpAndSettle();
 
@@ -136,8 +154,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(navigation(tester).selectedIndex, 2);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(isSelected(tester, SoloRoutes.connectMe), isTrue);
+    expect(labels(tester), hasLength(5));
 
     expect(tester.takeException(), isNull);
   });

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../../../../core/theme/solo_colors.dart';
+
+import '../../../../shared/widgets/api_image.dart';
 
 class TravelerCard extends StatelessWidget {
   const TravelerCard({
@@ -78,7 +81,7 @@ class TravelerCard extends StatelessWidget {
                 ? null
                 : photoUrl!.startsWith('assets/')
                 ? AssetImage(photoUrl!) as ImageProvider
-                : NetworkImage(photoUrl!),
+                : apiImage(photoUrl!),
             child: Icon(Icons.person_outline, color: dark, size: 28),
           );
 
@@ -233,7 +236,7 @@ class TravelerCard extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                AppText(
                   'View',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),

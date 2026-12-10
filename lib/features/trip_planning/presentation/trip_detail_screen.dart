@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../shared/widgets/solo_logo_badge.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/errors/api_failure.dart';
@@ -236,11 +236,11 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Not now'),
+            child: const AppText('Not now'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Confirm'),
+            child: const AppText('Confirm'),
           ),
         ],
       ),
@@ -264,7 +264,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
     if (message != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+        ..showSnackBar(SnackBar(content: AppText(message)));
     }
 
     if (leaveAfter) {
@@ -289,7 +289,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
     return Theme(
       data: tripPlanningTheme(context),
       child: Scaffold(
-        appBar: AppBar(title: const Row(mainAxisSize: MainAxisSize.min, children: [SoloLogoBadge(), SizedBox(width: 6), Flexible(child: Text('SoloMate | Trip Planner', style: TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis))])),
+        appBar: AppBar(title: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.terrain), SizedBox(width: 6), Flexible(child: AppText('SoloMate | Trip Planner', style: TextStyle(fontSize: 18), overflow: TextOverflow.ellipsis))])),
         body: SafeArea(
           child: LoadableView<TripDetails>(
             source: _trip,
@@ -417,7 +417,7 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
                               ),
                             ),
                           ),
-                          child: const Text('Map view'),
+                          child: const AppText('Map view'),
                         ),
                       ],
                     ),

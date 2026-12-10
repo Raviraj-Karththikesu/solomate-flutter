@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'item_sheets.dart';
 import 'location_preview.dart';
@@ -92,7 +93,7 @@ class PackAlerts extends StatelessWidget {
                 TextButton.icon(
                   onPressed: () => navigateTo(context, i.point),
                   icon: const Icon(Icons.directions),
-                  label: const Text('Navigate to location'),
+                  label: const AppText('Navigate to location'),
                 ),
               ],
             ),
@@ -182,7 +183,7 @@ class PackAlerts extends StatelessWidget {
               children: [
                 PackBadge(Icons.check_circle, forest, size: 72),
                 const PackHeading('All Set!'),
-                const Text(
+                const AppText(
                   'Your belongings are ready. Have a safe journey!',
                   textAlign: TextAlign.center,
                 ),
@@ -214,11 +215,11 @@ class PackAlerts extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => go(0),
-            child: const Text('Continue My Journey'),
+            child: const AppText('Continue My Journey'),
           ),
           OutlinedButton(
             onPressed: () => go(2),
-            child: const Text('View Trip Map'),
+            child: const AppText('View Trip Map'),
           ),
         ] else ...[
           PackAlertSummary(counts),
@@ -229,7 +230,7 @@ class PackAlerts extends StatelessWidget {
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: PackBadge(Icons.directions_walk, blue),
-                  title: Text('Going out?'),
+                  title: AppText('Going out?'),
                   subtitle: Text(
                     'Items marked At Stay are safe at your accommodation. Enjoy your outing.',
                   ),

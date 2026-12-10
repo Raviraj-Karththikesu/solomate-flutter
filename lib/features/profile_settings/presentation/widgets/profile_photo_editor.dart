@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -31,9 +32,9 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     try {
       if (source == null) {
         final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-          title: const Text('Remove profile photo?'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove'))],
+          title: const AppText('Remove profile photo?'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const AppText('Remove'))],
         ));
         if (confirm != true || !mounted || !sameSession()) return;
         await api.remove();
@@ -49,8 +50,8 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
             Image.memory(bytes, width: 160, height: 160, fit: BoxFit.contain),
             const Text('Visible to travelers allowed to view your profile.'),
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Upload'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const AppText('Upload'))],
         ));
         if (confirm != true || !mounted || !sameSession()) return;
         await api.upload(bytes);
@@ -58,7 +59,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       // Refresh the row version before any later profile details update.
       if (!mounted || !sameSession()) return;
       await widget.viewModel.load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile photo updated.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: AppText('Profile photo updated.')));
     } on FormatException {
       if (mounted) setState(() => _error = 'Choose a smaller JPEG, PNG or WebP photo (up to 512 KB).');
     } on Object {
@@ -74,9 +75,9 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       child: const Icon(Icons.person_outline, size: 38)),
     if (_busy) const Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()) else
       Wrap(alignment: WrapAlignment.center, children: [
-        TextButton.icon(onPressed: () => _change(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Gallery')),
-        if (!kIsWeb) TextButton.icon(onPressed: () => _change(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Camera')),
-        TextButton.icon(onPressed: () => _change(null), icon: const Icon(Icons.delete_outline), label: const Text('Remove')),
+        TextButton.icon(onPressed: () => _change(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const AppText('Gallery')),
+        if (!kIsWeb) TextButton.icon(onPressed: () => _change(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const AppText('Camera')),
+        TextButton.icon(onPressed: () => _change(null), icon: const Icon(Icons.delete_outline), label: const AppText('Remove')),
       ]),
     if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
     const SizedBox(height: 12),

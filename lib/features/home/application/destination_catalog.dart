@@ -11,6 +11,7 @@ final class Destination {
 
   String get id => attraction.attractionId;
   String get name => attraction.name;
+  String? get imageUrl => attraction.imageUrl;
 }
 
 /// Reads the server's destination catalogue once and caches it for Home,

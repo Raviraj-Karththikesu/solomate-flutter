@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
@@ -111,17 +112,17 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
             ),
             ListTile(
               leading: const Icon(Icons.mark_chat_unread_outlined),
-              title: const Text('Mark as unread'),
+              title: const AppText('Mark as unread'),
               onTap: () => Navigator.pop(sheetContext, 'unread'),
             ),
             ListTile(
               leading: const Icon(Icons.cleaning_services_outlined),
-              title: const Text('Clear chat'),
+              title: const AppText('Clear chat'),
               onTap: () => Navigator.pop(sheetContext, 'clear'),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete chat'),
+              title: const AppText('Delete chat'),
               onTap: () => Navigator.pop(sheetContext, 'delete'),
             ),
           ],
@@ -178,11 +179,11 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const AppText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Confirm'),
+            child: const AppText('Confirm'),
           ),
         ],
       ),
@@ -206,7 +207,7 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
           ),
           child: TextField(
             decoration: const InputDecoration(
-              hintText: 'Search conversations',
+              hint: AppText('Search conversations'),
               prefixIcon: Icon(Icons.search),
             ),
             onChanged: (value) =>
@@ -220,11 +221,11 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
           ),
           child: SegmentedButton<_InboxFilter>(
             segments: const [
-              ButtonSegment(value: _InboxFilter.all, label: Text('All')),
-              ButtonSegment(value: _InboxFilter.unread, label: Text('Unread')),
+              ButtonSegment(value: _InboxFilter.all, label: AppText('All')),
+              ButtonSegment(value: _InboxFilter.unread, label: AppText('Unread')),
               ButtonSegment(
                 value: _InboxFilter.archived,
-                label: Text('Archived'),
+                label: AppText('Archived'),
               ),
             ],
             selected: {_filter},
@@ -349,7 +350,7 @@ final class ChatInboxScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
+      appBar: AppBar(title: const AppText('Messages')),
       body: SafeArea(
         child: ChatInboxView(repository: repository, myUserId: myUserId),
       ),

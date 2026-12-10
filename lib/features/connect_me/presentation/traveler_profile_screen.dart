@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -83,7 +84,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Not now'),
+            child: const AppText('Not now'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -177,7 +178,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: category,
-                decoration: const InputDecoration(labelText: 'Reason'),
+                decoration: const InputDecoration(label: AppText('Reason')),
                 items: [
                   for (final item in reportCategories)
                     DropdownMenuItem(value: item, child: Text(item)),
@@ -191,7 +192,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                 maxLines: 3,
                 maxLength: 500,
                 decoration: const InputDecoration(
-                  labelText: 'What happened? (optional)',
+                  label: AppText('What happened? (optional)'),
                 ),
               ),
               const Text(
@@ -203,11 +204,11 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Submit report'),
+              child: const AppText('Submit report'),
             ),
           ],
         ),
@@ -239,7 +240,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Traveler'),
+            title: const AppText('Traveler'),
             actions: [
               if (profile != null)
                 PopupMenuButton<String>(
@@ -247,8 +248,8 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                   onSelected: (value) =>
                       value == 'block' ? _block(profile) : _report(profile),
                   itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'block', child: Text('Block')),
-                    PopupMenuItem(value: 'report', child: Text('Report')),
+                    PopupMenuItem(value: 'block', child: AppText('Block')),
+                    PopupMenuItem(value: 'report', child: AppText('Report')),
                   ],
                 ),
             ],
@@ -300,11 +301,10 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
                     color: SoloColors.surface,
                     shape: BoxShape.circle,
                   ),
-                  child: ProfilePhotoAvatar(
-                    travelerId: profile.userId,
+                  child: TravelerAvatar(
+                    name: profile.fullName,
                     radius: 46,
-                    backgroundColor: SoloColors.surfaceMuted,
-                    child: const Icon(Icons.person_outline, size: 46),
+                    userId: profile.userId,
                   ),
                 ),
               ),
@@ -349,7 +349,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
             if (profile.emailVerified)
               const Chip(
                 avatar: Icon(Icons.mark_email_read_outlined, size: 16),
-                label: Text('Email verified'),
+                label: AppText('Email verified'),
               ),
           ],
         ),
@@ -363,10 +363,10 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
           Text(profile.bio!),
         ],
         const SizedBox(height: SoloSpacing.md),
-        Text('Interests', style: Theme.of(context).textTheme.titleSmall),
+        AppText('Interests', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: SoloSpacing.xs),
         if (profile.interests.isEmpty)
-          const Text('No interests shared yet.')
+          const AppText('No interests shared yet.')
         else
           Wrap(
             spacing: SoloSpacing.sm,

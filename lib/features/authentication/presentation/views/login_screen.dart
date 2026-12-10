@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/google_logo.dart';
 
@@ -118,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
     Widget? suffix,
   }) {
     return InputDecoration(
-      hintText: hint,
+      hintText: appText(context, hint),
       hintStyle: const TextStyle(color: Color(0xFF404657), fontSize: 15),
       prefixIcon: Icon(icon, color: _green, size: 22),
       suffixIcon: suffix,
@@ -194,7 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Text(
+                                  const AppText(
                                     'Welcome Back',
                                     style: TextStyle(
                                       fontSize: 26,
@@ -205,7 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 9),
-                                  const Text(
+                                  const AppText(
                                     'Continue your solo travel journey',
                                     style: TextStyle(
                                       fontSize: 14,
@@ -275,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           vertical: 8,
                                         ),
                                       ),
-                                      child: const Text(
+                                      child: const AppText(
                                         'Forgot Password?',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
@@ -326,7 +327,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     MainAxisAlignment.center,
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Text(
+                                                  AppText(
                                                     'Log In',
                                                     style: TextStyle(
                                                       fontSize: 18,
@@ -355,7 +356,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         padding: EdgeInsets.symmetric(
                                           horizontal: 12,
                                         ),
-                                        child: Text(
+                                        child: AppText(
                                           'or continue with',
                                           style: TextStyle(fontSize: 13),
                                         ),
@@ -400,7 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           children: [
                                             GoogleLogo(),
                                             SizedBox(width: 8),
-                                            Text(
+                                            AppText(
                                               'Continue with Google',
                                               textAlign: TextAlign.center,
                                               maxLines: 1,
@@ -433,7 +434,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
                                     children: [
-                                      const Text(
+                                      const AppText(
                                         "Don't have an account?",
                                         style: TextStyle(
                                           fontSize: 13,
@@ -445,7 +446,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextButton.styleFrom(
                                           foregroundColor: _deepGreen,
                                         ),
-                                        child: const Text(
+                                        child: const AppText(
                                           'Register',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w800,

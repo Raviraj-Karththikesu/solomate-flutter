@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/google_logo.dart';
 
@@ -197,7 +198,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            const AppText(
                               'Create Account',
                               style: TextStyle(
                                 color: _navy,
@@ -206,7 +207,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            const Text(
+                            const AppText(
                               'Join SoloMate and start your solo travel journey',
                               style: TextStyle(color: _navy, fontSize: 16),
                             ),
@@ -413,7 +414,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
+                                      AppText(
                                         'Register',
                                         style: TextStyle(
                                           fontSize: 18,
@@ -433,7 +434,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 Expanded(child: Divider()),
                                 Padding(
                                   padding: EdgeInsets.symmetric(horizontal: 8),
-                                  child: Text(
+                                  child: AppText(
                                     'or continue with',
                                     style: TextStyle(
                                       fontSize: 12,
@@ -455,19 +456,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 ),
                               ),
                               icon: const GoogleLogo(),
-                              label: const Text('Continue with Google'),
+                              label: const AppText('Continue with Google'),
                             ),
                             Wrap(
                               alignment: WrapAlignment.center,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Text(
+                                const AppText(
                                   'Already have an account?',
                                   style: TextStyle(fontSize: 12, color: _navy),
                                 ),
                                 TextButton(
                                   onPressed: widget.onLogin,
-                                  child: const Text(
+                                  child: const AppText(
                                     'Log In',
                                     style: TextStyle(
                                       color: _deepGreen,

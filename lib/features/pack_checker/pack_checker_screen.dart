@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -253,7 +254,7 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                   icon: const Icon(Icons.arrow_back),
                   onPressed: back,
                 ),
-                title: const Text(
+                title: const AppText(
                   'Pack Checker',
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
@@ -309,7 +310,7 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                                     actions: [
                                       TextButton(
                                         onPressed: () => Navigator.pop(c),
-                                        child: const Text('Cancel'),
+                                        child: const AppText('Cancel'),
                                       ),
                                       TextButton(
                                         onPressed: () =>
@@ -327,7 +328,7 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                                   await store.resolveConflict(keepDevice: keep);
                                 }
                               },
-                              child: const Text('Review'),
+                              child: const AppText('Review'),
                             ),
                         ],
                       ),
@@ -352,7 +353,7 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
                                         Text(store.loadError!),
                                         TextButton(
                                           onPressed: store.load,
-                                          child: const Text('Retry'),
+                                          child: const AppText('Retry'),
                                         ),
                                       ],
                                     ),

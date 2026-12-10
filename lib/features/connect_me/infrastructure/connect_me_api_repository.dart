@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
-import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
@@ -10,8 +8,6 @@ import '../domain/connect_models.dart';
 import '../domain/near_me_live_traveler.dart';
 import '../domain/trip_match_models.dart';
 import '../domain/near_me_models.dart';
-import '../../trip_planning/domain/trip_models.dart';
-import '../../trip_planning/infrastructure/trip_planning_api_repository.dart';
 
 /// Connect Me over the shared protected [ApiClient].
 final class ConnectMeApiRepository {
@@ -383,64 +379,6 @@ final class ConnectMeApiRepository {
     return Json.listOf(json['messages'], _message);
   }
 
-  static ChatFile _file(Map<String, Object?> json) => ChatFile(
-    id: Json.string(json, 'attachmentId'),
-    name: Json.string(json, 'originalName'),
-    mimeType: Json.string(json, 'mimeType'),
-  );
-
-  static const fileTypes = <String, String>{
-    'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
-    'webp': 'image/webp', 'pdf': 'application/pdf',
-  };
-
-  Future<ChatFile> uploadFile(String connectionId, String name, Uint8List data) async {
-    final extension = name.split('.').last.toLowerCase();
-    final mime = fileTypes[extension];
-    final pdf = mime == 'application/pdf';
-    if (mime == null || data.isEmpty || data.length > (pdf ? 10 : 5) * 1024 * 1024 ||
-        !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(connectionId)) {
-      throw const ApiFailure(ApiErrorKind.invalidRequest);
-    }
-    final leaf = name.split(RegExp(r'[/\\]')).last;
-    final clean = leaf.replaceAll(RegExp(r'[^a-zA-Z0-9_. -]'), '_');
-    final filename = clean.length > 180 || clean.startsWith('.') ? 'attachment.$extension' : clean;
-    final boundary = 'SoloMate-${newUuid()}';
-    final kind = pdf ? 'Pdf' : 'Image';
-    final bytes = BytesBuilder(copy: false)
-      ..add(utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="ConnectionId"\r\n\r\n$connectionId\r\n'
-        '--$boundary\r\nContent-Disposition: form-data; name="Kind"\r\n\r\n$kind\r\n'
-        '--$boundary\r\nContent-Disposition: form-data; name="File"; filename="$filename"\r\n'
-        'Content-Type: $mime\r\n\r\n'))
-      ..add(data)
-      ..add(utf8.encode('\r\n--$boundary--\r\n'));
-    final response = await _api.chatAttachmentRequest(method: ApiMethod.post,
-      multipartBytes: bytes.takeBytes(), boundary: boundary);
-    return _file(Json.map(jsonDecode(response.body)));
-  }
-
-  Future<ChatMessage> sendFile(String connectionId, ChatFile file, String clientMessageId) async {
-    return _message(Json.map(await _api.request(ApiMethod.post,
-      [..._base, 'chat', 'messages'], body: {
-        'connectionId': connectionId,
-        'clientMessageId': clientMessageId,
-        'kind': file.mimeType == 'application/pdf' ? 'Pdf' : 'Image',
-        'attachmentIds': [file.id],
-      })));
-  }
-
-  Future<Uint8List> downloadFile(ChatFile file) async {
-    final response = await _api.chatAttachmentRequest(method: ApiMethod.get,
-      attachmentId: file.id);
-    final bytes = response.bodyBytes;
-    final mime = response.contentType?.split(';').first.trim().toLowerCase();
-    if (bytes == null || bytes.isEmpty || mime != file.mimeType ||
-        !fileTypes.containsValue(mime)) {
-      throw const ApiFailure(ApiErrorKind.invalidResponse);
-    }
-    return bytes;
-  }
-
   Future<ChatMessage> sendText({
     required String connectionId,
     required String text,
@@ -464,115 +402,174 @@ final class ConnectMeApiRepository {
     );
   }
 
+  /// Sends a one-time location pin. The pin stays where it was sent.
   Future<ChatMessage> sendLocation({
     required String connectionId,
-    required ChatLocation location,
+    required double latitude,
+    required double longitude,
+    String? label,
+    String? clientMessageId,
   }) async {
-    if (!location.isValid || (location.label?.length ?? 0) > 100) {
-      throw ArgumentError('Invalid shared location.');
+    if (!latitude.isFinite || !longitude.isFinite ||
+        latitude.abs() > 90 || longitude.abs() > 180) {
+      throw ArgumentError('Invalid location coordinates');
     }
-    return _message(Json.map(await _api.request(
-      ApiMethod.post,
-      [..._base, 'chat', 'messages'],
-      body: {
-        'connectionId': connectionId,
-        'clientMessageId': newUuid(),
-        'kind': 'Location',
-        'attachmentIds': const <String>[],
-        'location': {
-          'latitude': location.latitude,
-          'longitude': location.longitude,
-          if (location.label != null) 'label': location.label,
-        },
-      },
-    )));
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            // The same id on a retry makes the server return the original
+            // message instead of creating a second one.
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'Location',
+            'location': {
+              'latitude': latitude,
+              'longitude': longitude,
+              if (label != null && label.trim().isNotEmpty)
+                'label': label.trim(),
+            },
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
   }
 
-  static ChatLocation? _location(Object? raw) {
-    if (raw is! Map<String, Object?>) return null;
-    final latitude = Json.number(raw, 'latitude');
-    final longitude = Json.number(raw, 'longitude');
-    if (latitude == null || longitude == null) return null;
-    final location = ChatLocation(latitude: latitude, longitude: longitude,
-      label: Json.stringOrNull(raw, 'label'));
-    return location.isValid ? location : null;
+  /// Uploads one photo or PDF for a conversation and returns the attachment that the
+  /// next message of kind Image or Pdf refers to. The server checks everything again.
+  Future<ChatAttachment> uploadAttachment({
+    required String connectionId,
+    required String kind,
+    required Uint8List bytes,
+    required String fileName,
+    required String contentType,
+  }) async {
+    final json = Json.map(
+      await _api.upload(
+        [..._base, 'chat', 'attachments'],
+        fields: {'connectionId': connectionId, 'kind': kind},
+        fileField: 'file',
+        fileName: fileName,
+        contentType: contentType,
+        bytes: bytes,
+      ),
+    );
+
+    return _attachment(json);
   }
 
-  Future<List<TripListItem>> shareableTrips() async {
-    final trips = (await TripPlanningApiRepository(_api).trips())
-        .where((trip) => SharedTrip.canShare(trip.status)).toList();
-    trips.sort((a, b) => a.startDate.compareTo(b.startDate));
-    return trips;
+  /// Sends an uploaded photo or PDF as a message. A retry with the same ids never
+  /// creates a second message.
+  Future<ChatMessage> sendAttachment({
+    required String connectionId,
+    required String kind,
+    required String attachmentId,
+    required String clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId,
+            'kind': kind,
+            'attachmentIds': [attachmentId],
+          },
+        ),
+      ),
+    );
   }
 
-  Future<ChatMessage> sendTripShare({required String connectionId,
-    required String tripId, required String clientMessageId}) async {
-    return _message(Json.map(await _api.request(
-      ApiMethod.post, [..._base, 'chat', 'messages'],
-      body: {'connectionId': connectionId, 'clientMessageId': clientMessageId,
-        'kind': 'TripShare', 'tripId': tripId, 'attachmentIds': const <String>[]},
-    )));
+  /// The bytes of a photo or PDF in a conversation the signed-in traveler is part of.
+  Future<Uint8List> downloadAttachment(String attachmentId) =>
+      _api.download([..._base, 'chat', 'attachments', attachmentId]);
+
+  static ChatAttachment _attachment(Map<String, Object?> json) =>
+      ChatAttachment(
+        id: Json.string(json, 'attachmentId'),
+        name: Json.text(json, 'originalName'),
+        mimeType: Json.text(json, 'mimeType'),
+        sizeBytes: Json.integer(json, 'sizeBytes'),
+      );
+
+  /// Shares one of the sender's own saved trips. The server builds the
+  /// read-only snapshot, so only the trip id is sent.
+  Future<ChatMessage> sendTripShare({
+    required String connectionId,
+    required String tripId,
+    String? clientMessageId,
+  }) async {
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'TripShare',
+            'tripId': tripId,
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Sends one contact card.
+  Future<ChatMessage> sendContact({
+    required String connectionId,
+    required String displayName,
+    required String phoneNumber,
+    String? clientMessageId,
+  }) async {
+    if (displayName.trim().isEmpty || displayName.trim().length > 100 ||
+        phoneNumber.trim().isEmpty || phoneNumber.trim().length > 40) {
+      throw ArgumentError('Invalid contact details');
+    }
+    return _message(
+      Json.map(
+        await _api.request(
+          ApiMethod.post,
+          [..._base, 'chat', 'messages'],
+          body: {
+            'connectionId': connectionId,
+            'clientMessageId': clientMessageId ?? newUuid(),
+            'kind': 'Contact',
+            'contact': {
+              'displayName': displayName.trim(),
+              'phoneNumber': phoneNumber.trim(),
+            },
+            'attachmentIds': const <String>[],
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<Map<String, SharedTripPlaceDetail>> sharedTripPlaceDetails(
+    String connectionId, int sequence,
+  ) async {
+    final json = Json.map(await _api.request(ApiMethod.get,
+      [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence']));
+    return {for (final place in Json.listOf(json['places'], (p) => p))
+      Json.string(place, 'attractionId'): SharedTripPlaceDetail(
+        name: Json.text(place, 'name'),
+        attributions: place['attributions'] is List
+            ? Json.listOf(place['attributions'], (p) => p) : const [],
+      )};
   }
 
   Future<String> saveSharedTrip(String connectionId, int sequence, String startDate) async {
     final json = Json.map(await _api.request(ApiMethod.post,
-        [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence', 'save'],
-        body: {'startDate': startDate}));
+      [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence', 'save'],
+      body: {'startDate': startDate}));
     return Json.string(json, 'tripId');
-  }
-
-  Future<Map<String, SharedTripPlaceDetails>> sharedTripPlaceDetails(
-      String connectionId, int sequence) async {
-    final json = Json.map(await _api.request(ApiMethod.get,
-        [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence']));
-    return {for (final item in Json.listOf(json['places'], Json.map))
-      Json.string(item, 'attractionId'): SharedTripPlaceDetails(
-        name: Json.text(item, 'name'), placeId: Json.text(item, 'placeId'),
-        attributions: Json.listOf(item['attributions'], Json.map))};
-  }
-
-  static SharedTrip? _tripShare(Object? raw) {
-    if (raw is! Map<String, Object?>) return null;
-    return SharedTrip(tripId: Json.string(raw, 'tripId'),
-      title: Json.text(raw, 'title'), districtName: Json.text(raw, 'districtName'),
-      startDate: Json.text(raw, 'startDate'), endDate: Json.text(raw, 'endDate'),
-      placeCount: Json.integer(raw, 'placeCount'),
-      days: Json.listOf(raw['days'], (day) => SharedTripDay(
-        dayNumber: Json.integer(day, 'dayNumber'), date: Json.text(day, 'date'),
-        places: Json.listOf(day['places'], (place) => SharedTripPlace(
-          attractionId: Json.string(place, 'attractionId'), name: Json.text(place, 'name'),
-          visitMinutes: Json.integer(place, 'visitMinutes'),
-          plannedArrivalUtc: Json.date(place, 'plannedArrivalUtc'))))));
-  }
-
-  Future<ChatMessage> sendContact({
-    required String connectionId,
-    required ChatContact contact,
-  }) async {
-    if (!contact.isValid) throw ArgumentError('Invalid contact details.');
-    return _message(Json.map(await _api.request(
-      ApiMethod.post,
-      [..._base, 'chat', 'messages'],
-      body: {
-        'connectionId': connectionId,
-        'clientMessageId': newUuid(),
-        'kind': 'Contact',
-        'attachmentIds': const <String>[],
-        'contact': {
-          'displayName': contact.displayName.trim(),
-          'phoneNumber': contact.phoneNumber.trim(),
-        },
-      },
-    )));
-  }
-
-  static ChatContact? _contact(Object? raw) {
-    if (raw is! Map<String, Object?>) return null;
-    final contact = ChatContact(
-      displayName: Json.text(raw, 'displayName'),
-      phoneNumber: Json.text(raw, 'phoneNumber'),
-    );
-    return contact.isValid ? contact : null;
   }
 
   Future<ChatMessage> edit(ChatMessage message, String content) async {
@@ -666,21 +663,74 @@ final class ConnectMeApiRepository {
     senderId: Json.string(json, 'senderId'),
     sequence: Json.integer(json, 'sequence'),
     kind: Json.text(json, 'kind'),
-    sharedTrip: Json.text(json, 'kind') == 'TripShare' && !Json.boolean(json, 'isDeleted')
-        ? _tripShare(json['tripShare']) : null,
-    contact: Json.text(json, 'kind') == 'Contact'
-        ? _contact(json['contact']) : null,
-    location: Json.text(json, 'kind') == 'Location'
-        ? _location(json['location']) : null,
     text: Json.stringOrNull(json, 'text'),
     replyToMessageId: Json.stringOrNull(json, 'replyToMessageId'),
     sentAt: Json.date(json, 'sentAt') ?? DateTime.now(),
     deliveredAt: Json.date(json, 'deliveredAt'),
     readAt: Json.date(json, 'readAt'),
     editedAt: Json.date(json, 'editedAt'),
-    files: json['attachments'] == null ? const [] : Json.listOf(json['attachments'], _file),
     isDeleted: Json.boolean(json, 'isDeleted'),
     isForwarded: Json.boolean(json, 'isForwarded'),
     version: Json.text(json, 'version'),
+    latitude: _locationPart(json, 'latitude'),
+    longitude: _locationPart(json, 'longitude'),
+    locationLabel: _locationText(json, 'label'),
+    contactName: _contactText(json, 'displayName'),
+    contactPhone: _contactText(json, 'phoneNumber'),
+    tripShare: Json.boolean(json, 'isDeleted') ? null : _tripShare(json['tripShare']),
+    attachments: json['attachments'] is List
+        ? Json.listOf(json['attachments'], _attachment)
+        : const [],
   );
+
+  static SharedTrip? _tripShare(Object? raw) {
+    if (raw is! Map<String, Object?>) return null;
+
+    return SharedTrip(
+      tripId: Json.text(raw, 'tripId'),
+      title: Json.text(raw, 'title'),
+      districtName: Json.stringOrNull(raw, 'districtName'),
+      startDate: Json.text(raw, 'startDate'),
+      endDate: Json.text(raw, 'endDate'),
+      placeCount: Json.integer(raw, 'placeCount'),
+      days: Json.listOf(raw['days'], (day) {
+        return SharedTripDay(
+          dayNumber: Json.integer(day, 'dayNumber'),
+          date: Json.text(day, 'date'),
+          places: Json.listOf(day['places'], (place) {
+            return SharedTripPlace(
+              name: Json.text(place, 'name'),
+              attractionId: Json.stringOrNull(place, 'attractionId'),
+              visitMinutes: Json.integer(place, 'visitMinutes'),
+              arrival: Json.date(place, 'plannedArrivalUtc'),
+            );
+          }),
+        );
+      }),
+    );
+  }
+
+  static double? _locationPart(Map<String, Object?> json, String key) {
+    final location = json['location'];
+    if (location is! Map) return null;
+    final value = location[key];
+
+    return value is num ? value.toDouble() : null;
+  }
+
+  static String? _locationText(Map<String, Object?> json, String key) {
+    final location = json['location'];
+
+    return location is Map && location[key] is String
+        ? location[key] as String
+        : null;
+  }
+
+  static String? _contactText(Map<String, Object?> json, String key) {
+    final contact = json['contact'];
+
+    return contact is Map && contact[key] is String
+        ? contact[key] as String
+        : null;
+  }
 }

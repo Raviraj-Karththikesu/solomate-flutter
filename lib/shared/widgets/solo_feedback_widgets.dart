@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../core/errors/api_failure.dart';
 import '../../core/theme/solo_palette.dart';
@@ -40,10 +41,10 @@ final class SoloButton extends StatelessWidget {
                 ),
               ),
               SizedBox(width: SoloSpacing.sm),
-              Text('Loading...'),
+              AppText('Loading...'),
             ],
           )
-        : Text(label, textAlign: TextAlign.center);
+        : AppText(label, textAlign: TextAlign.center);
 
     if (secondary) {
       return OutlinedButton(onPressed: action, child: content);

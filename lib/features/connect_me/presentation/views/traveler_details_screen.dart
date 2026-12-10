@@ -1,7 +1,10 @@
 import 'chat_conversation_screen.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+
+import '../../../../shared/widgets/api_image.dart';
 
 import '../connect_me_controller.dart';
 import 'request_received_screen.dart';
@@ -66,9 +69,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
     final photo = traveler.photoUrl;
     if (photo == null || photo.isEmpty) return null;
 
-    return photo.startsWith('assets/')
-        ? AssetImage(photo)
-        : NetworkImage(photo);
+    return photo.startsWith('assets/') ? AssetImage(photo) : apiImage(photo);
   }
 
   bool _requestPending = false;
@@ -149,7 +150,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
       setState(() => _requestPending = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connection request cancelled')),
+        const SnackBar(content: AppText('Connection request cancelled')),
       );
     }
   }
@@ -423,7 +424,10 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                             travelerId: traveler.id,
                             radius: 60,
                             backgroundColor: sage,
-                            previewImage: _travelerPhoto,
+                            foregroundImage: _travelerPhoto,
+                            onForegroundImageError: _travelerPhoto == null
+                                ? null
+                                : (_, _) {},
                             child: Icon(
                               Icons.person_outline,
                               size: 48,
@@ -477,7 +481,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                               ),
                               SizedBox(width: 5),
                               Flexible(
-                                child: Text(
+                                child: AppText(
                                   'Verified Traveler',
                                   style: TextStyle(
                                     color: forest,
@@ -689,7 +693,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                                           color: forest,
                                         ),
                                       ),
-                                      Text(
+                                      AppText(
                                         'Match',
                                         style: TextStyle(
                                           fontSize: 10,
@@ -713,7 +717,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                         _sectionTitle('Travel Interests'),
                         const SizedBox(height: 8),
                         if (traveler.interests.isEmpty)
-                          const Text('No interests shared')
+                          const AppText('No interests shared')
                         else
                           Wrap(
                             spacing: 8,
@@ -763,7 +767,7 @@ class _TravelerDetailsScreenState extends State<TravelerDetailsScreen> {
                       children: [
                         _sectionTitle('Why Connect?'),
                         const SizedBox(height: 5),
-                        Text(
+                        AppText(
                           'Select your reasons to connect',
                           style: TextStyle(
                             fontSize: 12,

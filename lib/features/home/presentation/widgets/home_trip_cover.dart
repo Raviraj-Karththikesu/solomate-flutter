@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../trip_planning/presentation/place_detail_screen.dart';
 import '../../domain/entities/home_dashboard.dart';
@@ -63,7 +64,7 @@ final class _HomeTripCoverViewState extends State<HomeTripCoverView> {
             _cover = widget.viewModel.loadTripCover(widget.tripId);
           }), style: TextButton.styleFrom(padding: EdgeInsets.zero,
             minimumSize: const Size(0, 26), visualDensity: VisualDensity.compact),
-            child: const Text('Retry photo', style: TextStyle(fontSize: 10))),
+            child: const AppText('Retry photo', style: TextStyle(fontSize: 10))),
         ]);
       }
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,

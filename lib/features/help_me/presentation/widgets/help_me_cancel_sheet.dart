@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_colors.dart';
 
@@ -7,8 +8,9 @@ class HelpMeCancelSheet extends StatefulWidget {
 
   final bool previewMode;
 
-  static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+  /// Shows the sheet and returns the reason the traveler confirmed, or null.
+  static Future<String?> show(BuildContext context) {
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -61,11 +63,16 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Cancellation is not connected to the backend yet.'),
-      ),
-    );
+    final selected = _selected;
+    if (selected == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a reason for cancelling.')),
+      );
+      return;
+    }
+
+    final note = _description.text.trim();
+    Navigator.of(context).pop(note.isEmpty ? selected : '$selected: $note');
   }
 
   @override
@@ -120,7 +127,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                Text(
+                AppText(
                   'Reason (Optional)',
                   style: TextStyle(
                     color: forest,
@@ -157,7 +164,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                Text(
+                AppText(
                   'Add a quick note (optional)',
                   style: TextStyle(
                     color: forest,
@@ -304,7 +311,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                 borderRadius: BorderRadius.circular(17),
               ),
             ),
-            child: const Text(
+            child: const AppText(
               'Keep Request',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
@@ -326,7 +333,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                 borderRadius: BorderRadius.circular(17),
               ),
             ),
-            child: const Text(
+            child: const AppText(
               'Cancel Request',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
