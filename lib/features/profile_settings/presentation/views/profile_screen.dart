@@ -66,6 +66,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
   late final Loadable<int> _connectionCount = Loadable(
     () async => (await widget.connect.connections()).length,
   );
+  late final Loadable<HelperRating?> _rating = Loadable(widget.help.ratingSummary);
   late final Loadable<HelpingMode> _helping = Loadable(widget.help.helpingMode);
   late final Loadable<NotificationPreferences> _notify = Loadable(
     widget.notifications.preferences,
@@ -82,6 +83,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     widget.saved.load();
     _tripCount.load();
     _connectionCount.load();
+    _rating.load();
     _helping.load();
     _notify.load();
   }
@@ -90,6 +92,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
   void dispose() {
     _tripCount.dispose();
     _connectionCount.dispose();
+    _rating.dispose();
     _helping.dispose();
     _notify.dispose();
     super.dispose();
@@ -482,6 +485,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
         listenable: Listenable.merge([
           _tripCount,
           _connectionCount,
+          _rating,
           widget.saved,
         ]),
         builder: (context, _) {
@@ -515,15 +519,27 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             ),
             _stat(
               context,
-              icon: Icons.star_border,
-              value: '–',
+              icon: _rating.data?.hasRating == true ? Icons.star : Icons.star_border,
+              value: _rating.data?.label ?? '–',
               label: 'Rating',
               valueKey: const Key('stat_rating'),
-              onTap: () => _info(
-                'No ratings yet',
-                'A rating appears here once other travelers review you. '
-                    'SoloMate never shows a rating that is not real.',
-              ),
+              onTap: () {
+                final rating = _rating.data;
+                if (rating != null && rating.hasRating) {
+                  final n = rating.ratingCount;
+                  _info(
+                    'Your rating: ${rating.label} / 5',
+                    'Average of $n rating${n == 1 ? '' : 's'} from travelers you helped '
+                        'through Help Me.',
+                  );
+                } else {
+                  _info(
+                    'No ratings yet',
+                    'A rating appears here once a traveler you help through Help Me '
+                        'rates you. SoloMate never shows a rating that is not real.',
+                  );
+                }
+              },
             ),
           ];
           return LayoutBuilder(builder: (context, constraints) {

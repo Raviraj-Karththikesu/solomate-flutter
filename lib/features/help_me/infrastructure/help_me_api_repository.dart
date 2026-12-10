@@ -147,6 +147,25 @@ final class HelpMeApiRepository {
     return Json.listOf(body, (json) => json);
   }
 
+  /// The signed-in traveler's average star rating from people they helped.
+  /// Null when the server does not offer it yet (older backend).
+  Future<HelperRating?> ratingSummary() async {
+    try {
+      final json = Json.map(
+        await _api.request(ApiMethod.get, const [
+          'v1', 'helpers', 'rating-summary',
+        ]),
+      );
+      return HelperRating(
+        averageStars: Json.number(json, 'averageStars'),
+        ratingCount: Json.integerOrNull(json, 'ratingCount') ?? 0,
+      );
+    } on ApiFailure catch (error) {
+      if (error.kind == ApiErrorKind.notFound) return null;
+      rethrow;
+    }
+  }
+
   // ---- Helper ---------------------------------------------------------------
 
   Future<HelpingMode> helpingMode() async {
