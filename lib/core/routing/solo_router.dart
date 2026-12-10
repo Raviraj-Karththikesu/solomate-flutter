@@ -29,10 +29,15 @@ final class SoloRouter {
   SoloRouter(
     this._session, {
     Map<String, WidgetBuilder> featureBuilders = const {},
+    this.onSessionEnded,
   }) : _featureBuilders = Map.unmodifiable(featureBuilders);
 
   final SessionStore _session;
   final Map<String, WidgetBuilder> _featureBuilders;
+
+  /// Called once when a signed-in screen finds the session has ended (for
+  /// example it expired or the account was suspended), to go to sign-in.
+  final void Function(BuildContext context)? onSessionEnded;
 
   Route<void> onGenerateRoute(RouteSettings settings) {
     final name = settings.name;
@@ -69,6 +74,7 @@ final class SoloRouter {
         session: _session,
         generation: generation,
         initiallyAuthorized: initiallyAuthorized,
+        onSessionEnded: onSessionEnded,
         featureBuilder:
             featureBuilder ??
             (_) => _RouteStatusScreen(
@@ -86,12 +92,14 @@ final class _ProtectedRoute extends StatelessWidget {
     required this.generation,
     required this.initiallyAuthorized,
     required this.featureBuilder,
+    this.onSessionEnded,
   });
 
   final SessionStore session;
   final int generation;
   final bool initiallyAuthorized;
   final WidgetBuilder featureBuilder;
+  final void Function(BuildContext context)? onSessionEnded;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +112,17 @@ final class _ProtectedRoute extends StatelessWidget {
             session.generation == generation;
 
         if (!authorized) {
+          final ended = onSessionEnded;
+          if (ended != null) {
+            // Only while this screen is in front (not during a sign-out
+            // that is already leaving it).
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted &&
+                  (ModalRoute.of(context)?.isCurrent ?? false)) {
+                ended(context);
+              }
+            });
+          }
           return const _RouteStatusScreen(
             title: 'Sign-in required',
             message: 'An active Traveler session is required.',

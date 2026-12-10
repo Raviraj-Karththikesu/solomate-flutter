@@ -23,6 +23,7 @@ import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 import '../../../../core/theme/solo_colors.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 class ChatConversationScreen extends StatefulWidget {
   const ChatConversationScreen({
@@ -1656,14 +1657,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     try {
       // Never request a position in the background or on screen entry.
       if (!kIsWeb) {
+        // Asks the standard way and offers Settings when blocked or off.
+        await LocationAccessGuide.ensure(
+          purpose: 'share your location in this chat',
+          interactive: true,
+        );
         if (!await Geolocator.isLocationServiceEnabled()) {
           _showChatFeedback('Turn on Location in your device settings.');
           return;
         }
-        var permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
+        var permission = await Geolocator.checkPermission();
         if (permission != LocationPermission.always &&
             permission != LocationPermission.whileInUse) {
           _showChatFeedback('Allow location access in your device settings.');

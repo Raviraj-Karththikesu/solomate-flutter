@@ -10,6 +10,7 @@ import '../../../../core/realtime/signalr_realtime_connection.dart';
 import '../../domain/help_models.dart';
 import '../../infrastructure/help_me_api_repository.dart';
 import '../../../../core/theme/solo_colors.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 /// Decodes a Google encoded polyline into points. Pure, so it is unit tested.
 List<LatLng> decodePolyline(String encoded) {
@@ -88,14 +89,16 @@ class _HelperLocationSharingState extends State<HelperLocationSharing> {
 
   Future<void> _start() async {
     try {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'let the traveler see you coming',
+        interactive: true,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         _say('Turn on location services so the traveler can see you coming.');
         return;
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         _say(

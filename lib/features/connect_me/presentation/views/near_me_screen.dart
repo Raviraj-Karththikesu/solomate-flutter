@@ -10,6 +10,7 @@ import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
 import 'traveler_details_screen.dart';
 import '../widgets/near_me_area_map.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 class NearMeScreen extends StatefulWidget {
   const NearMeScreen({super.key});
@@ -107,11 +108,15 @@ class _NearMeScreenState extends State<NearMeScreen> {
     if (!mounted || accepted != true) return;
     await _perform((live) async {
       if (!kIsWeb) {
+        // Asks the standard way and offers Settings when blocked or off.
+        await LocationAccessGuide.ensure(
+          purpose: 'find travelers near you',
+          interactive: true,
+        );
         if (!await Geolocator.isLocationServiceEnabled()) {
           throw const FormatException('Turn on Location in your device settings.');
         }
-        var permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+        var permission = await Geolocator.checkPermission();
         if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
           throw const FormatException('Allow location access in your device settings.');
         }

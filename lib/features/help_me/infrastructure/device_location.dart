@@ -1,4 +1,5 @@
 import 'package:geolocator/geolocator.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 /// Why a GPS reading could not be obtained.
 enum DeviceLocationProblem {
@@ -49,16 +50,18 @@ final class GeolocatorLocationProvider implements DeviceLocationProvider {
   @override
   Future<DeviceLocationResult> current() async {
     try {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'find helpers near you',
+        interactive: true,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         return const DeviceLocationResult.failure(
           DeviceLocationProblem.serviceDisabled,
         );
       }
 
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.deniedForever) {
         return const DeviceLocationResult.failure(
           DeviceLocationProblem.permissionDeniedForever,

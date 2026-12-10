@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/auth/session_vault.dart';
+import '../core/location/location_access.dart';
+import '../core/network/offline_banner.dart';
 import '../core/config/api_config.dart';
 import '../features/onboarding/presentation/permissions_screen.dart';
 import '../features/authentication/application/session_keep_alive.dart';
@@ -151,12 +153,15 @@ class _SoloAppState extends State<SoloApp> {
             themeMode: _services.session.isAuthenticated
                 ? _theme.mode
                 : ThemeMode.light,
-            builder: (context, child) =>
-                SoloColorsScope(child: child ?? const SizedBox.shrink()),
+            builder: (context, child) => SoloColorsScope(
+              child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+            ),
+            navigatorKey: soloNavigatorKey,
             initialRoute: SoloRoutes.root,
             home: _SoloMateLaunchScreen(startup: _startup),
             onGenerateRoute: SoloRouter(
               _services.session,
+              onSessionEnded: _sessionEnded,
               featureBuilders: {
                 for (final route in SoloRoutes.protectedRoutes.keys)
                   route: (context) => SoloShell(
@@ -505,6 +510,26 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       );
     },
   );
+}
+
+/// The session ended on its own (expired, revoked or account suspended):
+/// back to sign-in with a short explanation, instead of a dead end.
+void _sessionEnded(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  navigator.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (loginContext) => _buildAuthenticationEntry(loginContext),
+    ),
+    (_) => false,
+  );
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('You have been signed out. Please sign in again.'),
+      ),
+    );
 }
 
 /// Ends the traveler session and returns straight to sign-in (a returning

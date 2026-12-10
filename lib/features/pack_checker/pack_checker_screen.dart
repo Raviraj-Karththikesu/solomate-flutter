@@ -15,6 +15,7 @@ import 'pack_items.dart';
 import 'pack_map.dart';
 import 'pack_models.dart';
 import 'pack_store.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 void openPackChecker(BuildContext context) {
   final session = SoloSessionScope.of(context);
@@ -133,15 +134,17 @@ class _PackCheckerScreenState extends State<PackCheckerScreen>
     await positions?.cancel();
     positions = null;
     try {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'check where your belongings are',
+        interactive: true,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw const _GpsIssue(
           'Location is off. You can enter a manual location below.',
         );
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (!active()) return;
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
