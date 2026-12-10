@@ -6,11 +6,11 @@ import '../../../core/auth/solo_session_scope.dart';
 import '../../../core/errors/api_failure.dart';
 import '../../../shared/state/loadable.dart';
 import '../../connect_me/infrastructure/connect_me_api_repository.dart';
-import '../../connect_me/presentation/chat_screen.dart';
 import '../domain/local_lens_models.dart';
 import '../infrastructure/local_lens_api_repository.dart';
 import 'local_lens_map.dart';
 import 'place_local_lens_section.dart';
+import 'provider_chat_screen.dart';
 
 IconData _iconFor(String slug) => switch (slug) {
   'food' => Icons.restaurant_outlined,
@@ -416,10 +416,8 @@ final class _ChatWithProviderState extends State<_ChatWithProvider> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ChatScreen(
-          connectionId: chat.connectionId,
-          travelerId: chat.chatUserId,
-          title: chat.displayName,
+        builder: (_) => ProviderChatScreen(
+          chat: chat,
           repository: ConnectMeApiRepository(scope.services.protectedApi),
           myUserId: myUserId,
           initialDraft: draft,
