@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:solomate_flutter/features/pack_checker/pack_checker_screen.dart';
 import 'package:solomate_flutter/features/pack_checker/pack_store.dart';
 import 'package:solomate_flutter/features/pack_checker/pack_models.dart';
+import 'package:solomate_flutter/features/pack_checker/pack_style.dart';
 
 void main() {
   testWidgets(
@@ -24,6 +25,7 @@ void main() {
       await tester.pumpAndSettle();
       Future<void> tap(Finder f) async {
         await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
         await tester.tap(f);
         await tester.pumpAndSettle();
       }
@@ -54,7 +56,15 @@ void main() {
       await button('Alerts');
       expect(find.text('Going out?'), findsOneWidget);
       expect(find.text('Attention!'), findsNothing);
-      await button('Mark as received');
+      await tap(
+        find.descendant(
+          of: find.ancestor(
+            of: find.textContaining('Collect your Camera'),
+            matching: find.byType(PackBox),
+          ),
+          matching: find.text('Mark as received'),
+        ),
+      );
       await button('With Me');
       expect(store.trip!.items[5].status, PackStatus.withMe);
       await button('Start checkout review');

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../core/theme/solo_colors.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
+
 import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
 
 import 'location_preview.dart';
@@ -89,24 +92,38 @@ class _PackMapState extends State<PackMap> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Wrap(
-          spacing: 6,
+        Text(
+          'What are you doing now?',
+          style: TextStyle(
+            color: ink,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
           children: [
-            for (final m in TravelMode.values)
-              ChoiceChip(
-                label: Text(m.label),
-                avatar: Icon(
-                  [Icons.bed, Icons.directions_walk, Icons.luggage][m.index],
-                  size: 18,
+            for (final m in TravelMode.values) ...[
+              if (m.index > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _ModeTile(
+                  mode: m,
+                  selected: t.mode == m,
+                  onTap: () {
+                    s.mode(m);
+                    if (m == TravelMode.checkout) widget.onAlerts();
+                  },
                 ),
-                selected: t.mode == m,
-                onSelected: (_) {
-                  s.mode(m);
-                  if (m == TravelMode.checkout) widget.onAlerts();
-                },
               ),
+            ],
           ],
         ),
+        const SizedBox(height: 8),
+        Text(switch (t.mode) {
+          TravelMode.stay => 'Staying in: items marked In Use are watched. Leaving the stay area flags them.',
+          TravelMode.out => 'Out and about: items At Stay are safe. Take what you marked With Me.',
+          TravelMode.checkout => 'Checking out: every item must be packed, with you or left on purpose.',
+        }, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 12),
         PackBox(
           Row(
@@ -310,6 +327,57 @@ class _PackMapState extends State<PackMap> {
           Text(safeItems.isEmpty ? 'No items marked At Stay.' : safeItems),
         ),
       ],
+    );
+  }
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+  final TravelMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final color = [emerald, blue, orange][mode.index];
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? tint(color) : SoloColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: selected ? color : SoloColors.border,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                [Icons.bed, Icons.directions_walk, Icons.luggage][mode.index],
+                color: selected ? color : SoloColors.textMuted,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                mode.label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

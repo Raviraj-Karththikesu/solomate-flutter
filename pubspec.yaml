@@ -53,6 +53,9 @@ dependencies:
   google_navigation_flutter: 0.13.0
   lottie: ^3.8.2
   flutter_native_contact_picker: 0.0.13
+  flutter_secure_storage: ^11.2.0
+  connectivity_plus: ^7.3.1
+  app_settings: ^9.1.0
 
 dev_dependencies:
   flutter_test:

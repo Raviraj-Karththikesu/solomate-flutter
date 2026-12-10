@@ -3,6 +3,7 @@ import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'item_sheets.dart';
 import 'pack_models.dart';
+import 'pack_overview.dart';
 import 'pack_store.dart';
 import 'pack_style.dart';
 
@@ -87,6 +88,86 @@ class _PackItemsState extends State<PackItems> {
     }
   }
 
+  Widget row(PackTrip t, PackItem i) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: PackBox(
+      Row(
+        children: [
+          ItemBadge(i),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              onTap: () => details(i),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          i.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      if (i.important)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Tooltip(
+                            message: 'High priority',
+                            child: Icon(Icons.star, size: 16, color: orange),
+                          ),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    t.warning(i)
+                        ? '${i.status.label} · Needs attention'
+                        : i.status.label,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: t.warning(i)
+                          ? const Color(0xffaa2229)
+                          : Color.alphaBlend(
+                              Colors.black26,
+                              statusColor(i.status),
+                            ),
+                    ),
+                  ),
+                  Text(
+                    i.holder ?? i.location,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Checkbox(
+            semanticLabel: 'Pack ${i.name}',
+            value: i.status == PackStatus.packed,
+            onChanged: (v) {
+              widget.store.status(
+                i,
+                v == true ? PackStatus.packed : PackStatus.inUse,
+              );
+              if (v != true) chooseStatus(context, widget.store, i);
+            },
+          ),
+          IconButton(
+            tooltip: 'Details for ${i.name}',
+            onPressed: () => details(i),
+            icon: const Icon(Icons.more_vert),
+          ),
+        ],
+      ),
+      padding: 10,
+      border: t.warning(i) ? red.withValues(alpha: .45) : null,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = widget.store.trip!;
@@ -97,15 +178,41 @@ class _PackItemsState extends State<PackItems> {
               i.name.toLowerCase().contains(query.trim().toLowerCase()),
         )
         .toList();
+    // Same items, grouped by what the traveler still has to do.
+    final groups = [
+      ('Needs attention', red, items.where(t.warning).toList()),
+      (
+        'Still to sort',
+        orange,
+        items.where((i) => !t.warning(i) && !i.status.resolved).toList(),
+      ),
+      ('Ready', emerald, items.where((i) => i.status.ready).toList()),
+      (
+        'Left behind on purpose',
+        statusColor(PackStatus.left),
+        items.where((i) => i.status == PackStatus.left).toList(),
+      ),
+    ];
+    int count(PackStatus? s) =>
+        s == null ? t.items.length : t.items.where((i) => i.status == s).length;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                '${t.items.length} belongings',
-                style: Theme.of(context).textTheme.titleLarge,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${t.items.length} belongings',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(
+                    '${t.ready} ready · ${t.items.length - t.confirmed} to confirm',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
             FilledButton.icon(
@@ -124,94 +231,47 @@ class _PackItemsState extends State<PackItems> {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final s in <PackStatus?>[
-              null,
-              ...PackStatus.values.where((s) => s != PackStatus.left),
-            ])
-              ChoiceChip(
-                showCheckmark: false,
-                label: Text(s?.label ?? 'All'),
-                selected: filter == s,
-                onSelected: (_) => setState(() => filter = s),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (items.isEmpty)
-          PackBox(
-            Text(
-              t.items.isEmpty
-                  ? 'Your checklist is empty. Add your first item.'
-                  : 'No matching items.',
-            ),
-          ),
-        for (final i in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: PackBox(
-              Row(
-                children: [
-                  ItemBadge(i),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => details(i),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            i.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final s in <PackStatus?>[null, ...PackStatus.values])
+                if (s == null || s != PackStatus.left || count(s) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      avatar: s == null
+                          ? null
+                          : Icon(
+                              statusIcon(s),
+                              size: 16,
+                              color: statusColor(s),
                             ),
-                          ),
-                          Text(
-                            t.warning(i)
-                                ? '${i.status.label} · Needs attention'
-                                : i.status.label,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: t.warning(i)
-                                  ? const Color(0xffaa2229)
-                                  : Color.alphaBlend(
-                                      Colors.black26,
-                                      statusColor(i.status),
-                                    ),
-                            ),
-                          ),
-                          Text(
-                            i.holder ?? i.location,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
+                      label: Text('${s?.label ?? 'All'} (${count(s)})'),
+                      selected: filter == s,
+                      onSelected: (_) => setState(() => filter = s),
                     ),
                   ),
-                  Checkbox(
-                    semanticLabel: 'Pack ${i.name}',
-                    value: i.status == PackStatus.packed,
-                    onChanged: (v) {
-                      widget.store.status(
-                        i,
-                        v == true ? PackStatus.packed : PackStatus.inUse,
-                      );
-                      if (v != true) chooseStatus(context, widget.store, i);
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Details for ${i.name}',
-                    onPressed: () => details(i),
-                    icon: const Icon(Icons.more_vert),
-                  ),
-                ],
+            ],
+          ),
+        ),
+        if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: PackBox(
+              Text(
+                t.items.isEmpty
+                    ? 'Your checklist is empty. Add your first item.'
+                    : 'No matching items.',
               ),
-              padding: 10,
             ),
           ),
+        for (final (label, color, group) in groups)
+          if (group.isNotEmpty) ...[
+            PackSectionLabel(label, group.length, color),
+            for (final i in group) row(t, i),
+          ],
       ],
     );
   }

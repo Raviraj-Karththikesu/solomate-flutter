@@ -100,7 +100,7 @@ final class SignalRRealtimeConnection implements HubRealtimeConnection {
           hubUri.toString(),
           options: HttpConnectionOptions(
             accessTokenFactory: () async =>
-                session.accessTokenForRequest() ?? '',
+                await session.freshAccessToken() ?? '',
             transport: useLongPolling
                 ? HttpTransportType.LongPolling
                 : HttpTransportType.WebSockets,

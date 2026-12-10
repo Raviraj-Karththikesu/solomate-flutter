@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:solomate_flutter/app/solo_app.dart';
 import 'package:solomate_flutter/core/theme/solo_palette.dart';
+import 'package:solomate_flutter/features/onboarding/presentation/onboarding_flow.dart';
 
 void main() {
+  // No saved sign-in on this test device.
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   testWidgets('renders the SoloMate root application', (tester) async {
     await tester.pumpWidget(const SoloApp());
 
@@ -77,6 +82,17 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    // Let the launch check for a saved sign-in finish (none here), so the
+    // onboarding (and its own splash timer) has started.
+    for (
+      var i = 0;
+      i < 20 && find.byType(OnboardingFlow).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(OnboardingFlow), findsOneWidget);
 
     // Advance Splash without waiting for infinite animation.
     await tester.pump(const Duration(seconds: 3));

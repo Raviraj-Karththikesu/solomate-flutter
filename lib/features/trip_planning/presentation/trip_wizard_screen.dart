@@ -26,6 +26,7 @@ import 'trip_plan_details_view.dart';
 import 'trip_detail_screen.dart';
 import 'trip_edit_screen.dart';
 import '../../../core/theme/solo_colors.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 /// Plan a new trip, or edit a saved one: basics, places, order, route, review.
 final class TripWizardScreen extends StatefulWidget {
@@ -733,13 +734,15 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       _locationNote = null;
     });
     try {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'start your trip from where you are',
+        interactive: requestPermission,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Location services are disabled.');
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied && requestPermission) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (permission != LocationPermission.always &&
           permission != LocationPermission.whileInUse) {
         throw StateError('Location permission not granted.');

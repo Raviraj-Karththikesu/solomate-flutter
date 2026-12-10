@@ -7,6 +7,7 @@ import 'package:google_navigation_flutter/google_navigation_flutter.dart' as nav
 
 import '../domain/trip_models.dart';
 import 'trip_ui.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 /// Foreground user-initiated driving guidance. The SDK owns the GPS, route,
 /// instruction and ETA display. SoloMate does not upload GPS or record a visit.
@@ -56,14 +57,16 @@ class _InAppNavigationScreenState extends State<InAppNavigationScreen> {
       _message = 'Requesting location permission…';
     });
     try {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'start navigation',
+        interactive: true,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         _locationSettingsNeeded = true;
         throw StateError('Turn on Location in Android settings, then retry.');
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
         _appSettingsNeeded = permission == LocationPermission.deniedForever;
         throw StateError('Allow location access, then retry. If permission is blocked, open app settings.');

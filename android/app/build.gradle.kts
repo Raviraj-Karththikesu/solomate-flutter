@@ -39,6 +39,11 @@ manifestPlaceholders["GOOGLE_MAPS_API_KEY"] =
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")
+            // Keeps Google's navigation and map classes intact when shrinking.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

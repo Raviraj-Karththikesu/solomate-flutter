@@ -5,6 +5,7 @@ import 'item_sheets.dart';
 import 'location_preview.dart';
 import 'pack_store.dart';
 import 'pack_models.dart';
+import 'pack_overview.dart';
 import 'pack_style.dart';
 
 class PackAlerts extends StatelessWidget {
@@ -44,11 +45,135 @@ class PackAlerts extends StatelessWidget {
     }
   }
 
+  Widget warningCard(BuildContext context, PackItem i) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: PackBox(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ItemBadge(i),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      i.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${i.status.label} · ${i.holder ?? i.location}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (i.important)
+                const Tooltip(
+                  message: 'High priority',
+                  child: Icon(Icons.priority_high, color: red),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('Last recorded · ${stamp(context, i.updated)}'),
+          if (i.point != null)
+            Wrap(
+              children: [
+                TextButton.icon(
+                  onPressed: () => showRecordedLocation(context, i),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('View recorded location'),
+                ),
+                TextButton.icon(
+                  onPressed: () => navigateTo(context, i.point),
+                  icon: const Icon(Icons.directions),
+                  label: const AppText('Navigate to location'),
+                ),
+              ],
+            ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              FilledButton(
+                onPressed: () => store.status(i, PackStatus.packed),
+                child: const Text('Mark as collected'),
+              ),
+              TextButton(
+                onPressed: () => leave(context, i),
+                child: const Text('Intentionally left behind'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      border: red.withValues(alpha: .35),
+    ),
+  );
+
+  Widget handoverCard(BuildContext context, PackTrip t, PackItem i) {
+    final due = t.dueNow(i, DateTime.now());
+    final color = due ? red : orange;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: PackBox(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                PackBadge(due ? Icons.alarm : Icons.schedule, color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    due ? 'Collection due now' : 'Return reminder',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Collect your ${i.name} from ${i.holder ?? 'the holder'} ${i.due == null ? 'before checkout' : 'by the expected time'}.',
+            ),
+            Text(
+              stamp(context, i.due ?? t.checkout),
+              style: TextStyle(fontWeight: FontWeight.w700, color: color),
+            ),
+            const SizedBox(height: 4),
+            FilledButton.tonal(
+              onPressed: () => receiveItem(context, store, i),
+              child: const Text('Mark as received'),
+            ),
+          ],
+        ),
+        color: tint(color),
+        border: color.withValues(alpha: .35),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = store.trip!;
-    final warnings = t.items.where(t.warning).toList();
-    final handovers = t.items.where((i) => i.status == PackStatus.handover);
+    final now = DateTime.now();
+    final counts = PackAlertCounts(t, now);
+    final warnings = counts.warnings;
+    // Due-now collections first; otherwise keep the list order.
+    final handovers = [
+      ...counts.handovers.where((i) => t.dueNow(i, now)),
+      ...counts.handovers.where((i) => !t.dueNow(i, now)),
+    ];
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -97,19 +222,24 @@ class PackAlerts extends StatelessWidget {
             child: const AppText('View Trip Map'),
           ),
         ] else ...[
+          PackAlertSummary(counts),
           if (t.mode == TravelMode.out)
-            PackBox(
-              const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: PackBadge(Icons.directions_walk, blue),
-                title: AppText('Going out?'),
-                subtitle: Text(
-                  'Items marked At Stay are safe at your accommodation. Enjoy your outing.',
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: PackBox(
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: PackBadge(Icons.directions_walk, blue),
+                  title: AppText('Going out?'),
+                  subtitle: Text(
+                    'Items marked At Stay are safe at your accommodation. Enjoy your outing.',
+                  ),
                 ),
+                color: tint(blue),
               ),
-              color: tint(blue),
             ),
           if (warnings.isNotEmpty) ...[
+            const SizedBox(height: 12),
             PackBox(
               Column(
                 children: [
@@ -140,121 +270,38 @@ class PackAlerts extends StatelessWidget {
               color: tint(red),
               border: red.withValues(alpha: .4),
             ),
-            for (final i in warnings)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: PackBox(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          ItemBadge(i),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              i.name,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (i.important)
-                            const Tooltip(
-                              message: 'High priority',
-                              child: Icon(Icons.priority_high, color: red),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text('${i.status.label} · ${i.holder ?? i.location}'),
-                      Text('Last recorded · ${stamp(context, i.updated)}'),
-                      if (i.point != null)
-                        TextButton.icon(
-                          onPressed: () => showRecordedLocation(context, i),
-                          icon: const Icon(Icons.map_outlined),
-                          label: const Text('View recorded location'),
-                        ),
-                      if (i.point != null)
-                        TextButton.icon(
-                          onPressed: () => navigateTo(context, i.point),
-                          icon: const Icon(Icons.directions),
-                          label: const AppText('Navigate to location'),
-                        ),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          FilledButton(
-                            onPressed: () => store.status(i, PackStatus.packed),
-                            child: const Text('Mark as collected'),
-                          ),
-                          TextButton(
-                            onPressed: () => leave(context, i),
-                            child: const Text('Intentionally left behind'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            PackSectionLabel('Needs attention', warnings.length, red),
+            for (final i in warnings) warningCard(context, i),
           ],
-          if (handovers.isNotEmpty) const PackHeading('Return reminders'),
-          for (final i in handovers)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: PackBox(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const PackBadge(Icons.schedule, orange),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            t.dueNow(i, DateTime.now())
-                                ? 'Collection due now'
-                                : 'Return reminder',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Collect your ${i.name} from ${i.holder ?? 'the holder'} ${i.due == null ? 'before checkout' : 'by the expected time'}.',
-                    ),
-                    Text(stamp(context, i.due ?? t.checkout)),
-                    TextButton(
-                      onPressed: () => receiveItem(context, store, i),
-                      child: const Text('Mark as received'),
-                    ),
-                  ],
-                ),
-                color: tint(orange),
-              ),
-            ),
-          if (warnings.isEmpty && handovers.isEmpty)
+          if (handovers.isNotEmpty) ...[
+            PackSectionLabel('Return reminders', handovers.length, orange),
+            for (final i in handovers) handoverCard(context, t, i),
+          ],
+          if (t.mode != TravelMode.checkout) ...[
+            const SizedBox(height: 12),
             PackBox(
-              Text(
-                t.items.isEmpty
-                    ? 'Add items to start checking your belongings.'
-                    : 'No active warnings. Review remaining items before checkout.',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Leaving your stay?',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  ),
+                  const Text(
+                    'Run a checkout review to confirm every item before you go.',
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      store.mode(TravelMode.checkout);
+                    },
+                    icon: const Icon(Icons.luggage),
+                    label: const Text('Start checkout review'),
+                  ),
+                ],
               ),
             ),
-          if (t.mode != TravelMode.checkout)
-            OutlinedButton.icon(
-              onPressed: () {
-                store.mode(TravelMode.checkout);
-              },
-              icon: const Icon(Icons.luggage),
-              label: const Text('Start checkout review'),
-            ),
+          ],
         ],
       ],
     );

@@ -14,6 +14,7 @@ import '../domain/near_me_live_traveler.dart';
 import '../infrastructure/connect_me_api_repository.dart';
 import 'traveler_profile_screen.dart';
 import 'near_me_meeting_screen.dart';
+import 'package:solomate_flutter/core/location/location_access.dart';
 
 /// Foreground-only precise sharing. It is deliberately off on each new visit.
 class NearMeLiveScreen extends StatefulWidget {
@@ -311,13 +312,15 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
 
   Future<Position> _fix({required bool askPermission}) async {
     if (!kIsWeb) {
+      // Asks the standard way and offers Settings when blocked or off.
+      await LocationAccessGuide.ensure(
+        purpose: 'share your live location in Near Me',
+        interactive: askPermission,
+      );
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Turn on Location in your device settings.');
       }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied && askPermission) {
-        permission = await Geolocator.requestPermission();
-      }
+      var permission = await Geolocator.checkPermission();
       if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
         throw StateError('Allow location access in your device settings.');
       }

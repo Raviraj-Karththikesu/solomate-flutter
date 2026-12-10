@@ -26,7 +26,8 @@ final class SoloServices {
     final transport = HttpApiTransport(config);
 
     return SoloServices._(
-      SessionStore(),
+      // Stay signed in while the refresh token is valid; renew as needed.
+      SessionStore(keepWhileRenewable: true),
       config,
       transport,
       transport.close,

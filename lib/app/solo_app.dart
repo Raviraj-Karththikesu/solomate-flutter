@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../core/localization/app_language.dart';
 
+import '../core/auth/session_vault.dart';
+import '../core/location/location_access.dart';
+import '../core/network/offline_banner.dart';
 import '../core/config/api_config.dart';
+import '../features/onboarding/presentation/permissions_screen.dart';
 import '../features/authentication/application/session_keep_alive.dart';
 import '../features/authentication/application/use_cases/google_login_use_case.dart';
 import '../features/authentication/infrastructure/google_id_token_provider.dart';
@@ -44,28 +48,89 @@ SoloServices _createServices() {
 
 final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
 
+/// Saved sign-in and one-time flags (encrypted on the device).
+final SessionVault _vault = createDeviceSessionVault();
+const _onboardingSeenFlag = 'onboarding-seen';
+const _permissionsAskedFlag = 'permissions-asked';
+
+/// What the launch screen needs to decide where to go.
+final class _Startup {
+  const _Startup({required this.signedIn, required this.onboardingSeen});
+  final bool signedIn;
+  final bool onboardingSeen;
+}
+
+/// Opens the signed-in app, showing the one-time permissions screen first.
+Future<void> _enterSignedInApp(NavigatorState navigator) async {
+  if (await _vault.readFlag(_permissionsAskedFlag)) {
+    navigator.pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
+    return;
+  }
+  navigator.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (permissionsContext) => PermissionsScreen(
+        onDone: () {
+          _vault.writeFlag(_permissionsAskedFlag);
+          Navigator.of(
+            permissionsContext,
+          ).pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
+        },
+      ),
+    ),
+    (_) => false,
+  );
+}
+
 class _SoloAppState extends State<SoloApp> {
   final SoloServices _services = _createServices();
   final ThemeController _theme = ThemeController();
   final AppLanguageController _language = AppLanguageController();
   SessionKeepAlive? _keepAlive;
+  SessionVaultSync? _vaultSync;
+  late final Future<_Startup> _startup = _start();
 
   @override
   void initState() {
     super.initState();
     if (_apiConfigured) {
+      final repository = AuthenticationApiRepository(
+        publicApi: _services.publicApi,
+        session: _services.session,
+      );
+      // Expired access tokens are renewed on demand before a request.
+      _services.session.renew = repository.refreshSession;
       _keepAlive = SessionKeepAlive(
         session: _services.session,
-        repository: AuthenticationApiRepository(
-          publicApi: _services.publicApi,
-          session: _services.session,
-        ),
+        repository: repository,
       );
     }
   }
 
+  /// Restores the sign-in saved on this device, renewing it if needed.
+  Future<_Startup> _start() async {
+    final onboardingSeen = await _vault.readFlag(_onboardingSeenFlag);
+    if (_apiConfigured) {
+      final saved = await _vault.readSession();
+      final restored = saved != null && _services.session.restore(saved);
+      // From here on, every sign-in, renewal and sign-out is mirrored.
+      _vaultSync = SessionVaultSync(_services.session, _vault);
+      if (restored && _services.session.accessTokenForRequest() == null) {
+        // Offline is fine: the session stays and renews on the next request.
+        await _services.session.freshAccessToken().timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => null,
+        );
+      }
+    }
+    return _Startup(
+      signedIn: _services.session.isAuthenticated,
+      onboardingSeen: onboardingSeen,
+    );
+  }
+
   @override
   void dispose() {
+    _vaultSync?.dispose();
     _keepAlive?.dispose();
     _theme.dispose();
     _language.dispose();
@@ -97,12 +162,15 @@ class _SoloAppState extends State<SoloApp> {
             themeMode: _services.session.isAuthenticated
                 ? _theme.mode
                 : ThemeMode.light,
-            builder: (context, child) =>
-                SoloColorsScope(child: child ?? const SizedBox.shrink()),
+            builder: (context, child) => SoloColorsScope(
+              child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+            ),
+            navigatorKey: soloNavigatorKey,
             initialRoute: SoloRoutes.root,
-            home: const _SoloMateLaunchScreen(),
+            home: _SoloMateLaunchScreen(startup: _startup),
             onGenerateRoute: SoloRouter(
               _services.session,
+              onSessionEnded: _sessionEnded,
               featureBuilders: {
                 for (final route in SoloRoutes.protectedRoutes.keys)
                   route: (context) => SoloShell(
@@ -123,18 +191,52 @@ class _SoloAppState extends State<SoloApp> {
   }
 }
 
-class _SoloMateLaunchScreen extends StatelessWidget {
-  const _SoloMateLaunchScreen();
+/// Signed in on this device → straight into the app. Otherwise onboarding
+/// the first time, and the sign-in screen after that.
+class _SoloMateLaunchScreen extends StatefulWidget {
+  const _SoloMateLaunchScreen({required this.startup});
+
+  final Future<_Startup> startup;
+
+  @override
+  State<_SoloMateLaunchScreen> createState() => _SoloMateLaunchScreenState();
+}
+
+class _SoloMateLaunchScreenState extends State<_SoloMateLaunchScreen> {
+  bool _showOnboarding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.startup.then((startup) {
+      if (!mounted) return;
+      if (startup.signedIn) {
+        _enterSignedInApp(Navigator.of(context));
+      } else if (startup.onboardingSeen) {
+        _openSignIn();
+      } else {
+        setState(() => _showOnboarding = true);
+      }
+    });
+  }
+
+  void _openSignIn() {
+    Navigator.of(context).pushReplacement<void, void>(
+      MaterialPageRoute<void>(
+        builder: (loginContext) => _buildAuthenticationEntry(loginContext),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (!_showOnboarding) {
+      return const SoloSplashScreen();
+    }
     return OnboardingFlow(
       onGetStarted: () {
-        Navigator.of(context).pushReplacement<void, void>(
-          MaterialPageRoute<void>(
-            builder: (loginContext) => _buildAuthenticationEntry(loginContext),
-          ),
-        );
+        _vault.writeFlag(_onboardingSeenFlag);
+        _openSignIn();
       },
     );
   }
@@ -278,8 +380,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
             Navigator.of(loginContext).push(verifyEmailRoute(flow));
           },
     onSignedIn: () {
-      Navigator.of(loginContext)
-          .pushNamedAndRemoveUntil(SoloRoutes.home, (_) => false);
+      _enterSignedInApp(Navigator.of(loginContext));
     },
     onForgotPassword: () {
       final flow = _AuthFlowState();
@@ -419,6 +520,26 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
       );
     },
   );
+}
+
+/// The session ended on its own (expired, revoked or account suspended):
+/// back to sign-in with a short explanation, instead of a dead end.
+void _sessionEnded(BuildContext context) {
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  navigator.pushAndRemoveUntil<void>(
+    MaterialPageRoute<void>(
+      builder: (loginContext) => _buildAuthenticationEntry(loginContext),
+    ),
+    (_) => false,
+  );
+  messenger
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      const SnackBar(
+        content: Text('You have been signed out. Please sign in again.'),
+      ),
+    );
 }
 
 /// Ends the traveler session and returns straight to sign-in (a returning

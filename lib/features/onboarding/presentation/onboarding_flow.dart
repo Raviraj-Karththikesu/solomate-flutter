@@ -266,6 +266,20 @@ class _OnboardingFlowState extends State<OnboardingFlow>
 // SPLASH
 // ------------------------------------------------------------
 
+/// The same "Getting SoloMate ready..." screen, on its own (used while the
+/// app checks for a saved sign-in).
+class SoloSplashScreen extends StatelessWidget {
+  const SoloSplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: _OnboardingFlowState._cream,
+      body: SafeArea(child: _SplashScreen()),
+    );
+  }
+}
+
 class _SplashScreen extends StatefulWidget {
   const _SplashScreen({super.key});
 
