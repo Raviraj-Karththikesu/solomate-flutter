@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../home/presentation/widgets/destination_photo.dart';
@@ -147,7 +148,7 @@ final class _BrandBar extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 10),
                     color: Colors.white54,
                   ),
-                  const Text(
+                  const AppText(
                     'Trip Planner',
                     style: TextStyle(
                       color: Colors.white,
@@ -258,8 +259,7 @@ final class PlannerHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = Text(
-      text,
+    final title = AppText(text,
       style: TextStyle(
         fontSize: size,
         fontWeight: FontWeight.w800,
@@ -359,8 +359,7 @@ final class PlannerButton extends StatelessWidget {
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              label,
+            child: AppText(label,
               maxLines: 1,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -598,8 +597,7 @@ final class PlannerStat extends StatelessWidget {
         children: [
           Icon(icon, color: PlannerColors.green),
           const SizedBox(height: 2),
-          Text(
-            label,
+          AppText(label,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 12, color: PlannerColors.muted),
           ),
@@ -639,8 +637,7 @@ final class PlannerSummaryRow extends StatelessWidget {
           Icon(icon, color: PlannerColors.green),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              label,
+            child: AppText(label,
               style: const TextStyle(color: PlannerColors.ink),
             ),
           ),

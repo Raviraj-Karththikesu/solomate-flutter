@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -530,9 +531,9 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
     _meetingBusy = true;
     try {
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Send meeting request?'),
+        title: const AppText('Send meeting request?'),
         content: Text('Ask ${person.fullName} to share their current location as a meeting point. No place selection is needed. Navigation is available after they accept.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send request'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const AppText('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const AppText('Send request'))],
       ));
       if (confirmed != true || !mounted) return;
       if (!_sharing || !_foreground || !_travelers.any((p) => p.userId == person.userId && p.isFresh)) {
@@ -607,7 +608,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
           snippet: _distance(person))),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Near Me'), actions: [
+      appBar: AppBar(title: const AppText('Near Me'), actions: [
         IconButton(tooltip: 'Meeting requests', icon: Badge(isLabelVisible: _incomingMeetings > 0, label: Text('$_incomingMeetings'), child: const Icon(Icons.handshake_outlined)), onPressed: () => unawaited(_openMeetings())),
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh),
           onPressed: _starting || _stopping ? null : () => unawaited(_refresh(locate: p == null))),
@@ -633,7 +634,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
           ))),
         const SizedBox(height: 8),
         Row(children: [
-          const Icon(Icons.location_on, color: Colors.blue), const Text('You'),
+          const Icon(Icons.location_on, color: Colors.blue), const AppText('You'),
           const SizedBox(width: 12), const Icon(Icons.location_on, color: Colors.green),
           Expanded(child: Text('${people.length} live ${people.length == 1 ? 'traveler' : 'travelers'}')),
           IconButton(tooltip: 'Locate me', icon: const Icon(Icons.my_location),
@@ -641,7 +642,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
         ]),
         if (selected != null) _travelerCard(selected, selected: true),
         SwitchListTile(contentPadding: EdgeInsets.zero,
-          title: const Text('Share my precise live location'),
+          title: const AppText('Share my precise live location'),
           subtitle: const Text('Nearby opted-in travelers can see your GPS position, including strangers. Turns on Near Me discovery; stops when you leave or go to the background.'),
           value: _sharing || _starting,
           onChanged: _stopping ? null : (enabled) => unawaited(enabled ? _start() : _stop())),
@@ -650,9 +651,9 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
         if (p != null) Text('Your GPS accuracy: ±${p.accuracy.round()} m'),
         if (p != null && p.accuracy > 50) const Padding(
           padding: EdgeInsets.only(top: 4),
-          child: Text('Low location accuracy. Distances and pin positions are approximate.'),
+          child: AppText('Low location accuracy. Distances and pin positions are approximate.'),
         ),
-        Row(children: [const Expanded(child: Text('Search radius')), DropdownButton<double>(
+        Row(children: [const Expanded(child: AppText('Search radius')), DropdownButton<double>(
           value: _radiusKm, items: [1.0, 5.0, 10.0, 25.0].map((km) => DropdownMenuItem(value: km, child: Text('${km.toInt()} km'))).toList(),
           onChanged: _pending != null || _starting || _stopping ? null : (value) {
             if (value == null) return;
@@ -661,7 +662,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
           })]),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: Text('Travelers near you', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: AppText('Travelers near you', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
           if (_sharing) _NearMeInfoChip(icon: Icons.people_outline, label: '${people.length} live'),
         ]),
         const SizedBox(height: 4),
@@ -727,7 +728,7 @@ class _NearMeTravelerCard extends StatelessWidget {
           children: [
             if (onDismiss != null) ...[
               Row(children: [
-                Expanded(child: Text('Selected traveler', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary))),
+                Expanded(child: AppText('Selected traveler', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary))),
                 IconButton(tooltip: 'Close traveler preview', onPressed: onDismiss, icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 4),
@@ -754,7 +755,7 @@ class _NearMeTravelerCard extends StatelessWidget {
                   Row(children: [
                     Icon(Icons.verified_outlined, size: 16, color: colors.primary),
                     const SizedBox(width: 5),
-                    Expanded(child: Text('Verified email', style: theme.textTheme.bodySmall)),
+                    Expanded(child: AppText('Verified email', style: theme.textTheme.bodySmall)),
                   ]),
                 ],
               ])),
@@ -780,7 +781,7 @@ class _NearMeTravelerCard extends StatelessWidget {
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Icon(Icons.info_outline, size: 17, color: colors.onSurfaceVariant),
                     const SizedBox(width: 7),
-                    Expanded(child: Text('Distance and pin position may be inaccurate.', style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
+                    Expanded(child: AppText('Distance and pin position may be inaccurate.', style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant))),
                   ]),
                 ],
               ]),
@@ -795,13 +796,13 @@ class _NearMeTravelerCard extends StatelessWidget {
               Expanded(child: FilledButton.icon(
                 onPressed: onView,
                 icon: const Icon(Icons.person_outline, size: 19),
-                label: const Text('View Profile'),
+                label: const AppText('View Profile'),
               )),
             ]),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
               onPressed: onMeet, icon: const Icon(Icons.navigation_outlined),
-              label: const Text('Meet & Navigate'),
+              label: const AppText('Meet & Navigate'),
             )),
           ],
         ),

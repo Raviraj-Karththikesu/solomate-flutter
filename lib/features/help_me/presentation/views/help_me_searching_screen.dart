@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_search_header.dart';
 import '../widgets/help_me_search_radar.dart';
@@ -55,7 +56,7 @@ class HelpMeSearchingScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                const AppText(
                                   'Finding your helper...',
                                   style: TextStyle(
                                     fontSize: 21,
@@ -119,7 +120,7 @@ class HelpMeSearchingScreen extends StatelessWidget {
                         onPressed:
                             onCancel ?? () => Navigator.of(context).maybePop(),
                         icon: const Icon(Icons.close_rounded),
-                        label: const Text(
+                        label: const AppText(
                           'Cancel Request',
                           style: TextStyle(
                             fontSize: 17,

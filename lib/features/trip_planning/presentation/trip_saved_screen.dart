@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -31,7 +32,7 @@ final class TripSavedScreen extends StatelessWidget {
     return Theme(
       data: tripPlanningTheme(),
       child: Scaffold(
-        appBar: AppBar(title: const Text('SoloMate | Trip Planner')),
+        appBar: AppBar(title: const AppText('SoloMate | Trip Planner')),
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(SoloDimensions.screenPadding),
@@ -78,7 +79,7 @@ final class TripSavedScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const AppText(
                           'Trip Overview',
                           style: TextStyle(
                             color: tripGreen,
@@ -174,7 +175,7 @@ final class TripSavedScreen extends StatelessWidget {
                       );
                     }
                   },
-                  child: const Text('My Trips'),
+                  child: const AppText('My Trips'),
                 ),
               ],
             ),

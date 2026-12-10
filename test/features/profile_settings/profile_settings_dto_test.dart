@@ -26,6 +26,23 @@ void main() {
     expect(profile.isEmailVerified, true);
   });
 
+  test('accepts the merged backend relative photo URL', () {
+    const url = '/api/v1/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photo?v=0123456789abcdef0123456789abcdef';
+    final data = {...(valid['data']! as Map<String, Object?>), 'photoUrl': url};
+    expect(ProfileSettingsDto.profile({...valid, 'data': data}).photoUrl, url);
+  });
+
+  test('rejects unsafe relative photo URLs and wrong traveler paths', () {
+    for (final url in [
+      '//example.invalid/api/v1/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/photo',
+      '/api/v1/users/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/photo',
+      'javascript:alert(1)',
+    ]) {
+      final data = {...(valid['data']! as Map<String, Object?>), 'photoUrl': url};
+      expect(() => ProfileSettingsDto.profile({...valid, 'data': data}), throwsFormatException);
+    }
+  });
+
   test('reject unsuccessful envelope', () {
     expect(
       () =>

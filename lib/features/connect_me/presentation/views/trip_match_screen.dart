@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -100,8 +101,8 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
         title: const Text('Enable Trip Match?'),
         content: const Text('For up to two hours, other opted-in travelers with a matching saved trip can see your profile, that your district and dates overlap, and a similarity score based on selected interests and attractions. Your exact dates, itinerary, notes and coordinates are not returned. Stop sharing at any time.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enable matching')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const AppText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const AppText('Enable matching')),
         ],
       ),
     );
@@ -131,7 +132,7 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
     final theme = Theme.of(context);
     final active = state?.sharedTripId != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Trip Match'), actions: [
+      appBar: AppBar(title: const AppText('Trip Match'), actions: [
         IconButton(tooltip: 'Refresh matches', onPressed: _busy ? null : _refresh,
           icon: const Icon(Icons.refresh)),
       ]),
@@ -145,15 +146,15 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
         if (_error != null) ...[
           const SizedBox(height: 12),
           Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-          TextButton(onPressed: _busy ? null : _refresh, child: const Text('Try again')),
-          OutlinedButton(onPressed: _busy ? null : _disable, child: const Text('Stop sharing')),
+          TextButton(onPressed: _busy ? null : _refresh, child: const AppText('Try again')),
+          OutlinedButton(onPressed: _busy ? null : _disable, child: const AppText('Stop sharing')),
         ],
         if (state != null) ...[
           const SizedBox(height: 16),
           if (!state.discoveryEnabled) const Text('Turn on profile discovery in Discover Travelers first.'),
           if (state.trips.isEmpty) const Text('No upcoming saved trips. Create and save a trip in Trip Planning first.'),
           if (state.trips.isNotEmpty) ...[
-            Text('Choose your saved trip', style: theme.textTheme.titleMedium),
+            AppText('Choose your saved trip', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final trip in state.trips)
               Card(child: ListTile(
@@ -171,14 +172,14 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
             Text('Sharing enabled until ${state.expiresAt?.toLocal().toString().split('.').first ?? 'expiry'}. Stop sharing before selecting another trip.'),
             const SizedBox(height: 8),
             OutlinedButton.icon(onPressed: _busy ? null : _disable,
-              icon: const Icon(Icons.visibility_off_outlined), label: const Text('Stop sharing')),
+              icon: const Icon(Icons.visibility_off_outlined), label: const AppText('Stop sharing')),
           ] else if (state.discoveryEnabled && state.trips.isNotEmpty)
             FilledButton.icon(onPressed: _busy || _selected == null ? null : _enable,
-              icon: const Icon(Icons.travel_explore), label: const Text('Enable Trip Match')),
+              icon: const Icon(Icons.travel_explore), label: const AppText('Enable Trip Match')),
         ],
         if (results != null) ...[
           const SizedBox(height: 20),
-          Text('Matching travelers', style: theme.textTheme.titleLarge),
+          AppText('Matching travelers', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
           if (results.travelers.isEmpty) const Text('No matching travelers yet. Both travelers must opt in with saved trips in the same district and overlapping dates.'),
           for (final person in results.travelers)
@@ -200,7 +201,7 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
                 Text('${person.sharedInterests} shared interests · ${person.sharedAttractions} shared attractions'),
                 const SizedBox(height: 8),
                 Align(alignment: Alignment.centerRight, child: FilledButton(
-                  onPressed: () => _view(person), child: const Text('View Profile'))),
+                  onPressed: () => _view(person), child: const AppText('View Profile'))),
               ],
             ))),
           if (results.hasMore) const Text('Showing the top 50 matches.'),

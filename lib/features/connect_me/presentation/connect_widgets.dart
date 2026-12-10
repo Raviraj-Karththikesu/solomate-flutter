@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../shared/widgets/api_image.dart';
 
@@ -103,7 +104,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
               child: Icon(Icons.send, size: 32, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Send Connection Request?',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -130,7 +131,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
                 key: const Key('send_request_confirm'),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 icon: const Icon(Icons.send, size: 18),
-                label: const Text('Send Request'),
+                label: const AppText('Send Request'),
               ),
             ),
             const SizedBox(height: 8),
@@ -139,7 +140,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
               child: OutlinedButton(
                 key: const Key('send_request_cancel'),
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: const AppText('Cancel'),
               ),
             ),
           ],
@@ -168,7 +169,7 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
               child: Icon(Icons.check, size: 36, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Connection Request Sent!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -206,7 +207,7 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
               child: FilledButton(
                 key: const Key('request_sent_back'),
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Back to Connect Me'),
+                child: const AppText('Back to Connect Me'),
               ),
             ),
           ],
@@ -239,7 +240,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Connection Request Accepted!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -256,7 +257,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
                 key: const Key('accepted_start_chat'),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                label: const Text('Start Chat'),
+                label: const AppText('Start Chat'),
               ),
             ),
             const SizedBox(height: 8),
@@ -265,7 +266,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
               child: OutlinedButton(
                 key: const Key('accepted_later'),
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Not now'),
+                child: const AppText('Not now'),
               ),
             ),
           ],

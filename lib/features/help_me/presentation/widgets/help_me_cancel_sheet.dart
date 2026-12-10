@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 class HelpMeCancelSheet extends StatefulWidget {
   const HelpMeCancelSheet({super.key, this.previewMode = false});
@@ -124,7 +125,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                const Text(
+                const AppText(
                   'Reason (Optional)',
                   style: TextStyle(
                     color: forest,
@@ -161,7 +162,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
                 const SizedBox(height: 8),
 
-                const Text(
+                const AppText(
                   'Add a quick note (optional)',
                   style: TextStyle(
                     color: forest,
@@ -308,7 +309,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                 borderRadius: BorderRadius.circular(17),
               ),
             ),
-            child: const Text(
+            child: const AppText(
               'Keep Request',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
@@ -330,7 +331,7 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
                 borderRadius: BorderRadius.circular(17),
               ),
             ),
-            child: const Text(
+            child: const AppText(
               'Cancel Request',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),

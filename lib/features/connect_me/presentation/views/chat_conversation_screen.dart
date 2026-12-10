@@ -1,4 +1,5 @@
 import 'traveler_details_screen.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'shared_trip_screen.dart';
 
 import 'dart:async';
@@ -19,9 +20,6 @@ import '../../../../shared/widgets/api_image.dart';
 import '../../../../app/solo_services_scope.dart';
 import '../../../../core/realtime/realtime_connection.dart';
 
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -69,14 +67,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     })
   >
   _messages = [];
-  final _filesByMessage = <String, List<ChatFile>>{};
   final _actionMessages = <String, ChatMessage>{};
   ChatMessage? _replyTo;
   bool _messageActionsOpen = false;
   int _messageRefreshGeneration = 0;
-  final _contactsByMessage = <String, ChatContact>{};
-  final _sharedTripsByMessage = <String, ChatMessage>{};
-  final _locationsByMessage = <String, ChatLocation>{};
 
   // Live mode (a signed-in session with a real connection). Without it the
   // screen keeps its local preview behaviour.
@@ -194,25 +188,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             ..clear()
             ..addEntries(latest.where((m) => !m.isDeleted)
                 .map((m) => MapEntry(m.messageId, m)));
-          _locationsByMessage
-            ..clear()
-            ..addEntries(latest.where((m) => !m.isDeleted && m.location != null)
-                .map((m) => MapEntry(m.messageId, m.location!)));
-          _sharedTripsByMessage
-            ..clear()
-            ..addEntries(latest.where((m) => !m.isDeleted && m.sharedTrip != null)
-                .map((m) => MapEntry(m.messageId, m)));
-          _contactsByMessage
-            ..clear()
-            ..addEntries(latest.where((m) => !m.isDeleted && m.contact != null)
-                .map((m) => MapEntry(m.messageId, m.contact!)));
-          _filesByMessage
-            ..clear()
-            ..addEntries(
-              latest
-                  .where((m) => !m.isDeleted)
-                  .map((m) => MapEntry(m.messageId, m.files)),
-            );
           _messages
             ..clear()
             ..addAll(mapped);
@@ -393,7 +368,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: const Text('Cancel'),
+                  child: const AppText('Cancel'),
                 ),
               ),
             ),
@@ -446,7 +421,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             TextButton(
               onPressed: () {
@@ -634,7 +609,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     setState(() {
       _messages.add((
         text: message,
-        messageId: null,
         createdAt: DateTime.now(),
         mine: true,
         read: false,
@@ -702,9 +676,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         (_live == null || traveler.id == null ||
             scope?.connectionIdFor(traveler.id!) != _connectionId)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Chat')),
+        appBar: AppBar(title: const AppText('Chat')),
         body: const Center(
-          child: Text('Chat is unavailable until you are connected.'),
+          child: AppText('Chat is unavailable until you are connected.'),
         ),
       );
     }
@@ -883,7 +857,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               Expanded(
                 child: _messages.isEmpty
                     ? const Center(
-                        child: Text(
+                        child: AppText(
                           'Start your conversation!',
                           style: TextStyle(color: forest),
                         ),
@@ -907,20 +881,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             children: [
                               if (showDate)
                                 _messageDateDivider(message.createdAt),
-                              if (message.mine)
-                                _outgoingMessageBubble(
+                              _withMessageActions(message.messageId, message.mine,
+                                message.mine ? _outgoingMessageBubble(
                                   message.text,
                                   message.createdAt,
                                   live: _live != null,
                                   read: message.read,
                                   card: _cardFor(message),
-                                )
-                              else
-                                _incomingMessageBubble(
+                                ) : _incomingMessageBubble(
                                   message.text,
                                   message.createdAt,
                                   card: _cardFor(message),
-                                ),
+                                )),
                             ],
                           );
                         },
@@ -1172,7 +1144,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         if (record.isForwarded)
-          const Text('Forwarded', style: TextStyle(color: forest, fontSize: 11)),
+          const AppText('Forwarded', style: TextStyle(color: forest, fontSize: 11)),
         if (record.replyToMessageId != null)
           Container(
             constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
@@ -1186,14 +1158,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ),
         GestureDetector(
           key: ValueKey('chat-message-actions-${record.messageId}'),
-          onTap: () => _showMessageActions(record.messageId),
+          onTap: record.kind == 'Text' ? () => _showMessageActions(record.messageId) : null,
           onLongPress: () => _showMessageActions(record.messageId),
           onSecondaryTap: () => _showMessageActions(record.messageId),
           child: bubble,
         ),
         if (record.editedAt != null)
           const Padding(padding: EdgeInsets.only(bottom: 4),
-            child: Text('Edited', style: TextStyle(color: forest, fontSize: 11))),
+            child: AppText('Edited', style: TextStyle(color: forest, fontSize: 11))),
       ],
     );
   }
@@ -1228,20 +1200,20 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         context: context, showDragHandle: true, isScrollControlled: true,
         builder: (ctx) => SafeArea(child: ListView(shrinkWrap: true, children: [
           ListTile(title: Text(message.preview, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: const Text('Message actions')),
-          ListTile(leading: const Icon(Icons.reply), title: const Text('Reply'),
+            subtitle: const AppText('Message actions')),
+          ListTile(leading: const Icon(Icons.reply), title: const AppText('Reply'),
             onTap: () => Navigator.pop(ctx, 'reply')),
-          if (isText) ListTile(leading: const Icon(Icons.copy), title: const Text('Copy text'),
+          if (isText) ListTile(leading: const Icon(Icons.copy), title: const AppText('Copy text'),
             onTap: () => Navigator.pop(ctx, 'copy')),
           if (mine && isText && message.version.isNotEmpty)
-            ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Edit message'),
+            ListTile(leading: const Icon(Icons.edit_outlined), title: const AppText('Edit message'),
               onTap: () => Navigator.pop(ctx, 'edit')),
-          if (canForward) ListTile(leading: const Icon(Icons.forward), title: const Text('Forward'),
+          if (canForward) ListTile(leading: const Icon(Icons.forward), title: const AppText('Forward'),
             onTap: () => Navigator.pop(ctx, 'forward')),
-          if (mine) ListTile(leading: const Icon(Icons.info_outline), title: const Text('Message info'),
+          if (mine) ListTile(leading: const Icon(Icons.info_outline), title: const AppText('Message info'),
             onTap: () => Navigator.pop(ctx, 'info')),
           ListTile(leading: const Icon(Icons.delete_outline, color: Colors.red),
-            title: const Text('Delete for me'), onTap: () => Navigator.pop(ctx, 'delete')),
+            title: const AppText('Delete for me'), onTap: () => Navigator.pop(ctx, 'delete')),
         ])),
       );
       if (!mounted || action == null) return;
@@ -1266,10 +1238,10 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           break;
         case 'delete':
           final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-            title: const Text('Delete for me?'),
-            content: const Text('This hides the message only for you. The other traveler can still see it.'),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete'))]));
+            title: const AppText('Delete for me?'),
+            content: const AppText('This hides the message only for you. The other traveler can still see it.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const AppText('Delete'))]));
           if (!mounted || confirmed != true) return;
           await live.repository.deleteForMe(message.messageId);
           if (!mounted) return;
@@ -1289,16 +1261,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     var text = message.text ?? '';
     final formKey = GlobalKey<FormState>();
     final updated = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Edit message'),
+      title: const AppText('Edit message'),
       content: Form(key: formKey, child: TextFormField(
         initialValue: text, autofocus: true, minLines: 1, maxLines: 5,
         onChanged: (value) => text = value,
         validator: (value) => (value?.trim().isEmpty ?? true) ? 'Enter a message.' : null,
       )),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const AppText('Cancel')),
         FilledButton(onPressed: () {
           if (formKey.currentState?.validate() ?? false) Navigator.pop(ctx, text.trim());
-        }, child: const Text('Save'))],
+        }, child: const AppText('Save'))],
     ));
     if (!mounted || updated == null || updated == message.text) return;
     await _live!.repository.edit(message, updated);
@@ -1314,7 +1286,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     final target = await showModalBottomSheet<Connection>(context: context,
       showDragHandle: true, isScrollControlled: true, builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
-          const ListTile(title: Text('Forward to')),
+          const ListTile(title: AppText('Forward to')),
           for (final c in targets) ListTile(leading: const Icon(Icons.person_outline),
             title: Text(c.fullName), onTap: () => Navigator.pop(ctx, c)),
         ])));
@@ -1324,8 +1296,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       content: Text(message.kind == 'Location' || message.kind == 'Contact'
           ? 'This shares the original location or contact details with another traveler. Only continue if you have permission to share them.'
           : 'Send a copy of this message to your selected connection?'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Forward'))]));
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const AppText('Forward'))]));
     if (!mounted || confirmed != true) return;
     await live.repository.forward(message.messageId, target.connectionId);
     if (mounted) _showChatFeedback('Forwarded to ${target.fullName}.');
@@ -1334,14 +1306,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   Future<void> _showMessageInfo(ChatMessage message) async {
     String when(DateTime? date) => date == null ? 'Not recorded' : date.toLocal().toString().split('.').first;
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Message info'),
+      title: const AppText('Message info'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Sent: ${when(message.sentAt)}'),
         Text('Delivered: ${when(message.deliveredAt)}'),
         Text('Read: ${when(message.readAt)}'),
         if (message.editedAt != null) Text('Edited: ${when(message.editedAt)}'),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))]));
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const AppText('Close'))]));
   }
 
   Widget _messageComposer() {
@@ -1358,23 +1330,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             children: [
               if (_sending) const LinearProgressIndicator(),
               if (_replyTo != null) _replyBanner(),
-              if (_pendingFile != null && !_sending)
-                Row(
-                  children: [
-                    const Expanded(child: Text('File not sent yet.')),
-                    TextButton(
-                      onPressed: _retryFile,
-                      child: const Text('Retry'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _pendingFile = null;
-                        _pendingFileMessageId = null;
-                      }),
-                      child: const Text('Discard'),
-                    ),
-                  ],
-                ),
               if (_attachmentsOpen) _attachmentPanel(),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -1423,7 +1378,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                 color: Color(0xFF17221C),
                               ),
                               decoration: const InputDecoration(
-                                hintText: 'Type a message',
+                                hint: AppText('Type a message'),
                                 hintStyle: TextStyle(
                                   fontSize: 15,
                                   color: Color(0xFF69736E),
@@ -1542,7 +1497,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         color: Color(0xFF53645A),
                       ),
                     ),
-                    const Text(
+                    const AppText(
                       'Tap to view pin',
                       style: TextStyle(fontSize: 12, color: Color(0xFF075C2C)),
                     ),
@@ -1645,19 +1600,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           const SizedBox(height: 6),
           OutlinedButton(
             key: const Key('chat_trip_view'),
-            onPressed: () {
+            onPressed: () async {
               final trip = _sharedTrips[m.messageId];
-              if (trip == null) return;
-              Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => SharedTripScreen(
+              final message = _actionMessages[m.messageId];
+              final live = _live;
+              if (trip == null || message == null || live == null) return;
+              final needsLookup = trip.days.any((day) => day.places.any(
+                (place) => place.name == 'Google Maps place reference'));
+              final details = needsLookup ? live.repository.sharedTripPlaceDetails(
+                message.connectionId, message.sequence) : null;
+              final save = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(
+                  builder: (routeContext) => SharedTripScreen(
                     trip: trip,
                     sharedBy: m.mine ? null : widget.traveler.name,
+                    placeDetails: details,
+                    onSave: m.mine || _savingSharedTrip || _savedSharedMessages.contains(m.messageId)
+                        ? null : () => Navigator.of(routeContext).pop(true),
                   ),
                 ),
               );
+              if (save == true && mounted) await _saveSharedTrip(message);
             },
-            child: const Text('View Plan'),
+            child: const AppText('View Plan'),
           ),
         ],
       );
@@ -1906,7 +1871,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               onPressed: sending
                   ? null
                   : () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               key: const Key('chat_file_send'),
@@ -1972,7 +1937,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
+            child: const AppText('Close'),
           ),
         ],
       ),
@@ -2010,6 +1975,42 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
+  bool _savingSharedTrip = false;
+  final _savedSharedMessages = <String>{};
+
+  Future<void> _saveSharedTrip(ChatMessage message) async {
+    final live = _live;
+    final trip = message.tripShare;
+    if (live == null || trip == null || message.senderId == live.myUserId || _savingSharedTrip || !mounted ||
+        _savedSharedMessages.contains(message.messageId)) return;
+    setState(() => _savingSharedTrip = true);
+    try {
+      final slNow = DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+      final today = DateTime(slNow.year, slNow.month, slNow.day);
+      final original = DateTime.tryParse(trip.startDate);
+      final initial = original == null || original.isBefore(today) ? today : original;
+      final last = initial.add(const Duration(days: 366));
+      final date = await showDatePicker(context: context, initialDate: initial,
+        firstDate: today, lastDate: last, helpText: 'Choose your trip start date');
+      if (!mounted || date == null) return;
+      final dateText = '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Save to My Trips?'),
+        content: Text('Create your own copy of ${trip.title}, starting $dateText. All shared stops and visit times will be copied. The route starts and ends at a public location in the district. Review your route and timings before travelling. The sender’s trip stays unchanged.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save trip'))]));
+      if (!mounted || confirm != true || _live != live || _connectionId != message.connectionId) return;
+      await live.repository.saveSharedTrip(message.connectionId, message.sequence, dateText);
+      if (!mounted) return;
+      setState(() => _savedSharedMessages.add(message.messageId));
+      _showChatFeedback('Trip saved! Open Trip Planning > My Trips to view, edit or start your copy.');
+    } on Object catch (error) {
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+    } finally {
+      if (mounted) setState(() => _savingSharedTrip = false);
+    }
+  }
+
   /// Share Trip Plan: My Trips -> choose a saved trip -> preview -> send.
   /// The server builds the snapshot from the traveler's own trip, so only the
   /// id travels; a retry reuses the same message id (no duplicate card).
@@ -2030,10 +2031,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     try {
       trips = (await load())
           .where(
-            (t) =>
-                t.status == 'Saved' ||
-                t.status == 'Active' ||
-                t.status == 'Completed',
+            (t) => SharedTrip.canShare(t.status),
           )
           .toList();
     } on Object catch (error) {
@@ -2062,7 +2060,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
+                child: AppText(
                   'My Trips',
                   style: TextStyle(
                     fontSize: 22,
@@ -2107,7 +2105,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         builder: (context, setLocal) => AlertDialog(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          title: const Text('Share this trip plan?'),
+          title: const AppText('Share this trip plan?'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2148,7 +2146,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               onPressed: sending
                   ? null
                   : () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               key: const Key('chat_trip_send'),
@@ -2221,7 +2219,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         builder: (context, setLocal) => AlertDialog(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          title: const Text('Share your location'),
+          title: const AppText('Share your location'),
           content: SizedBox(
             width: 300,
             child: Column(
@@ -2232,7 +2230,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   child: _PinMap(lat: lat, lng: lng),
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                const AppText(
                   'This sends a pin of where you are now. It will not follow you.',
                   style: TextStyle(fontSize: 13, color: Color(0xFF53645A)),
                 ),
@@ -2254,7 +2252,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               onPressed: sending
                   ? null
                   : () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               key: const Key('chat_location_send'),
@@ -2322,7 +2320,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         builder: (context, setLocal) => AlertDialog(
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
-          title: const Text('Share a contact'),
+          title: const AppText('Share a contact'),
           content: SizedBox(
             width: 300,
             child: Form(
@@ -2336,7 +2334,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     enabled: !sending,
                     maxLength: 100,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: const InputDecoration(label: AppText('Name')),
                     validator: (v) => (v ?? '').trim().isEmpty
                         ? 'Enter the contact name.'
                         : null,
@@ -2348,7 +2346,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     maxLength: 32,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
-                      labelText: 'Phone number',
+                      label: AppText('Phone number'),
                       hintText: '+94 77 123 4567',
                     ),
                     validator: (v) {
@@ -2379,7 +2377,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               onPressed: sending
                   ? null
                   : () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               key: const Key('chat_contact_send'),
@@ -2503,7 +2501,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
           ],
         );

@@ -8,8 +8,6 @@ import '../domain/connect_models.dart';
 import '../domain/near_me_live_traveler.dart';
 import '../domain/trip_match_models.dart';
 import '../domain/near_me_models.dart';
-import '../../trip_planning/domain/trip_models.dart';
-import '../../trip_planning/infrastructure/trip_planning_api_repository.dart';
 
 /// Connect Me over the shared protected [ApiClient].
 final class ConnectMeApiRepository {
@@ -366,64 +364,6 @@ final class ConnectMeApiRepository {
     return Json.listOf(json['messages'], _message);
   }
 
-  static ChatFile _file(Map<String, Object?> json) => ChatFile(
-    id: Json.string(json, 'attachmentId'),
-    name: Json.string(json, 'originalName'),
-    mimeType: Json.string(json, 'mimeType'),
-  );
-
-  static const fileTypes = <String, String>{
-    'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png',
-    'webp': 'image/webp', 'pdf': 'application/pdf',
-  };
-
-  Future<ChatFile> uploadFile(String connectionId, String name, Uint8List data) async {
-    final extension = name.split('.').last.toLowerCase();
-    final mime = fileTypes[extension];
-    final pdf = mime == 'application/pdf';
-    if (mime == null || data.isEmpty || data.length > (pdf ? 10 : 5) * 1024 * 1024 ||
-        !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(connectionId)) {
-      throw const ApiFailure(ApiErrorKind.invalidRequest);
-    }
-    final leaf = name.split(RegExp(r'[/\\]')).last;
-    final clean = leaf.replaceAll(RegExp(r'[^a-zA-Z0-9_. -]'), '_');
-    final filename = clean.length > 180 || clean.startsWith('.') ? 'attachment.$extension' : clean;
-    final boundary = 'SoloMate-${newUuid()}';
-    final kind = pdf ? 'Pdf' : 'Image';
-    final bytes = BytesBuilder(copy: false)
-      ..add(utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="ConnectionId"\r\n\r\n$connectionId\r\n'
-        '--$boundary\r\nContent-Disposition: form-data; name="Kind"\r\n\r\n$kind\r\n'
-        '--$boundary\r\nContent-Disposition: form-data; name="File"; filename="$filename"\r\n'
-        'Content-Type: $mime\r\n\r\n'))
-      ..add(data)
-      ..add(utf8.encode('\r\n--$boundary--\r\n'));
-    final response = await _api.chatAttachmentRequest(method: ApiMethod.post,
-      multipartBytes: bytes.takeBytes(), boundary: boundary);
-    return _file(Json.map(jsonDecode(response.body)));
-  }
-
-  Future<ChatMessage> sendFile(String connectionId, ChatFile file, String clientMessageId) async {
-    return _message(Json.map(await _api.request(ApiMethod.post,
-      [..._base, 'chat', 'messages'], body: {
-        'connectionId': connectionId,
-        'clientMessageId': clientMessageId,
-        'kind': file.mimeType == 'application/pdf' ? 'Pdf' : 'Image',
-        'attachmentIds': [file.id],
-      })));
-  }
-
-  Future<Uint8List> downloadFile(ChatFile file) async {
-    final response = await _api.chatAttachmentRequest(method: ApiMethod.get,
-      attachmentId: file.id);
-    final bytes = response.bodyBytes;
-    final mime = response.contentType?.split(';').first.trim().toLowerCase();
-    if (bytes == null || bytes.isEmpty || mime != file.mimeType ||
-        !fileTypes.containsValue(mime)) {
-      throw const ApiFailure(ApiErrorKind.invalidResponse);
-    }
-    return bytes;
-  }
-
   Future<ChatMessage> sendText({
     required String connectionId,
     required String text,
@@ -455,6 +395,10 @@ final class ConnectMeApiRepository {
     String? label,
     String? clientMessageId,
   }) async {
+    if (!latitude.isFinite || !longitude.isFinite ||
+        latitude.abs() > 90 || longitude.abs() > 180) {
+      throw ArgumentError('Invalid location coordinates');
+    }
     return _message(
       Json.map(
         await _api.request(
@@ -569,6 +513,10 @@ final class ConnectMeApiRepository {
     required String phoneNumber,
     String? clientMessageId,
   }) async {
+    if (displayName.trim().isEmpty || displayName.trim().length > 100 ||
+        phoneNumber.trim().isEmpty || phoneNumber.trim().length > 40) {
+      throw ArgumentError('Invalid contact details');
+    }
     return _message(
       Json.map(
         await _api.request(
@@ -587,6 +535,26 @@ final class ConnectMeApiRepository {
         ),
       ),
     );
+  }
+
+  Future<Map<String, SharedTripPlaceDetail>> sharedTripPlaceDetails(
+    String connectionId, int sequence,
+  ) async {
+    final json = Json.map(await _api.request(ApiMethod.get,
+      [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence']));
+    return {for (final place in Json.listOf(json['places'], (p) => p))
+      Json.string(place, 'attractionId'): SharedTripPlaceDetail(
+        name: Json.text(place, 'name'),
+        attributions: place['attributions'] is List
+            ? Json.listOf(place['attributions'], (p) => p) : const [],
+      )};
+  }
+
+  Future<String> saveSharedTrip(String connectionId, int sequence, String startDate) async {
+    final json = Json.map(await _api.request(ApiMethod.post,
+      [..._base, 'chat', 'connections', connectionId, 'shared-trip', '$sequence', 'save'],
+      body: {'startDate': startDate}));
+    return Json.string(json, 'tripId');
   }
 
   Future<ChatMessage> edit(ChatMessage message, String content) async {
@@ -680,19 +648,12 @@ final class ConnectMeApiRepository {
     senderId: Json.string(json, 'senderId'),
     sequence: Json.integer(json, 'sequence'),
     kind: Json.text(json, 'kind'),
-    sharedTrip: Json.text(json, 'kind') == 'TripShare' && !Json.boolean(json, 'isDeleted')
-        ? _tripShare(json['tripShare']) : null,
-    contact: Json.text(json, 'kind') == 'Contact'
-        ? _contact(json['contact']) : null,
-    location: Json.text(json, 'kind') == 'Location'
-        ? _location(json['location']) : null,
     text: Json.stringOrNull(json, 'text'),
     replyToMessageId: Json.stringOrNull(json, 'replyToMessageId'),
     sentAt: Json.date(json, 'sentAt') ?? DateTime.now(),
     deliveredAt: Json.date(json, 'deliveredAt'),
     readAt: Json.date(json, 'readAt'),
     editedAt: Json.date(json, 'editedAt'),
-    files: json['attachments'] == null ? const [] : Json.listOf(json['attachments'], _file),
     isDeleted: Json.boolean(json, 'isDeleted'),
     isForwarded: Json.boolean(json, 'isForwarded'),
     version: Json.text(json, 'version'),
@@ -701,7 +662,7 @@ final class ConnectMeApiRepository {
     locationLabel: _locationText(json, 'label'),
     contactName: _contactText(json, 'displayName'),
     contactPhone: _contactText(json, 'phoneNumber'),
-    tripShare: _tripShare(json['tripShare']),
+    tripShare: Json.boolean(json, 'isDeleted') ? null : _tripShare(json['tripShare']),
     attachments: json['attachments'] is List
         ? Json.listOf(json['attachments'], _attachment)
         : const [],
@@ -724,6 +685,7 @@ final class ConnectMeApiRepository {
           places: Json.listOf(day['places'], (place) {
             return SharedTripPlace(
               name: Json.text(place, 'name'),
+              attractionId: Json.stringOrNull(place, 'attractionId'),
               visitMinutes: Json.integer(place, 'visitMinutes'),
               arrival: Json.date(place, 'plannedArrivalUtc'),
             );

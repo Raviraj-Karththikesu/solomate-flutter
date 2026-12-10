@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../domain/connect_models.dart';
@@ -53,8 +54,8 @@ final class ConnectMeMessagesPage extends StatelessWidget {
     final live = ConnectMeScope.maybeOf(context);
     if (live == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Messages')),
-        body: const Center(child: Text('Messaging service is unavailable.')),
+        appBar: AppBar(title: const AppText('Messages')),
+        body: const Center(child: AppText('Messaging service is unavailable.')),
       );
     }
 
@@ -288,11 +289,11 @@ Future<bool> _confirm(BuildContext context, String title, String body) async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
+          child: const AppText('Cancel'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Confirm'),
+          child: const AppText('Confirm'),
         ),
       ],
     ),
@@ -345,7 +346,7 @@ final class ConnectMeArchivedPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: _cream,
       appBar: AppBar(
-        title: const Text('Archived chats'),
+        title: const AppText('Archived chats'),
         backgroundColor: _cream,
         foregroundColor: _forest,
       ),
@@ -426,7 +427,7 @@ final class ConnectMeBlockedPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: _cream,
       appBar: AppBar(
-        title: const Text('Blocked travelers'),
+        title: const AppText('Blocked travelers'),
         backgroundColor: _cream,
         foregroundColor: _forest,
       ),
@@ -471,7 +472,7 @@ final class ConnectMeBlockedPage extends StatelessWidget {
                             if (context.mounted) _fail(context, error);
                           }
                         },
-                        child: const Text('Unblock'),
+                        child: const AppText('Unblock'),
                       ),
                     );
                   },

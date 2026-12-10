@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../shared/widgets/api_image.dart';
@@ -234,7 +235,7 @@ class TravelerCard extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                AppText(
                   'View',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),

@@ -1,4 +1,5 @@
 import 'traveler_details_screen.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'dart:ui';
 
@@ -413,7 +414,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                           ),
                           child: Column(
                             children: [
-                              const Text(
+                              const AppText(
                                 'Request Confirmed!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
@@ -573,7 +574,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                     color: Colors.white,
                                     size: 27,
                                   ),
-                                  label: const Text('Start Chat'),
+                                  label: const AppText('Start Chat'),
                                   style: FilledButton.styleFrom(
                                     backgroundColor: Colors.transparent,
                                     foregroundColor: Colors.white,
@@ -606,7 +607,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                     Icons.people_outline_rounded,
                                     size: 24,
                                   ),
-                                  label: const Text('View Connection'),
+                                  label: const AppText('View Connection'),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: forest,
                                     backgroundColor: cream,
@@ -630,7 +631,7 @@ class RequestConfirmedScreen extends StatelessWidget {
                                   Icons.arrow_back_rounded,
                                   size: 19,
                                 ),
-                                label: const Text('Back to Connect Me'),
+                                label: const AppText('Back to Connect Me'),
                                 style: TextButton.styleFrom(
                                   foregroundColor: forest,
                                   minimumSize: const Size(0, 44),

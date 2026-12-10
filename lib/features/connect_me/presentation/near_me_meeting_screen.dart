@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:google_navigation_flutter/google_navigation_flutter.dart' as nav;
@@ -119,21 +120,21 @@ class _NearMeMeetingsScreenState extends State<NearMeMeetingsScreen> {
     setState(()=>busy=true);
     try {
       final proceed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-        title: const Text('Share your current meeting point?'),
+        title: const AppText('Share your current meeting point?'),
         content: Text('$name will receive your current GPS point for 15 minutes. Only share a safe place where you are comfortable meeting. This is a fixed point, not continuous tracking. You can cancel the meeting at any time.'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Get my location'))]));
+        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const AppText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const AppText('Get my location'))]));
       if(proceed!=true||!mounted)return;
       final fix=await _currentFix();
       if(!mounted)return;
       if(fix.accuracy>250){_notice('Location is too inaccurate. Move outdoors or use a device with better GPS.');return;}
       bool allowRouting=false;
       final confirmed=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,setDialog)=>AlertDialog(
-        title:const Text('Confirm meeting point'),
+        title:const AppText('Confirm meeting point'),
         content:Column(mainAxisSize:MainAxisSize.min,children:[
           Text('Share your GPS point with $name? Reported accuracy: ±${fix.accuracy.round()} m.'),
           if(fix.accuracy>50) const Padding(padding:EdgeInsets.only(top:8),child:Text('This location may be inaccurate. Confirm only if you are comfortable meeting here.')),
-          CheckboxListTile(contentPadding:EdgeInsets.zero,value:allowRouting,onChanged:(v)=>setDialog(()=>allowRouting=v==true),title:const Text('Allow in-app road directions'),subtitle:const Text('SoloMate will share your fixed point with Google Routes or Google Navigation SDK for in-app road guidance. Your changing location is not shared through this meeting.')),
-        ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Accept & share'))])));
+          CheckboxListTile(contentPadding:EdgeInsets.zero,value:allowRouting,onChanged:(v)=>setDialog(()=>allowRouting=v==true),title:const AppText('Allow in-app road directions'),subtitle:const Text('SoloMate will share your fixed point with Google Routes or Google Navigation SDK for in-app road guidance. Your changing location is not shared through this meeting.')),
+        ]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const AppText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const AppText('Accept & share'))])));
       if(confirmed!=true||!mounted)return;
       final lifecycle=WidgetsBinding.instance.lifecycleState;
       if(lifecycle!=null&&lifecycle!=AppLifecycleState.resumed)return;
@@ -144,17 +145,17 @@ class _NearMeMeetingsScreenState extends State<NearMeMeetingsScreen> {
     finally { if(mounted) setState(()=>busy=false); await refresh(); }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Meet & Navigate'), actions:[IconButton(onPressed:busy?null:()=>unawaited(refresh()),icon:const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const AppText('Meet & Navigate'), actions:[IconButton(onPressed:busy?null:()=>unawaited(refresh()),icon:const Icon(Icons.refresh))]),
     body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
       const Text('Meet at a traveler’s voluntarily shared current location. No place selection. Requests expire after 5 minutes; shared points after 15 minutes.'),
       const SizedBox(height:12),
       if (widget.focusTravelerId != null && items.any((m) => _focused(m) && m['senderId'] == widget.myUserId && m['status'] == 'Pending'))
         const Card(child: Padding(padding: EdgeInsets.all(16), child: Row(children: [
-          Icon(Icons.hourglass_top), SizedBox(width:12), Expanded(child: Text('Request sent. Waiting for the traveler to accept. Navigation opens automatically after acceptance.')),
+          Icon(Icons.hourglass_top), SizedBox(width:12), Expanded(child: AppText('Request sent. Waiting for the traveler to accept. Navigation opens automatically after acceptance.')),
         ]))),
       if(loading||busy) const LinearProgressIndicator(),
       if(error!=null) Text(error!),
-      if(!loading&&items.isEmpty&&error==null) const Padding(padding:EdgeInsets.all(16),child:Text('No meeting requests. Invite a traveler from Near Me.')),
+      if(!loading&&items.isEmpty&&error==null) const Padding(padding:EdgeInsets.all(16),child:AppText('No meeting requests. Invite a traveler from Near Me.')),
       for(final m in items) _card(m),
     ])));
   Widget _card(Map<String,dynamic> m) {
@@ -176,13 +177,13 @@ class _NearMeMeetingsScreenState extends State<NearMeMeetingsScreen> {
         const SizedBox(height:8),
         if(!incoming) FilledButton.icon(onPressed:busy||!_navigable(m)?null:() async {
           await _openRoute(m);
-        },icon:const Icon(Icons.navigation),label:const Text('Navigate to traveler')),
+        },icon:const Icon(Icons.navigation),label:const AppText('Navigate to traveler')),
       ],
       Wrap(spacing:8,children:[
-        if(status=='Pending'&&incoming) FilledButton(onPressed:busy?null:()=>unawaited(accept(id,name)),child:const Text('Accept & share location')),
-        if(status=='Pending'&&incoming) OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'decline')),child:const Text('Decline')),
-        if(status=='Pending'||status=='Accepted') OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'cancel')),child:const Text('Cancel meeting')),
-        if(status=='Accepted'&&!ownArrived) OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'arrive')),child:const Text('I have arrived')),
+        if(status=='Pending'&&incoming) FilledButton(onPressed:busy?null:()=>unawaited(accept(id,name)),child:const AppText('Accept & share location')),
+        if(status=='Pending'&&incoming) OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'decline')),child:const AppText('Decline')),
+        if(status=='Pending'||status=='Accepted') OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'cancel')),child:const AppText('Cancel meeting')),
+        if(status=='Accepted'&&!ownArrived) OutlinedButton(onPressed:busy?null:()=>unawaited(change(id,'arrive')),child:const AppText('I have arrived')),
       ]),
     ])));
   }
@@ -416,7 +417,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
       setState(()=>routeError='Wait 20 seconds between route requests.');return;
     }
     if(!consent){
-      final agreed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Calculate road directions?'),content:const Text('SoloMate will send your current GPS point and the traveler’s approved fixed meeting point to Google Routes. Directions may be inaccurate. Use safe roads and obey local rules.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Calculate route'))]));
+      final agreed=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const AppText('Calculate road directions?'),content:const Text('SoloMate will send your current GPS point and the traveler’s approved fixed meeting point to Google Routes. Directions may be inaccurate. Use safe roads and obey local rules.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const AppText('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const AppText('Calculate route'))]));
       if(!mounted||agreed!=true||!_canRoute)return;
       consent=true;
     }
@@ -439,7 +440,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
   }
   Future<void> markArrived() async {
     if(!_valid||arrived)return;
-    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Confirm arrival'),content:const Text('Have you reached the agreed meeting point? This shares your arrival status with the traveler.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Not yet')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('I have arrived'))]));
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const AppText('Confirm arrival'),content:const AppText('Have you reached the agreed meeting point? This shares your arrival status with the traveler.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const AppText('Not yet')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const AppText('I have arrived'))]));
     if(!mounted||yes!=true||!_valid)return;
     try{await widget.repository.changeMeeting(widget.id,'arrive');if(mounted&&_valid)setState((){arrived=true;guidance=false;followCamera=false;});}
     catch(_){if(mounted)setState(()=>routeError='Could not confirm arrival. Check the meeting status.');}
@@ -464,7 +465,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
     final lowAccuracy = d != null && (d.accuracy > 50 || (p != null && p.accuracy > 50));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Meet & Navigate'),
+        title: const AppText('Meet & Navigate'),
         actions: [IconButton(tooltip: 'Check meeting', onPressed: () => unawaited(check()), icon: const Icon(Icons.refresh))],
       ),
       body: SafeArea(child: !active || d == null
@@ -472,7 +473,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
               Icon(Icons.location_off_outlined, size: 42, color: colors.primary),
               const SizedBox(height: 12),
               Text(message ?? 'Checking meeting permission…', textAlign: TextAlign.center),
-              TextButton.icon(onPressed: () => unawaited(check()), icon: const Icon(Icons.refresh), label: const Text('Check again')),
+              TextButton.icon(onPressed: () => unawaited(check()), icon: const Icon(Icons.refresh), label: const AppText('Check again')),
             ])))
           : LayoutBuilder(builder: (context, constraints) {
             final wide = constraints.maxWidth >= 900;
@@ -518,7 +519,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
                     const SizedBox(width: 10),
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(widget.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                      const Text('Confirmed fixed meeting point'),
+                      const AppText('Confirmed fixed meeting point'),
                     ])),
                   ]),
                   const SizedBox(height: 10),
@@ -534,7 +535,7 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
                     ]))
                   else if (distance != null) Text('About ${_distanceText(distance)} away · straight-line estimate', style: theme.textTheme.titleMedium),
                   if (starting || requesting) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
-                  if (!following && !starting) OutlinedButton(onPressed: () => unawaited(start()), child: const Text('Retry GPS')),
+                  if (!following && !starting) OutlinedButton(onPressed: () => unawaited(start()), child: const AppText('Retry GPS')),
                   if (!d.routingAllowed) const Text('The traveler has not permitted in-app routing. Cancel and request a new meeting with permission.'),
                   if (d.routingAllowed && !arrived) ...[
                     const SizedBox(height: 8),
@@ -551,23 +552,23 @@ class _DirectRouteScreenState extends State<_DirectRouteScreen> with WidgetsBind
                     if (offRoute) const Text('You may be off the current step. Stop safely and recalculate.'),
                     if (guidance && gpsUncertain) const Text('GPS is not accurate or fresh enough to advance steps automatically.'),
                   ],
-                  if (lowAccuracy) Text('GPS accuracy is low. Confirm the location before traveling.', style: TextStyle(color: colors.error)),
+                  if (lowAccuracy) AppText('GPS accuracy is low. Confirm the location before traveling.', style: TextStyle(color: colors.error)),
                   Text('Meeting GPS ±${d.accuracy.round()} m${p == null ? '' : ' · Your GPS ±${p.accuracy.round()} m'}', style: theme.textTheme.bodySmall),
                   if (message != null) Text(message!),
                   if (routeError != null) Text(routeError!, style: TextStyle(color: colors.error)),
                   Wrap(spacing: 8, runSpacing: 4, children: [
-                    OutlinedButton.icon(onPressed: () { setState(() => followCamera = false); unawaited(fit()); }, icon: const Icon(Icons.center_focus_strong), label: const Text('Overview')),
-                    OutlinedButton.icon(onPressed: p == null ? null : () { setState(() => followCamera = true); unawaited(_center()); }, icon: const Icon(Icons.my_location), label: const Text('Follow me')),
-                    if (r != null && d.routingAllowed && !arrived) OutlinedButton.icon(onPressed: requesting || !following ? null : () => unawaited(requestRoute()), icon: const Icon(Icons.refresh), label: const Text('Recalculate')),
-                    if (guidance && r != null && stepIndex < r.steps.length - 1) OutlinedButton(onPressed: () => setState(() { stepIndex++; stepRemaining = null; nearEndFixes = 0; offRoute = false; offRouteFixes = 0; }), child: const Text('Next step (when safe)')),
+                    OutlinedButton.icon(onPressed: () { setState(() => followCamera = false); unawaited(fit()); }, icon: const Icon(Icons.center_focus_strong), label: const AppText('Overview')),
+                    OutlinedButton.icon(onPressed: p == null ? null : () { setState(() => followCamera = true); unawaited(_center()); }, icon: const Icon(Icons.my_location), label: const AppText('Follow me')),
+                    if (r != null && d.routingAllowed && !arrived) OutlinedButton.icon(onPressed: requesting || !following ? null : () => unawaited(requestRoute()), icon: const Icon(Icons.refresh), label: const AppText('Recalculate')),
+                    if (guidance && r != null && stepIndex < r.steps.length - 1) OutlinedButton(onPressed: () => setState(() { stepIndex++; stepRemaining = null; nearEndFixes = 0; offRoute = false; offRouteFixes = 0; }), child: const AppText('Next step (when safe)')),
                   ]),
                   if (r != null) ExpansionTile(tilePadding: EdgeInsets.zero, title: Text('All directions (${r.steps.length})'), children: [for (var i = 0; i < r.steps.length; i++) ListTile(leading: Icon(r.steps[i].icon), title: Text(r.steps[i].instruction), subtitle: Text(_distanceText(r.steps[i].meters)), selected: i == stepIndex)]),
                 ])),
                 if (!compact) const Divider(height: 1),
                 Padding(padding: const EdgeInsets.fromLTRB(16,6,16,8), child: Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
                   if (d.routingAllowed && !arrived && (r == null || offRoute)) FilledButton.icon(onPressed: requesting || !following ? null : () => unawaited(requestRoute()), icon: const Icon(Icons.route), label: Text(requesting ? 'Loading…' : offRoute ? 'Recalculate' : 'Get road route')),
-                  if (d.routingAllowed && !arrived && r != null && travelMode == 'WALK' && !guidance && !offRoute) FilledButton.icon(onPressed: following && p != null ? () { setState(() { guidance = true; followCamera = true; _progress(p); }); unawaited(_center()); } : null, icon: const Icon(Icons.navigation), label: const Text('Start navigation')),
-                  if (guidance) OutlinedButton(onPressed: () => setState(() { guidance = false; followCamera = false; stepRemaining = null; }), child: const Text('Stop guidance')),
+                  if (d.routingAllowed && !arrived && r != null && travelMode == 'WALK' && !guidance && !offRoute) FilledButton.icon(onPressed: following && p != null ? () { setState(() { guidance = true; followCamera = true; _progress(p); }); unawaited(_center()); } : null, icon: const Icon(Icons.navigation), label: const AppText('Start navigation')),
+                  if (guidance) OutlinedButton(onPressed: () => setState(() { guidance = false; followCamera = false; stepRemaining = null; }), child: const AppText('Stop guidance')),
                   OutlinedButton.icon(onPressed: arrived ? null : () => unawaited(markArrived()), icon: const Icon(Icons.check_circle_outline), label: Text(arrived ? 'Arrival shared' : 'I have arrived')),
                 ])),
               ]),
@@ -993,9 +994,9 @@ class _NativeMeetingNavigationScreenState extends State<_NativeMeetingNavigation
   Future<void> _arrive() async {
     if (!_valid || !_running || _busy) return;
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      title: const Text('Confirm arrival'), content: const Text('Have you reached the agreed meeting point?'),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not yet')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I have arrived'))]));
+      title: const AppText('Confirm arrival'), content: const AppText('Have you reached the agreed meeting point?'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const AppText('Not yet')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const AppText('I have arrived'))]));
     if (yes != true || !_valid) return;
     setState(() => _busy = true);
     try {
@@ -1009,7 +1010,7 @@ class _NativeMeetingNavigationScreenState extends State<_NativeMeetingNavigation
   Widget build(BuildContext context) {
     final mode = _mode == nav.NavigationTravelMode.walking ? 'Walking' : _mode == nav.NavigationTravelMode.driving ? 'Driving' : 'Cycling';
     return Scaffold(
-      appBar: AppBar(backgroundColor: const Color(0xff00695c), foregroundColor: Colors.white, title: const Text('SoloMate | Live Navigation')),
+      appBar: AppBar(backgroundColor: const Color(0xff00695c), foregroundColor: Colors.white, title: const AppText('SoloMate | Live Navigation')),
       body: SafeArea(child: Column(children: [
         ListTile(leading: const Icon(Icons.navigation, color: Color(0xff00695c)),
           title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -1020,12 +1021,12 @@ class _NativeMeetingNavigationScreenState extends State<_NativeMeetingNavigation
           if (!_running) const LinearProgressIndicator(),
           if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
           Padding(padding: const EdgeInsets.all(12), child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            FilledButton(onPressed: () async { await _stop('Navigation stopped.'); if (context.mounted) Navigator.of(context).pop(); }, child: const Text('Stop navigation')),
-            OutlinedButton(onPressed: _running && !_busy ? () => unawaited(_arrive()) : null, child: const Text('I have arrived')),
+            FilledButton(onPressed: () async { await _stop('Navigation stopped.'); if (context.mounted) Navigator.of(context).pop(); }, child: const AppText('Stop navigation')),
+            OutlinedButton(onPressed: _running && !_busy ? () => unawaited(_arrive()) : null, child: const AppText('I have arrived')),
           ])),
         ] else Expanded(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_error != null) Text(_error!, textAlign: TextAlign.center),
-          if (_closed) FilledButton(onPressed: () async { await _shutdown; if (context.mounted) Navigator.of(context).pop(); }, child: const Text('Back to meetings'))
+          if (_closed) FilledButton(onPressed: () async { await _shutdown; if (context.mounted) Navigator.of(context).pop(); }, child: const AppText('Back to meetings'))
           else if (_point == null || _busy) const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())
           else ...[
             const Text('Start live navigation to the fixed point shared by this traveler. Google Navigation will process your current location and that point to provide road guidance. Follow local rules and confirm the meeting point if GPS is inaccurate.'),
@@ -1034,13 +1035,13 @@ class _NativeMeetingNavigationScreenState extends State<_NativeMeetingNavigation
             if (_point!.accuracy > 50) const Text('Low destination accuracy: confirm where to meet before traveling.'),
             const SizedBox(height: 12),
             DropdownButton<nav.NavigationTravelMode>(value: _mode, items: const [
-              DropdownMenuItem(value: nav.NavigationTravelMode.walking, child: Text('Walking')),
-              DropdownMenuItem(value: nav.NavigationTravelMode.driving, child: Text('Driving')),
-              DropdownMenuItem(value: nav.NavigationTravelMode.cycling, child: Text('Cycling')),
+              DropdownMenuItem(value: nav.NavigationTravelMode.walking, child: AppText('Walking')),
+              DropdownMenuItem(value: nav.NavigationTravelMode.driving, child: AppText('Driving')),
+              DropdownMenuItem(value: nav.NavigationTravelMode.cycling, child: AppText('Cycling')),
             ], onChanged: (value) { if (value != null) setState(() => _mode = value); }),
             if (_mode != nav.NavigationTravelMode.driving) const Text('Walking and cycling guidance may not include all safe paths.'),
             const SizedBox(height: 12),
-            FilledButton.icon(onPressed: _valid ? () => unawaited(_start()) : null, icon: const Icon(Icons.navigation), label: const Text('Agree & start navigation')),
+            FilledButton.icon(onPressed: _valid ? () => unawaited(_start()) : null, icon: const Icon(Icons.navigation), label: const AppText('Agree & start navigation')),
           ],
         ])))),
       ])),

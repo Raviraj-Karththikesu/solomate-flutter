@@ -413,14 +413,6 @@ final class HelpMeApiRepository {
     });
   }
 
-  Future<Map<String, Object?>> destination(String assignmentId) async => Json.map(
-    await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId, 'destination']),
-  );
-
-  Future<HelpAssignment> assignment(String assignmentId) async => _assignment(Json.map(
-    await _api.request(ApiMethod.get, ['v1', 'assignments', assignmentId]),
-  ));
-
   // ---- Emergency ------------------------------------------------------------
 
   /// Verified emergency numbers. The server answers 503 until an official,

@@ -1,0 +1,5 @@
+Screen 08 — Trip Plan Details
+Requires Screen 02, Screens 03/04, itinerary 06 and map 07 updates. Extract into solomate-flutter root after stopping Flutter. Changes only three Dart files.
+Both wizard final review and saved trip detail use the same reference-style view. Itinerary and Summary tabs, calendar-day selection, saved/proposed arrival times (Sri Lanka time), actual driving legs if available, visit duration fallback, full details, save, share by clipboard, start after saving or start a saved trip. Saved trips can refresh road estimates in Summary; active trips have directions there. No extra automatic Google route requests.
+Google-only trips remain preview-only; no DB or policy changes. Existing scenic and local photos reused; saved catalogue photos only where available. No notification bell integration.
+Validation: source comparison, referenced public model/method inspection, lexical bracket checks and ZIP CRC only. Dart/Flutter not installed here, so run dart format, flutter analyze and flutter test locally.

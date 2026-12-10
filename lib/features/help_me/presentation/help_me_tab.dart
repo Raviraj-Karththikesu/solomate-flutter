@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -14,9 +15,8 @@ import '../domain/help_location.dart';
 import '../domain/help_models.dart';
 import '../infrastructure/help_me_api_repository.dart';
 import 'help_me_widgets.dart';
-import 'views/help_me_request_flow.dart';
-import 'views/helper_navigation_screen.dart';
-import 'widgets/help_tracking.dart';
+import 'widgets/help_live_session.dart';
+import 'widgets/help_tracking.dart' show helperNavigationActive;
 import 'widgets/help_location_picker.dart';
 import '../infrastructure/device_location.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
@@ -116,14 +116,14 @@ Future<void> _showEmergency(
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Emergency'),
+      title: const AppText('Emergency'),
       content: Text(
         'HelpMe is for non-emergency help from other travelers. It does not contact emergency services.\n\n$message',
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Close'),
+          child: const AppText('Close'),
         ),
       ],
     ),
@@ -218,7 +218,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
                   final categories = _categories.data;
                   if (categories == null || categories.categories.isEmpty || categories.urgencies.isEmpty) {
                     if (!_categories.isLoading) {
-                      return OutlinedButton.icon(onPressed: _categories.load, icon: const Icon(Icons.refresh), label: const Text('Retry help categories'));
+                      return OutlinedButton.icon(onPressed: _categories.load, icon: const Icon(Icons.refresh), label: const AppText('Retry help categories'));
                     }
                     return const Padding(padding: EdgeInsets.all(SoloSpacing.lg), child: Center(child: CircularProgressIndicator()));
                   }
@@ -228,7 +228,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
               if (past.isNotEmpty) ...[
                 const SizedBox(height: SoloSpacing.md),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.history), label: const Text('My help history'),
+                  icon: const Icon(Icons.history), label: const AppText('My help history'),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => _RequestHistory(requests: past, repository: widget.repository))),
                 ),
@@ -252,7 +252,7 @@ final class _NeedHelpViewState extends State<_NeedHelpView>
         Icon(Icons.info_outline, size: 18, color: SoloPalette.information),
         SizedBox(width: SoloSpacing.sm),
         Expanded(
-          child: Text(
+          child: AppText(
             'HelpMe connects you with nearby travelers for non-emergency help. A reply is not guaranteed. In danger, call local emergency services.',
             style: TextStyle(color: SoloPalette.information, fontSize: 12),
           ),
@@ -323,19 +323,19 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     });
 
     try {
-      final created = await widget.repository.create(
+      await widget.repository.create(
         categoryCode: _category,
         urgency: _urgency,
         details: text,
         location: _location!,
         shareLocation: _consent,
       );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: AppText('Help request sent.')),
+      );
       _details.clear();
       await widget.onCreated();
-      if (mounted) {
-        await openHelpRequestFlow(context, widget.repository, created);
-        await widget.onCreated();
-      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = _explain(error));
     }
@@ -348,21 +348,21 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('How can we help?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        AppText('How can we help?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        const Text('Choose a category and describe the assistance you need.'),
+        const AppText('Choose a category and describe the assistance you need.'),
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final code in widget.categories.categories)
-            ChoiceChip(label: Text(categoryLabel(code)), selected: _category == code,
+            ChoiceChip(label: AppText(categoryLabel(code)), selected: _category == code,
               avatar: Icon(_helpCategoryIcon(code), size: 18),
               onSelected: _busy ? null : (selected) { if (selected) setState(() => _category = code); }),
         ]),
         const SizedBox(height: 12),
-        Text('Urgency', style: Theme.of(context).textTheme.titleSmall),
+        AppText('Urgency', style: Theme.of(context).textTheme.titleSmall),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final code in widget.categories.urgencies)
-            ChoiceChip(label: Text(categoryLabel(code)), selected: _urgency == code,
+            ChoiceChip(label: AppText(categoryLabel(code)), selected: _urgency == code,
               onSelected: _busy ? null : (selected) { if (selected) setState(() => _urgency = code); }),
         ]),
         const SizedBox(height: 12),
@@ -372,7 +372,7 @@ final class _CreateRequestFormState extends State<_CreateRequestForm> {
           maxLines: 3,
           maxLength: 500,
           decoration: const InputDecoration(
-            labelText: 'Describe what you need',
+            label: AppText('Describe what you need'),
             hintText:
                 'I am lost near the fort and need directions to the station.',
           ),
@@ -444,11 +444,11 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Not now'),
+            child: const AppText('Not now'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Confirm'),
+            child: const AppText('Confirm'),
           ),
         ],
       ),
@@ -459,6 +459,10 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
 
     try {
       await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: AppText('Assistance completed.')),
+      );
       await widget.onChanged();
     } on Object catch (error) {
       if (mounted) {
@@ -478,6 +482,10 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
 
     try {
       await widget.repository.cancel(widget.request, reason: reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: AppText('Help request cancelled.')),
+      );
       await widget.onChanged();
     } on Object catch (error) {
       if (mounted) {
@@ -502,27 +510,11 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: double.infinity,
-              child: SoloButton(
-                key: const Key('help_open_flow'),
-                label: searching
-                    ? 'Open request status'
-                    : 'Open live helper view',
-                onPressed: () async {
-                  await openHelpRequestFlow(
-                    context,
-                    widget.repository,
-                    request,
-                  );
-                  await widget.onChanged();
-                },
-              ),
-            ),
-            const SizedBox(height: SoloSpacing.sm),
-            if (searching)
-              SearchingPanel(status: request.status)
-            else ...[
+            if (searching) ...[
+              SearchingPanel(status: request.status, expiresAt: request.expiresAt),
+              if (widget.active)
+                NearbyHelpMap(key: ValueKey('nearby_${request.requestId}'), repository: widget.repository, requestId: request.requestId),
+            ] else ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -547,7 +539,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                               fontSize: 18,
                             ),
                           ),
-                          Text(HelpStatus.label(request.status)),
+                          AppText(HelpStatus.label(request.status)),
                         ],
                       ),
                     ),
@@ -581,7 +573,7 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
                   ),
               ],
               const SizedBox(height: SoloSpacing.sm),
-              const Text(
+              const AppText(
                 'Request Progress',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -591,8 +583,8 @@ final class _ActiveRequestCardState extends State<_ActiveRequestCard> {
             const SizedBox(height: SoloSpacing.md),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: Text(categoryLabel(request.categoryCode)),
-              subtitle: Text(categoryLabel(request.urgency)),
+              title: AppText(categoryLabel(request.categoryCode)),
+              subtitle: AppText(categoryLabel(request.urgency)),
               children: [
                 Align(alignment: Alignment.centerLeft, child: Text(request.details)),
                 if (request.locationLabel != null)
@@ -776,13 +768,16 @@ final class _HelperViewState extends State<_HelperView>
     super.dispose();
   }
 
-  Future<bool> _do(Future<void> Function() action) async {
+  Future<bool> _do(Future<void> Function() action, {String? notice}) async {
     if (_busy || _refreshingLocation) return false;
     setState(() => _busy = true);
     var success = false;
     try {
       await action();
       success = true;
+      if (mounted && notice != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: AppText(notice)));
+      }
       await _data.load();
     } on Object catch (error) {
       if (mounted) {
@@ -827,7 +822,7 @@ final class _HelperViewState extends State<_HelperView>
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(SoloDimensions.screenPadding),
             children: [
-              Text('Active assistance', style: Theme.of(context).textTheme.titleLarge),
+              AppText('Active assistance', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
               for (final assignment in data.assignments) _assignmentCard(assignment),
             ],
@@ -840,7 +835,7 @@ final class _HelperViewState extends State<_HelperView>
           children: [
             Card(
               child: SwitchListTile(
-                title: const Text('Helping Mode'),
+                title: const AppText('Helping Mode'),
                 subtitle: Text(
                   mode.enabled
                       ? 'Choose skills and share a fresh location to receive offers.'
@@ -868,7 +863,7 @@ final class _HelperViewState extends State<_HelperView>
               )),
             ],
             const SizedBox(height: SoloSpacing.md),
-            Text('Incoming requests', style: Theme.of(context).textTheme.titleSmall),
+            AppText('Incoming requests', style: Theme.of(context).textTheme.titleSmall),
             if (!mode.enabled)
               const _Quiet('Turn on Helping Mode to receive offers.')
             else if (data.offers.where((o) => o.isPending).isEmpty)
@@ -882,14 +877,14 @@ final class _HelperViewState extends State<_HelperView>
               final rows = _completed.data;
               if (rows == null) {
                 return _completed.isLoading ? const _Quiet('Loading completed assistance…') :
-                  OutlinedButton.icon(onPressed: _completed.load, icon: const Icon(Icons.refresh), label: const Text('Retry assistance history'));
+                  OutlinedButton.icon(onPressed: _completed.load, icon: const Icon(Icons.refresh), label: const AppText('Retry assistance history'));
               }
               if (rows.isEmpty) return const _Quiet('Your completed assistance and ratings will appear here.');
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Latest completed help', style: Theme.of(context).textTheme.titleMedium),
+                AppText('Latest completed help', style: Theme.of(context).textTheme.titleMedium),
                 if (_completed.failure != null) const _Quiet('Could not refresh ratings. Showing last saved results.'),
                 _ReceivedRatingCard(row: rows.first),
-                OutlinedButton.icon(icon: const Icon(Icons.history), label: const Text('Assistance history'),
+                OutlinedButton.icon(icon: const Icon(Icons.history), label: const AppText('Assistance history'),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _HelperHistory(repository: repository)))),
               ]);
             }),
@@ -908,7 +903,7 @@ final class _HelperViewState extends State<_HelperView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Availability', style: Theme.of(context).textTheme.titleSmall),
+            AppText('Availability', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: SoloSpacing.xs),
             Container(
               padding: const EdgeInsets.all(12),
@@ -921,7 +916,7 @@ final class _HelperViewState extends State<_HelperView>
                     ? 'Location or availability needs refreshing' : 'Not available yet', style: const TextStyle(fontWeight: FontWeight.w600))),
               ]),
             ),
-            if (data.skills.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Select at least one helping skill above.')),
+            if (data.skills.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: AppText('Select at least one helping skill above.')),
             const SizedBox(height: 8),
             HelpLocationPicker(
               helperNote: 'Used for matching. Live tracking with an assigned requester is separate.',
@@ -981,7 +976,7 @@ final class _HelperViewState extends State<_HelperView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   'Help I can offer',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
@@ -990,7 +985,7 @@ final class _HelperViewState extends State<_HelperView>
                   children: [
                     for (final code in categories)
                       FilterChip(
-                        label: Text(categoryLabel(code)),
+                        label: AppText(categoryLabel(code)),
                         selected: data.skills.contains(code),
                         onSelected: _busy || _refreshingLocation
                             ? null
@@ -1042,6 +1037,7 @@ final class _HelperViewState extends State<_HelperView>
                         : () => _do(
                             () =>
                                 widget.repository.respond(offer, accept: false),
+                            notice: 'Help offer declined.',
                           ),
                   ),
                 ),
@@ -1052,6 +1048,7 @@ final class _HelperViewState extends State<_HelperView>
                     isLoading: _busy,
                     onPressed: () => _do(
                       () => widget.repository.respond(offer, accept: true),
+                      notice: 'Help offer accepted.',
                     ),
                   ),
                 ),
@@ -1067,105 +1064,54 @@ final class _HelperViewState extends State<_HelperView>
     if (_busy || _refreshingLocation) return;
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('Start helping?'),
-      content: const Text('Your live GPS and navigation ETA will be shared with the assigned requester while the navigation screen is open. Google Navigation processes locations when you start road guidance. You can stop at any time.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))],
+      content: const AppText('Your live GPS and navigation ETA will be shared with the assigned requester while the navigation screen is open. Google Navigation processes locations when you start road guidance. You can stop at any time.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const AppText('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const AppText('Continue'))],
     ));
     if (yes != true || !mounted || _busy || _refreshingLocation) return;
     if (assignment.canMarkOnTheWay) {
       final ok = await _do(() async { final latest = await widget.repository.assignment(assignment.assignmentId); if (latest.canMarkOnTheWay) await widget.repository.markProgress(latest, 'ON_THE_WAY'); else if (latest.status != 2) throw StateError('Assignment no longer active'); });
       if (!ok || !mounted) return;
     }
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HelpJourneyScreen(repository: widget.repository, assignment: assignment)));
+    helperNavigationActive.value = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HelpJourneyScreen(repository: widget.repository, assignment: assignment)));
+    } finally {
+      helperNavigationActive.value = false;
+    }
     if (mounted) await _data.load();
   }
 
   Widget _assignmentCard(HelpAssignment assignment) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(SoloSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'You are helping a traveler - ${assignment.statusLabel}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: SoloSpacing.sm),
-            Wrap(
-              spacing: SoloSpacing.sm,
-              children: [
-                if (assignment.canMarkOnTheWay)
-                  SoloButton(
-                    label: 'I am on the way',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () => widget.repository.markProgress(
-                        assignment,
-                        'ON_THE_WAY',
-                      ),
-                    ),
-                  ),
-                if (assignment.canMarkArrived)
-                  SoloButton(
-                    label: 'I have arrived',
-                    isLoading: _busy,
-                    onPressed: () => _do(
-                      () =>
-                          widget.repository.markProgress(assignment, 'ARRIVED'),
-                    ),
-                  ),
-                SoloButton(
-                  label: 'Withdraw',
-                  secondary: true,
-                  onPressed: _busy
-                      ? null
-                      : () => _do(
-                          () => widget.repository.withdraw(
-                            assignment,
-                            reason: 'Unable to help',
-                          ),
-                        ),
-                ),
-              ],
-            ),
-            if (assignment.status == 2)
-              Padding(
-                padding: const EdgeInsets.only(top: SoloSpacing.sm),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SoloButton(
-                    key: const Key('helper_start_navigation'),
-                    label: 'Start navigation',
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => HelperNavigationScreen(
-                          repository: widget.repository,
-                          assignment: assignment,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (assignment.status == 2)
-              HelperLocationSharing(
-                key: ValueKey('share_${assignment.assignmentId}'),
-                repository: widget.repository,
-                assignment: assignment,
-              ),
-            if (assignment.status == 3)
-              const Padding(
-                padding: EdgeInsets.only(top: SoloSpacing.sm),
-                child: Text(
-                  'Waiting for the traveler to confirm the help is complete.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    return Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Icon(assignment.status == 3 ? Icons.check_circle_outline : Icons.volunteer_activism_outlined,
+          size: 52, color: SoloPalette.forest),
+        const SizedBox(height: 12),
+        AppText(assignment.status == 3 ? 'You have arrived' : 'Help request accepted', textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
+        AppText(assignment.status == 3 ? 'Waiting for the requester to confirm assistance is complete.' :
+          'Navigate to the requester when they share their location.', textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        if (assignment.canMarkOnTheWay || assignment.canMarkArrived)
+          SoloButton(label: 'Navigate to requester', isLoading: _busy,
+            onPressed: _busy || _refreshingLocation ? null : () => _openJourney(assignment)),
+        if (assignment.canMarkArrived) ...[
+          const SizedBox(height: 8),
+          SoloButton(label: 'I have arrived', secondary: true, isLoading: _busy,
+            onPressed: () => _do(() => widget.repository.markProgress(assignment, 'ARRIVED'), notice: 'Arrival confirmed.')),
+        ],
+        const SizedBox(height: 8),
+        TextButton(onPressed: _busy ? null : () async {
+          final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+            title: const AppText('Withdraw assistance?'), content: const AppText('The traveler will need another helper.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const AppText('Keep helping')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const AppText('Withdraw'))]));
+          if (yes == true && mounted) await _do(() => widget.repository.withdraw(assignment, reason: 'Unable to help'), notice: 'Assistance withdrawn.');
+        }, child: const AppText('Withdraw assistance')),
+      ],
+    )));
   }
 }
 
@@ -1212,15 +1158,15 @@ final class _RequestOutcomeState extends State<_RequestOutcome> {
             leading: ProfilePhotoAvatar(travelerId: assignment.helperUserId, radius: 24,
               backgroundColor: SoloPalette.sage, child: const Icon(Icons.person, color: SoloPalette.forest)),
             title: Text(assignment.helperName.isEmpty ? 'Your helper' : assignment.helperName),
-            subtitle: Text(categoryLabel(widget.request.categoryCode))),
+            subtitle: AppText(categoryLabel(widget.request.categoryCode))),
         ],
         if (completed) ...[
           const SizedBox(height: 12),
           FutureBuilder<bool>(future: _rated, builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-            if (snapshot.hasError) return OutlinedButton.icon(onPressed: () => setState(() { _rated = widget.repository.hasFeedback(widget.request.requestId); }), icon: const Icon(Icons.refresh), label: const Text('Retry feedback status'));
+            if (snapshot.hasError) return OutlinedButton.icon(onPressed: () => setState(() { _rated = widget.repository.hasFeedback(widget.request.requestId); }), icon: const Icon(Icons.refresh), label: const AppText('Retry feedback status'));
             if (snapshot.data == true) return const ListTile(contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.check_circle, color: SoloPalette.forest), title: Text('Feedback submitted'), subtitle: Text('Thank you for rating your helper.'));
+              leading: Icon(Icons.check_circle, color: SoloPalette.forest), title: AppText('Feedback submitted'), subtitle: AppText('Thank you for rating your helper.'));
             return SoloButton(label: 'Rate your helper', onPressed: () async {
               final sent = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => _FeedbackPage(request: widget.request, repository: widget.repository)));
               if (!mounted) return;
@@ -1241,16 +1187,16 @@ final class _RequestHistory extends StatelessWidget {
   final HelpMeApiRepository repository;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My help history')),
+    appBar: AppBar(title: const AppText('My help history')),
     body: SafeArea(child: ListView.separated(padding: const EdgeInsets.all(16),
       itemCount: requests.length, separatorBuilder: (_, _) => const Divider(),
       itemBuilder: (context, index) {
         final request = requests[index];
-        return ListTile(title: Text(categoryLabel(request.categoryCode)),
-          subtitle: Text(HelpStatus.label(request.status)),
+        return ListTile(title: AppText(categoryLabel(request.categoryCode)),
+          subtitle: AppText(HelpStatus.label(request.status)),
           trailing: request.status == HelpStatus.completed ? const Icon(Icons.chevron_right) : null,
           onTap: request.status != HelpStatus.completed ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
-            appBar: AppBar(title: const Text('Completed assistance')),
+            appBar: AppBar(title: const AppText('Completed assistance')),
             body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
               _RequestOutcome(request: request, repository: repository, onDone: () => Navigator.of(context).pop()),
             ])),
@@ -1293,13 +1239,13 @@ final class _FeedbackPageState extends State<_FeedbackPage> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_sent ? 'Thank you' : 'Rate your helper')),
+    appBar: AppBar(title: AppText(_sent ? 'Thank you' : 'Rate your helper')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
       Icon(_sent ? Icons.check_circle_outline : Icons.star_outline, size: 64, color: SoloPalette.forest),
       const SizedBox(height: 18),
-      Text(_sent ? 'Feedback submitted!' : 'How was your experience?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+      AppText(_sent ? 'Feedback submitted!' : 'How was your experience?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),
-      Text(_sent ? 'Your helper can now see your rating.' : 'Rate the assistance you received.', textAlign: TextAlign.center),
+      AppText(_sent ? 'Your helper can now see your rating.' : 'Rate the assistance you received.', textAlign: TextAlign.center),
       const SizedBox(height: 24),
       if (!_sent) ...[
         Row(children: [for (var i = 1; i <= 5; i++) Expanded(child: IconButton(
@@ -1310,7 +1256,7 @@ final class _FeedbackPageState extends State<_FeedbackPage> {
         if (_stars > 0) Text('$_stars / 5', textAlign: TextAlign.center),
         const SizedBox(height: 20),
         TextField(controller: _comment, enabled: !_busy, maxLength: 200, maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Comment (optional)')),
+          decoration: const InputDecoration(label: AppText('Comment (optional)'))),
         if (_error != null) Text(_error!, style: const TextStyle(color: SoloPalette.danger)),
         const SizedBox(height: 12),
         SoloButton(label: 'Submit feedback', isLoading: _busy, onPressed: _stars == 0 ? null : _submit),
@@ -1337,8 +1283,8 @@ final class _ReceivedRatingCard extends StatelessWidget {
             for (var i = 1; i <= 5; i++) Icon(i <= stars ? Icons.star : Icons.star_border, color: SoloPalette.warning, size: 22),
             const SizedBox(width: 8), Text('${stars.toInt()} / 5'),
           ]),
-          const Text('Rating received'),
-        ] else const Text('Waiting for feedback'),
+          const AppText('Rating received'),
+        ] else const AppText('Waiting for feedback'),
       ],
     )));
   }
@@ -1364,7 +1310,7 @@ final class _HelperHistoryState extends State<_HelperHistory> {
   @override
   void dispose() { _timer?.cancel(); _history.dispose(); super.dispose(); }
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Assistance history')),
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const AppText('Assistance history')),
     body: SafeArea(child: LoadableView<List<Map<String, Object?>>>(source: _history,
       builder: (context, rows) => ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
         if (_history.failure != null) const _Quiet('Could not refresh ratings. Showing last saved results.'),
@@ -1382,14 +1328,3 @@ IconData _helpCategoryIcon(String code) {
   if (value.contains('LANGUAGE')) return Icons.translate;
   return Icons.volunteer_activism_outlined;
 }
-
-/// Opens the traveler's live request on the HelpMe screens (Searching, Matched, Arrived, Completed, Cancelled).
-Future<void> openHelpRequestFlow(
-  BuildContext context,
-  HelpMeApiRepository repository,
-  HelpRequest request,
-) => Navigator.of(context).push<void>(
-  MaterialPageRoute(
-    builder: (_) => HelpMeRequestFlow(repository: repository, initial: request),
-  ),
-);

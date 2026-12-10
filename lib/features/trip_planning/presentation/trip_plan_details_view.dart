@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
 
 import '../domain/trip_models.dart';
@@ -38,7 +39,7 @@ Future<void> copyTripPlan(BuildContext context, String title, String district,
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip plan copied. Paste it into your preferred sharing app.')));
   } on Object {
     if (!context.mounted) return;
-    await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const Text('Share trip plan'), content: SingleChildScrollView(child: SelectableText(text.toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))]));
+    await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const AppText('Share trip plan'), content: SingleChildScrollView(child: SelectableText(text.toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const AppText('Close'))]));
   }
 }
 
@@ -87,7 +88,7 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
         Image.asset(TripHero.imageFor(widget.district), fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: tripGreen)),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xE6003029), Color(0x33003029)]))),
         const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 23), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Trip Plan – Details', style: TextStyle(color: Colors.white, fontSize: 27, height: 1.05, fontWeight: FontWeight.w900)),
+          AppText('Trip Plan – Details', style: TextStyle(color: Colors.white, fontSize: 27, height: 1.05, fontWeight: FontWeight.w900)),
           SizedBox(height: 6), Text('Review your full itinerary, save and start your trip.', style: TextStyle(color: Colors.white, fontSize: 14)),
         ])),
       ])),
@@ -115,11 +116,11 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
       _line(Icons.calendar_month, '${formatDay(widget.startDate)} – ${formatDay(widget.endDate)} ($_days ${_days == 1 ? 'day' : 'days'})'),
       _line(Icons.location_on, '${widget.district}, Sri Lanka'),
       if (widget.status != null) Text(widget.status!, style: const TextStyle(color: tripGreen, fontSize: 11, fontWeight: FontWeight.w700)),
-      if (widget.onEdit != null) Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined, size: 15), label: const Text('Edit Trip'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 9), visualDensity: VisualDensity.compact))),
+      if (widget.onEdit != null) Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined, size: 15), label: const AppText('Edit Trip'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 9), visualDensity: VisualDensity.compact))),
     ])),
   ])));
   Widget _line(IconData icon, String value) => Padding(padding: const EdgeInsets.only(top: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: tripGreen, size: 15), const SizedBox(width: 4), Expanded(child: Text(value, style: const TextStyle(fontSize: 12, height: 1.25)))]));
-  Widget _pill(String text, bool selected, VoidCallback onTap, [IconData? icon]) => Material(color: selected ? tripGreen : Colors.white, shape: StadiumBorder(side: const BorderSide(color: tripGreen)), child: InkWell(customBorder: const StadiumBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [if (icon != null) ...[Icon(icon, color: selected ? Colors.white : tripGreen, size: 20), const SizedBox(width: 5)], Text(text, style: TextStyle(color: selected ? Colors.white : tripGreen, fontSize: 13, fontWeight: FontWeight.w800))]))));
+  Widget _pill(String text, bool selected, VoidCallback onTap, [IconData? icon]) => Material(color: selected ? tripGreen : Colors.white, shape: StadiumBorder(side: const BorderSide(color: tripGreen)), child: InkWell(customBorder: const StadiumBorder(), onTap: onTap, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10), child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [if (icon != null) ...[Icon(icon, color: selected ? Colors.white : tripGreen, size: 20), const SizedBox(width: 5)], AppText(text, style: TextStyle(color: selected ? Colors.white : tripGreen, fontSize: 13, fontWeight: FontWeight.w800))]))));
   Widget _timeline(TripStop stop, bool last) {
     final place = _place(stop);
     final leg = _leg(stop);
@@ -140,7 +141,7 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
     final travel = route?.isAvailable == true ? route?.durationSeconds : widget.travelSeconds;
     final visits = _stops.fold<int>(0, (sum, stop) => sum + stop.visitMinutes);
     return Card(margin: EdgeInsets.zero, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: tripMint, borderRadius: BorderRadius.vertical(top: Radius.circular(16))), child: const Row(children: [Icon(Icons.layers_outlined, color: tripGreen), SizedBox(width: 7), Text('Trip Summary', style: TextStyle(color: tripInk, fontSize: 18, fontWeight: FontWeight.w900))])),
+      Container(padding: const EdgeInsets.all(10), decoration: const BoxDecoration(color: tripMint, borderRadius: BorderRadius.vertical(top: Radius.circular(16))), child: const Row(children: [Icon(Icons.layers_outlined, color: tripGreen), SizedBox(width: 7), AppText('Trip Summary', style: TextStyle(color: tripInk, fontSize: 18, fontWeight: FontWeight.w900))])),
       Padding(padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _metric(Icons.alt_route, 'Distance', formatDistance(distance)), _metric(Icons.schedule, 'Drive + visit', travel == null ? 'Unknown' : formatDuration(travel + visits * 60)), _metric(Icons.place_outlined, 'Places', '${_stops.length}'), _metric(Icons.calendar_month, 'Trip days', '$_days'),
       ])),
@@ -148,5 +149,5 @@ class _TripPlanDetailsViewState extends State<TripPlanDetailsView> {
       if (travel != null) const Padding(padding: EdgeInsets.fromLTRB(10, 0, 10, 10), child: Text('Driving + planned visits only; excludes breaks and waiting time.', style: TextStyle(fontSize: 10))),
     ]));
   }
-  Widget _metric(IconData icon, String label, String value) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Column(children: [Icon(icon, size: 23, color: tripGreen), const SizedBox(height: 4), Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10)), Text(value, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13))])));
+  Widget _metric(IconData icon, String label, String value) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Column(children: [Icon(icon, size: 23, color: tripGreen), const SizedBox(height: 4), AppText(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10)), Text(value, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13))])));
 }

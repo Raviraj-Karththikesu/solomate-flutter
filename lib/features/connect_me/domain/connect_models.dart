@@ -166,8 +166,17 @@ final class SharedTrip {
   final int placeCount;
   final List<SharedTripDay> days;
 
+  static bool canShare(String status) =>
+      const ['Saved', 'Active', 'InProgress', 'Completed'].contains(status);
+
   String get dates =>
       startDate == endDate ? startDate : '$startDate to $endDate';
+}
+
+final class SharedTripPlaceDetail {
+  const SharedTripPlaceDetail({required this.name, required this.attributions});
+  final String name;
+  final List<Map<String, Object?>> attributions;
 }
 
 final class SharedTripDay {
@@ -186,10 +195,12 @@ final class SharedTripPlace {
   const SharedTripPlace({
     required this.name,
     required this.visitMinutes,
+    this.attractionId,
     this.arrival,
   });
 
   final String name;
+  final String? attractionId;
   final int visitMinutes;
   final DateTime? arrival;
 }
@@ -274,10 +285,6 @@ final class ChatMessage {
   final DateTime? deliveredAt;
   final DateTime? readAt;
   final DateTime? editedAt;
-  final List<ChatFile> files;
-  final ChatContact? contact;
-  final ChatLocation? location;
-  final SharedTrip? sharedTrip;
   final bool isDeleted;
   final bool isForwarded;
   final String version;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -113,14 +114,14 @@ class _NearbyHelpMapState extends State<NearbyHelpMap> {
     final areas = <LatLng>{for (final h in helpers) if (_point(h['area']) != null) _point(h['area'])!}.toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 14),
-      Row(children: [const Expanded(child: Text('Available helpers nearby', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))), IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh helpers')]),
-      if (_failed) const Text('Helper map is temporarily unavailable.')
+      Row(children: [const Expanded(child: AppText('Available helpers nearby', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))), IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh helpers')]),
+      if (_failed) const AppText('Helper map is temporarily unavailable.')
       else if (_data == null) const LinearProgressIndicator()
       else ...[
         if (center != null) _SessionMap(key: ValueKey('$center:${areas.join(',')}'), center: center, you: center, youLabel: 'Request point', areas: areas, height: 210),
         const SizedBox(height: 6),
         const Text('Blue: your selected request point. Shaded areas are approximate, not helper GPS pins. Only the assigned pair can share precise live locations.', style: TextStyle(fontSize: 12)),
-        if (helpers.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('No eligible helper found yet. We are still searching.')),
+        if (helpers.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: AppText('No eligible helper found yet. We are still searching.')),
         for (final h in helpers.take(12)) ListTile(contentPadding: EdgeInsets.zero,
           leading: ProfilePhotoAvatar(travelerId: h['helperUserId']?.toString(), radius: 20, backgroundColor: const Color(0xffe4efe7), child: const Icon(Icons.person, color: _green)),
           title: Text(h['displayName']?.toString() ?? 'Helper'),
@@ -186,9 +187,9 @@ class _RequesterLivePanelState extends State<RequesterLivePanel> with WidgetsBin
   }
   Future<void> _enable() async {
     if (_stopping || _sharing || _busy) return;
-    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Share live location?'),
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const AppText('Share live location?'),
       content: const Text('Only your assigned helper can see your live GPS. Allow the helper to send the point to Google Navigation for road directions. The app also uses map tiles to display locations. Sharing stops when you turn it off, leave this screen or the assistance ends.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Share & allow navigation'))]));
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const AppText('Not now')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Share & allow navigation'))]));
     if (yes != true || !_visible) return;
     setState(() { _sharing = true; _message = 'Getting your location…'; });
     await _tick();
@@ -225,7 +226,7 @@ class _RequesterLivePanelState extends State<RequesterLivePanel> with WidgetsBin
     final helper = h != null && h.hasPosition && !h.isStale && DateTime.now().difference(h.updatedAt!).inSeconds < 30 ? LatLng(h.latitude!, h.longitude!) : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 8),
-      const Text('Live assistance', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const AppText('Live assistance', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
       if (own != null || helper != null) _SessionMap(key: ValueKey('requester_${own != null}_${helper != null}'), center: own ?? helper!, you: own, other: helper),
       const SizedBox(height: 6),
       if (own != null && helper != null) Text('About ${_distance(_between(own, helper))} apart · straight-line estimate'),
@@ -236,8 +237,8 @@ class _RequesterLivePanelState extends State<RequesterLivePanel> with WidgetsBin
       if (_message != null) Text(_message!, style: const TextStyle(fontSize: 12)),
       const SizedBox(height: 6),
       SizedBox(width: double.infinity, child: _sharing
-        ? OutlinedButton.icon(onPressed: _stopping ? null : _stop, icon: const Icon(Icons.location_off), label: const Text('Stop sharing'))
-        : FilledButton.icon(onPressed: _stopping ? null : _enable, icon: const Icon(Icons.my_location), label: const Text('Share live location with helper'))),
+        ? OutlinedButton.icon(onPressed: _stopping ? null : _stop, icon: const Icon(Icons.location_off), label: const AppText('Stop sharing'))
+        : FilledButton.icon(onPressed: _stopping ? null : _enable, icon: const Icon(Icons.my_location), label: const AppText('Share live location with helper'))),
     ]);
   }
 }
@@ -391,7 +392,7 @@ class _HelpJourneyScreenState extends State<HelpJourneyScreen> with WidgetsBindi
     if (!_routeAllowed || _busy || !_android || _own == null) return;
     final accuracy = _requester?['accuracyMeters'];
     if (accuracy is! num || accuracy > 100) {
-      final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Low destination accuracy'), content: const Text('Confirm the help location with the requester before traveling. Continue to the estimated point?'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))]));
+      final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Low destination accuracy'), content: const Text('Confirm the help location with the requester before traveling. Continue to the estimated point?'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const AppText('Cancel')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const AppText('Continue'))]));
       if (yes != true || !_routeAllowed) return;
     }
     setState(() { _busy = true; _error = null; });
@@ -459,7 +460,7 @@ class _HelpJourneyScreenState extends State<HelpJourneyScreen> with WidgetsBindi
   }
   Future<void> _markArrived() async {
     if (!_valid || _busy) return;
-    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Confirm arrival'), content: const Text('Have you reached the requester?'), actions: [TextButton(onPressed: () => Navigator.pop(c,false), child: const Text('Not yet')), FilledButton(onPressed: () => Navigator.pop(c,true), child: const Text('I have arrived'))]));
+    final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const AppText('Confirm arrival'), content: const AppText('Have you reached the requester?'), actions: [TextButton(onPressed: () => Navigator.pop(c,false), child: const AppText('Not yet')), FilledButton(onPressed: () => Navigator.pop(c,true), child: const AppText('I have arrived'))]));
     if (yes != true || !_valid) return;
     setState(() => _busy = true);
     try {
@@ -492,13 +493,13 @@ class _HelpJourneyScreenState extends State<HelpJourneyScreen> with WidgetsBindi
     return PopScope(canPop: _allowPop,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_back()); },
       child: Theme(data: tripPlanningTheme(), child: Scaffold(
-        appBar: AppBar(title: const Text('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)),
+        appBar: AppBar(title: const AppText('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)),
           leading: IconButton(onPressed: _leaving ? null : _back, icon: const Icon(Icons.arrow_back))),
         body: SafeArea(child: Column(children: [
           Padding(padding: const EdgeInsets.all(12), child: Row(children: [
             const Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Help requester', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const AppText('Help requester', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               Text(message),
             ])),
           ])),
@@ -520,17 +521,17 @@ class _HelpJourneyScreenState extends State<HelpJourneyScreen> with WidgetsBindi
               if (peer == null) const Text('Ask the requester to tap Share live location with helper.'),
               if (_android) ...[
                 DropdownButton<nav.NavigationTravelMode>(value: _mode, isExpanded: true, items: const [
-                  DropdownMenuItem(value: nav.NavigationTravelMode.walking, child: Text('Walking')),
-                  DropdownMenuItem(value: nav.NavigationTravelMode.driving, child: Text('Driving')),
-                  DropdownMenuItem(value: nav.NavigationTravelMode.cycling, child: Text('Cycling')),
+                  DropdownMenuItem(value: nav.NavigationTravelMode.walking, child: AppText('Walking')),
+                  DropdownMenuItem(value: nav.NavigationTravelMode.driving, child: AppText('Driving')),
+                  DropdownMenuItem(value: nav.NavigationTravelMode.cycling, child: AppText('Cycling')),
                 ], onChanged: (value) { if (value != null) setState(() => _mode = value); }),
                 TripActionButton(label: 'Start navigation', onPressed: _routeAllowed && _own != null ? _start : null),
               ] else const Text('Use the Android app for turn-by-turn navigation. This web screen shares your GPS.'),
               if (!_routeAllowed) OutlinedButton(onPressed: _checking ? null : _tick, child: const Text('Retry location')),
-              if (_gpsError != null) TextButton(onPressed: () { Geolocator.openLocationSettings(); }, child: const Text('Location settings')),
+              if (_gpsError != null) TextButton(onPressed: () { Geolocator.openLocationSettings(); }, child: const AppText('Location settings')),
             ],
             const SizedBox(height: 8),
-            if (!_closed && _valid && !_busy) OutlinedButton(onPressed: _markArrived, child: const Text('I have arrived')),
+            if (!_closed && _valid && !_busy) OutlinedButton(onPressed: _markArrived, child: const AppText('I have arrived')),
             TripActionButton(label: _closed ? 'Back to Help Me' : 'Stop navigation', onPressed: _leaving ? null : _back),
           ])),
         ])),

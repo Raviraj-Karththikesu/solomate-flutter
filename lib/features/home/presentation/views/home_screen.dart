@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,7 @@ import '../../domain/entities/home_dashboard.dart';
 import '../view_models/home_dashboard_view_model.dart';
 import '../widgets/destination_widgets.dart';
 import '../widgets/home_trip_cover.dart';
+import '../widgets/shortcut_animated_art.dart';
 
 enum SearchScope { all, places, districts }
 
@@ -206,7 +208,7 @@ final class _HomeScreenState extends State<HomeScreen>
                     onOpen: widget.onOpenDestination,
                   ),
                   const SizedBox(height: 20),
-                  Text(
+                  AppText(
                     'Upcoming Trip',
                     style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w800),
@@ -218,6 +220,7 @@ final class _HomeScreenState extends State<HomeScreen>
                       viewModel: widget.viewModel,
                       onOpenTrip: widget.onOpenTrip,
                       onPlanTrip: widget.onPlanTrip,
+                      onRefresh: _refresh,
                       color: scheme.primary,
                     ),
                   ),
@@ -363,7 +366,7 @@ final class _Hero extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          const AppText(
                             'Where would you like to go next?',
                             style: TextStyle(color: Colors.white, fontSize: 15),
                           ),
@@ -577,7 +580,7 @@ final class _SearchBar extends StatelessWidget {
             onChanged: onChanged,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'Search places or districts',
+              hint: AppText('Search places or districts'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: controller.text.isEmpty
                   ? null
@@ -596,11 +599,11 @@ final class _SearchBar extends StatelessWidget {
           initialValue: scope,
           onSelected: onScope,
           itemBuilder: (_) => const [
-            PopupMenuItem(value: SearchScope.all, child: Text('Everything')),
-            PopupMenuItem(value: SearchScope.places, child: Text('Places')),
+            PopupMenuItem(value: SearchScope.all, child: AppText('Everything')),
+            PopupMenuItem(value: SearchScope.places, child: AppText('Places')),
             PopupMenuItem(
               value: SearchScope.districts,
-              child: Text('Districts'),
+              child: AppText('Districts'),
             ),
           ],
           child: Container(
@@ -649,7 +652,7 @@ final class _SearchResults extends StatelessWidget {
         if (snapshot.hasError) {
           return const Padding(
             padding: EdgeInsets.all(24),
-            child: Text('Search is unavailable right now. Try again.'),
+            child: AppText('Search is unavailable right now. Try again.'),
           );
         }
         if (!snapshot.hasData) {
@@ -665,7 +668,7 @@ final class _SearchResults extends StatelessWidget {
             padding: EdgeInsets.all(24),
             child: Center(
               key: Key('home_search_empty'),
-              child: Text('No places or districts match your search.'),
+              child: AppText('No places or districts match your search.'),
             ),
           );
         }
@@ -679,7 +682,7 @@ final class _SearchResults extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.map_outlined),
                 title: Text(name),
-                subtitle: const Text('District'),
+                subtitle: const AppText('District'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => onDistrict(name),
               ),
@@ -737,7 +740,7 @@ final class _ExploreBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    AppText(
                       'Explore Sri Lanka',
                       style: TextStyle(
                         color: Colors.white,
@@ -746,7 +749,7 @@ final class _ExploreBanner extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 4),
-                    Text(
+                    AppText(
                       'Discover places, district by district',
                       style: TextStyle(color: Colors.white),
                     ),
@@ -819,11 +822,11 @@ final class _PopularRow extends StatelessWidget {
           if (popular.failure != null) {
             return Row(
               children: [
-                const Expanded(child: Text('Destinations could not load.')),
+                const Expanded(child: AppText('Destinations could not load.')),
                 TextButton(
                   key: const Key('home_popular_retry'),
                   onPressed: popular.load,
-                  child: const Text('Retry'),
+                  child: const AppText('Retry'),
                 ),
               ],
             );
@@ -835,7 +838,7 @@ final class _PopularRow extends StatelessWidget {
         }
 
         if (items.isEmpty) {
-          return const Text('No destinations are available yet.');
+          return const AppText('No destinations are available yet.');
         }
 
         return SizedBox(
@@ -903,11 +906,11 @@ final class _UpcomingTrip extends StatelessWidget {
           return Card(
             child: ListTile(
               leading: const Icon(Icons.cloud_off),
-              title: const Text('Trips could not load'),
+              title: const AppText('Trips could not load'),
               trailing: TextButton(
                 key: const Key('home_trips_retry'),
                 onPressed: viewModel.load,
-                child: const Text('Retry'),
+                child: const AppText('Retry'),
               ),
             ),
           );
@@ -940,17 +943,17 @@ final class _UpcomingTrip extends StatelessWidget {
                 children: [
                   const Icon(Icons.luggage_outlined, size: 36),
                   const SizedBox(height: 8),
-                  const Text(
+                  const AppText(
                     'No upcoming or active trips',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
-                  const Text('Plan a new trip or view your saved trips.'),
+                  const AppText('Plan a new trip or view your saved trips.'),
                   const SizedBox(height: 12),
                   FilledButton(
                     key: const Key('home_plan_trip'),
                     onPressed: onPlanTrip,
-                    child: const Text('Plan a trip'),
+                    child: const AppText('Plan a trip'),
                   ),
                 ],
               ),
@@ -967,7 +970,7 @@ final class _UpcomingTrip extends StatelessWidget {
               key: const Key('home_trips_refresh'),
               onPressed: onRefresh,
               icon: const Icon(Icons.refresh, size: 16),
-              label: const Text('Refresh'),
+              label: const AppText('Refresh'),
             )),
           ],
         );

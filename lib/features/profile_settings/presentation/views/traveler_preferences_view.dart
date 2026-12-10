@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
@@ -46,7 +47,7 @@ final class _TravelerPreferencesViewState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Travel preferences')),
+    appBar: AppBar(title: const AppText('Travel preferences')),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: widget.viewModel,
@@ -57,14 +58,14 @@ final class _TravelerPreferencesViewState
               controller: _language,
               maxLength: 10,
               decoration: const InputDecoration(
-                labelText: 'Preferred language code',
+                label: AppText('Preferred language code'),
                 hintText: 'en',
               ),
             ),
             const SizedBox(height: SoloSpacing.md),
             DropdownButtonFormField<String>(
               initialValue: _theme,
-              decoration: const InputDecoration(labelText: 'Appearance'),
+              decoration: const InputDecoration(label: AppText('Appearance')),
               items: const ['System', 'Light', 'Dark']
                   .map(
                     (value) =>

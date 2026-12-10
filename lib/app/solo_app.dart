@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../core/localization/app_language.dart';
 
 import '../core/config/api_config.dart';
 import '../features/authentication/application/session_keep_alive.dart';
@@ -44,6 +46,7 @@ final bool _apiConfigured = ApiConfig.fromEnvironment() != null;
 class _SoloAppState extends State<SoloApp> {
   final SoloServices _services = _createServices();
   final ThemeController _theme = ThemeController();
+  final AppLanguageController _language = AppLanguageController();
   SessionKeepAlive? _keepAlive;
 
   @override
@@ -64,6 +67,7 @@ class _SoloAppState extends State<SoloApp> {
   void dispose() {
     _keepAlive?.dispose();
     _theme.dispose();
+    _language.dispose();
     _services.dispose();
     super.dispose();
   }
@@ -75,10 +79,15 @@ class _SoloAppState extends State<SoloApp> {
       services: _services,
       child: SoloSessionScope(
         session: _services.session,
-        child: ListenableBuilder(
-          listenable: _theme,
+        child: AppLanguageScope(
+          controller: _language,
+          child: ListenableBuilder(
+          listenable: Listenable.merge([_theme, _language]),
           builder: (context, _) => MaterialApp(
             title: 'SoloMate',
+            locale: _language.value,
+            supportedLocales: AppLanguageController.supportedLocales,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             debugShowCheckedModeBanner: false,
             theme: SoloTheme.light,
             darkTheme: SoloTheme.dark,
@@ -99,6 +108,7 @@ class _SoloAppState extends State<SoloApp> {
                   ),
               },
             ).onGenerateRoute,
+          ),
           ),
         ),
       ),
@@ -151,7 +161,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
     required bool recovery,
   }) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Check your email')),
+      appBar: AppBar(title: const AppText('Check your email')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -165,7 +175,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
             FilledButton(
               onPressed: () =>
                   Navigator.of(context).popUntil((route) => route.isFirst),
-              child: const Text('Return to login'),
+              child: const AppText('Return to login'),
             ),
             TextButton(
               onPressed: () async {
@@ -182,7 +192,7 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                   ),
                 );
               },
-              child: const Text('Resend link'),
+              child: const AppText('Resend link'),
             ),
           ],
         ),

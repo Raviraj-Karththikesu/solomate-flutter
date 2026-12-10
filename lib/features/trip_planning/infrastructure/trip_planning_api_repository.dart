@@ -77,6 +77,7 @@ final class TripPlanningApiRepository {
     String? interestId,
     String? pageToken,
     String? search,
+    bool recommended = false,
   }) async {
     return Json.map(await _api.request(
       ApiMethod.get,
@@ -88,6 +89,7 @@ final class TripPlanningApiRepository {
         'radiusKm': radiusKm.toString(),
         if (interestId != null) 'interestId': interestId,
         if (pageToken != null) 'pageToken': pageToken,
+        if (recommended) 'recommended': 'true',
         if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
       },
     ));
@@ -97,6 +99,14 @@ final class TripPlanningApiRepository {
   Future<Map<String, Object?>> cataloguePhoto(String attractionId) async {
     return Json.map(await _api.request(
       ApiMethod.get, ['v1', 'attractions', attractionId, 'photo'],
+    ));
+  }
+
+  /// Detail-only request; not used during place discovery or trip writes.
+  Future<Map<String, Object?>> visitorDetails(String placeId) async {
+    return Json.map(await _api.request(
+      ApiMethod.get, const ['v1', 'attractions', 'discover', 'details'],
+      query: {'placeId': placeId},
     ));
   }
 

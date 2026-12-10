@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../shared/state/loadable.dart';
 import '../../../home/application/saved_places_store.dart';
@@ -128,7 +129,7 @@ final class _MyTripsScreenState extends State<MyTripsScreen> {
                 key: const Key('my_trips_search'),
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: 'Search my trips…',
+                  hint: AppText('Search my trips…'),
                   prefixIcon: const Icon(Icons.search),
                   isDense: true,
                   filled: true,
@@ -165,7 +166,7 @@ final class _MyTripsScreenState extends State<MyTripsScreen> {
             color: Colors.red,
             action: TextButton(
               onPressed: _trips.load,
-              child: const Text('Try again'),
+              child: const AppText('Try again'),
             ),
           )
         else if (all != null && all.isEmpty)

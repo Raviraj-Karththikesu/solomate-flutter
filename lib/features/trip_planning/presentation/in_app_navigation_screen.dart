@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -201,7 +202,7 @@ class _InAppNavigationScreenState extends State<InAppNavigationScreen> {
     canPop: _allowPop,
     onPopInvokedWithResult: (didPop, result) { if (!didPop) unawaited(_close(_arrived)); },
     child: Theme(data: tripPlanningTheme(), child: Scaffold(
-      appBar: AppBar(title: const Text('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)), leading: IconButton(onPressed: _closing ? null : () => _close(_arrived), icon: const Icon(Icons.arrow_back))),
+      appBar: AppBar(title: const AppText('SoloMate | Live Navigation', style: TextStyle(fontSize: 18)), leading: IconButton(onPressed: _closing ? null : () => _close(_arrived), icon: const Icon(Icons.arrow_back))),
       body: SafeArea(child: Column(children: [
         Padding(padding: const EdgeInsets.all(12), child: Row(children: [
           const Icon(Icons.navigation, color: tripGreen), const SizedBox(width: 10),
@@ -214,8 +215,8 @@ class _InAppNavigationScreenState extends State<InAppNavigationScreen> {
           const SizedBox(height: 8),
           if (_arrived) const Text('Visit this attraction before continuing. You can confirm the visit on the trip screen.'),
           if (!_busy && !_ready && !_closing) ...[
-            if (_locationSettingsNeeded) TextButton(onPressed: () { Geolocator.openLocationSettings(); }, child: const Text('Open location settings')),
-            if (_appSettingsNeeded) TextButton(onPressed: () { Geolocator.openAppSettings(); }, child: const Text('Open app settings')),
+            if (_locationSettingsNeeded) TextButton(onPressed: () { Geolocator.openLocationSettings(); }, child: const AppText('Open location settings')),
+            if (_appSettingsNeeded) TextButton(onPressed: () { Geolocator.openAppSettings(); }, child: const AppText('Open app settings')),
             OutlinedButton(onPressed: () { _startup = _initialize(); }, child: const Text('Retry setup')),
           ],
           if (!_busy && !_guiding && !_arrived && !_closing && _controller != null) OutlinedButton(onPressed: () { _startup = _startRoute(); }, child: const Text('Retry route')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
 
 import '../../../shared/state/loadable.dart';
@@ -163,7 +164,7 @@ final class _TripsTabState extends State<TripsTab> {
             Icon(Icons.terrain, size: 25),
             SizedBox(width: 7),
             Flexible(
-              child: Text(
+              child: AppText(
                 'SoloMate | Trip Planner',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -233,7 +234,7 @@ final class _TripsTabState extends State<TripsTab> {
                               if (all.isEmpty)
                                 TextButton(
                                   onPressed: _plan,
-                                  child: const Text('Plan your first trip'),
+                                  child: const AppText('Plan your first trip'),
                                 ),
                               if (all.isNotEmpty)
                                 TextButton(
@@ -241,7 +242,7 @@ final class _TripsTabState extends State<TripsTab> {
                                     _query.clear();
                                     _status = 'All';
                                   }),
-                                  child: const Text('Clear filters'),
+                                  child: const AppText('Clear filters'),
                                 ),
                             ],
                           ),
@@ -289,7 +290,7 @@ final class _TripsTabState extends State<TripsTab> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 'My Trips',
                 style: TextStyle(
                   color: Colors.white,
@@ -299,7 +300,7 @@ final class _TripsTabState extends State<TripsTab> {
                 ),
               ),
               SizedBox(height: 7),
-              Text(
+              AppText(
                 'Manage your planned and saved trips',
                 style: TextStyle(
                   color: Colors.white,
@@ -348,7 +349,7 @@ final class _TripsTabState extends State<TripsTab> {
                   controller: _query,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Search your trips...',
+                    hint: AppText('Search your trips...'),
                     isDense: true,
                     prefixIcon: const Icon(Icons.search, color: tripGreen),
                     suffixIcon: _query.text.isEmpty
@@ -371,7 +372,7 @@ final class _TripsTabState extends State<TripsTab> {
                 key: const Key('plan_trip'),
                 onPressed: _plan,
                 icon: const Icon(Icons.add, size: 22),
-                label: const Text('Create Trip'),
+                label: const AppText('Create Trip'),
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF006A48),
                   foregroundColor: Colors.white,
@@ -558,11 +559,11 @@ final class _TripsTabState extends State<TripsTab> {
                                     PopupMenuItem(
                                       value: 'edit',
                                       enabled: !_editing,
-                                      child: const Text('Edit trip'),
+                                      child: const AppText('Edit trip'),
                                     ),
                                   const PopupMenuItem(
                                     value: 'share',
-                                    child: Text('Copy trip summary'),
+                                    child: AppText('Copy trip summary'),
                                   ),
                                 ],
                               ),

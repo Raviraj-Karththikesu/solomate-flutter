@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/auth/solo_session_scope.dart';
+import '../core/auth/session_store.dart';
 import '../core/network/api_client.dart';
 import '../core/routing/solo_router.dart';
 import '../core/theme/theme_controller.dart';
+import '../core/localization/app_language.dart';
 import '../features/connect_me/infrastructure/connect_me_api_repository.dart';
 import '../features/connect_me/presentation/chat_inbox_view.dart';
+import '../features/connect_me/presentation/chat_screen.dart';
 import '../features/connect_me/presentation/connect_me_home.dart';
 import '../features/help_me/infrastructure/help_me_api_repository.dart';
 import '../features/help_me/presentation/help_me_tab.dart';
@@ -20,6 +23,8 @@ import '../features/home/presentation/view_models/home_dashboard_view_model.dart
 import '../features/home/presentation/views/explore_tab.dart';
 import '../features/home/presentation/views/home_screen.dart';
 import '../features/permissions_notifications/infrastructure/notifications_api_repository.dart';
+import '../features/permissions_notifications/application/notification_popup_policy.dart';
+import '../features/permissions_notifications/presentation/widgets/notification_popup.dart';
 import '../features/permissions_notifications/presentation/notifications_screen.dart';
 import '../features/profile_settings/application/use_cases/profile_collections_use_cases.dart';
 import '../features/profile_settings/application/use_cases/profile_settings_use_cases.dart';
@@ -60,7 +65,7 @@ final class SoloShell extends StatefulWidget {
   State<SoloShell> createState() => _SoloShellState();
 }
 
-final class _SoloShellState extends State<SoloShell> {
+final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver {
   static const _routes = [
     SoloRoutes.home,
     SoloRoutes.explore,
@@ -91,6 +96,35 @@ final class _SoloShellState extends State<SoloShell> {
 
   int _unread = 0;
   Timer? _unreadTimer;
+  Timer? _popupTimer;
+  OverlayEntry? _popup;
+  final _popupPolicy = NotificationPopupPolicy();
+  final List<NotificationItem> _pendingPopups = [];
+  late SessionStore _notificationSession;
+  late int _notificationGeneration;
+  NotificationPreferences? _popupPreferences;
+  NotificationItem? _activePopup;
+  bool _pollingNotifications = false;
+  bool _inboxOpen = false;
+  bool _foreground = true;
+
+  bool get _canNotify => mounted && _foreground &&
+      _notificationSession.isAuthenticated &&
+      _notificationSession.generation == _notificationGeneration;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
+      _clearPopups();
+    } else if (_ready) {
+      _refreshUnread();
+    }
+  }
+
+  void _onNotificationSessionChanged() {
+    if (!_canNotify) _clearPopups();
+  }
 
   @override
   void didChangeDependencies() {
@@ -105,6 +139,12 @@ final class _SoloShellState extends State<SoloShell> {
     _help = HelpMeApiRepository(api);
     _localLens = LocalLensApiRepository(api);
     _notifications = NotificationsApiRepository(api);
+    _notificationSession = SoloSessionScope.of(context);
+    _notificationGeneration = _notificationSession.generation;
+    _notificationSession.addListener(_onNotificationSessionChanged);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
     _collections = ProfileCollectionsApiRepository(api);
     _catalog = DestinationCatalog(_trips);
     _saved = SavedPlacesStore(_collections);
@@ -123,7 +163,7 @@ final class _SoloShellState extends State<SoloShell> {
     _restoreTheme();
     _refreshUnread();
     _unreadTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 12),
       (_) => _refreshUnread(),
     );
 
@@ -137,7 +177,10 @@ final class _SoloShellState extends State<SoloShell> {
   @override
   void dispose() {
     _unreadTimer?.cancel();
+    _clearPopups();
     if (_ready) {
+      WidgetsBinding.instance.removeObserver(this);
+      _notificationSession.removeListener(_onNotificationSessionChanged);
       _home.dispose();
       _profile.dispose();
       _profileCollections.dispose();
@@ -159,7 +202,11 @@ final class _SoloShellState extends State<SoloShell> {
 
   /// Applies the traveler's saved theme as soon as they are signed in.
   Future<void> _restoreTheme() async {
+    final language = AppLanguageScope.maybeOf(context);
     await _profile.loadPreferences();
+    if (mounted && _profile.preferences != null) {
+      language?.select(_profile.preferences!.preferredLanguageCode);
+    }
     final saved = _profile.preferences?.theme;
     if (mounted && saved != null) {
       widget.themeController.setMode(ThemeController.fromPreference(saved));
@@ -167,12 +214,79 @@ final class _SoloShellState extends State<SoloShell> {
   }
 
   Future<void> _refreshUnread() async {
+    if (!_canNotify || _pollingNotifications) return;
+    _pollingNotifications = true;
     try {
-      final count = await _notifications.unreadCount();
-      if (mounted && count != _unread) setState(() => _unread = count);
+      final page = await _notifications.inbox(unreadOnly: true);
+      if (!_canNotify) return;
+      if (page.unreadCount != _unread) setState(() => _unread = page.unreadCount);
+      // Use the same persisted alert preferences as the existing settings.
+      // If preference lookup fails, fail closed for popups, not inbox history.
+      NotificationPreferences? prefs;
+      try { prefs = await _notifications.preferences(); } on Object { }
+      if (!_canNotify) return;
+      _popupPreferences = prefs;
+      final unreadIds = page.items.where((item) => item.isUnread).map((item) => item.id).toSet();
+      _pendingPopups.removeWhere((item) => !unreadIds.contains(item.id) ||
+          !NotificationPopupPolicy.allows(item.category, prefs));
+      final active = _activePopup;
+      if (active != null && (!unreadIds.contains(active.id) ||
+          !NotificationPopupPolicy.allows(active.category, prefs))) {
+        _removePopup();
+      }
+      final fresh = _popupPolicy.observe(page, prefs, suppress: _inboxOpen);
+      if (!_inboxOpen) {
+        _pendingPopups.addAll(fresh);
+        if (_pendingPopups.length > 3) {
+          _pendingPopups.removeRange(0, _pendingPopups.length - 3);
+        }
+        _showNextPopup();
+      }
     } on Object {
-      // The bell simply keeps its last count.
+      // Keep the last bell count when connectivity is lost.
+    } finally {
+      _pollingNotifications = false;
     }
+  }
+
+  void _removePopup() {
+    _popupTimer?.cancel();
+    _popupTimer = null;
+    final entry = _popup;
+    _popup = null;
+    _activePopup = null;
+    if (entry != null) { entry.remove(); entry.dispose(); }
+  }
+
+  void _clearPopups() {
+    _pendingPopups.clear();
+    _removePopup();
+  }
+
+  void _showNextPopup() {
+    if (!_canNotify || _inboxOpen || _popup != null || _pendingPopups.isEmpty) return;
+    final item = _pendingPopups.removeAt(0);
+    if (!NotificationPopupPolicy.allows(item.category, _popupPreferences)) {
+      _showNextPopup();
+      return;
+    }
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    _activePopup = item;
+    final entry = OverlayEntry(builder: (_) => Positioned(
+      left: 0, right: 0, top: 0,
+      child: NotificationPopup(
+        item: item,
+        onDismiss: () { _removePopup(); _showNextPopup(); },
+        onOpen: () { _clearPopups(); if (_canNotify) _openNotifications(); },
+      ),
+    ));
+    _popup = entry;
+    overlay.insert(entry);
+    _popupTimer = Timer(const Duration(seconds: 8), () {
+      _removePopup();
+      _showNextPopup();
+    });
   }
 
   void _go(String route) {
@@ -185,25 +299,58 @@ final class _SoloShellState extends State<SoloShell> {
   String get _myUserId => SoloSessionScope.of(context).identity?.userId ?? '';
 
   Future<void> _openNotifications() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => NotificationsScreen(
-          repository: _notifications,
-          onOpenTarget: (type, _) {
-            final lower = type.toLowerCase();
-
-            if (lower.contains('help')) {
-              _go(SoloRoutes.helpMe);
-            } else if (lower.contains('message') || lower.contains('chat')) {
-              _openMessages();
-            } else {
-              _go(SoloRoutes.connectMe);
-            }
-          },
+    if (_inboxOpen || !_canNotify) return;
+    _inboxOpen = true;
+    _clearPopups();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => NotificationsScreen(
+            repository: _notifications,
+            onOpenTarget: (type, targetId) {
+              if (!_canNotify) return;
+              final lower = type.toLowerCase();
+              if (NotificationPopupPolicy.isConversation(lower)) {
+                _openNotificationConversation(targetId);
+              } else if (lower.contains('help')) {
+                _go(SoloRoutes.helpMe);
+                final shellRoute = ModalRoute.of(context);
+                if (shellRoute != null) Navigator.of(context).popUntil((route) => route == shellRoute || route.isFirst);
+              } else if (lower.contains('connection')) {
+                _go(SoloRoutes.connectMe);
+                final shellRoute = ModalRoute.of(context);
+                if (shellRoute != null) Navigator.of(context).popUntil((route) => route == shellRoute || route.isFirst);
+              }
+            },
+          ),
         ),
-      ),
-    );
-    if (mounted) await _refreshUnread();
+      );
+    } finally {
+      _inboxOpen = false;
+      if (mounted) await _refreshUnread();
+    }
+  }
+
+  Future<void> _openNotificationConversation(String? id) async {
+    if (id != null) {
+      // Use the authorized conversation list; never fabricate a traveler ID.
+      try {
+        final active = await _connect.inbox();
+        if (!_canNotify) return;
+        final conversations = active.any((chat) => chat.connectionId == id)
+            ? active : await _connect.inbox(archived: true);
+        if (!_canNotify) return;
+        for (final chat in conversations) {
+          if (chat.connectionId != id) continue;
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(
+            connectionId: chat.connectionId, travelerId: chat.travelerId,
+            title: chat.fullName, repository: _connect, myUserId: _myUserId,
+          )));
+          return;
+        }
+      } on Object { /* open the authorized inbox instead */ }
+    }
+    if (_canNotify) await _openMessages();
   }
 
   Future<void> _openMessages() => Navigator.of(context).push(

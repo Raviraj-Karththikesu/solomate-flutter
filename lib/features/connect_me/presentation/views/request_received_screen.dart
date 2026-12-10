@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
@@ -500,7 +501,7 @@ class RequestReceivedScreen extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.check_rounded, size: 25),
-            label: const Text('Accept Request'),
+            label: const AppText('Accept Request'),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
@@ -542,7 +543,7 @@ class RequestReceivedScreen extends StatelessWidget {
               color: Color(0xFFD32F2F),
               size: 25,
             ),
-            label: const Text('Decline'),
+            label: const AppText('Decline'),
             style: OutlinedButton.styleFrom(
               backgroundColor: cream,
               foregroundColor: forest,
@@ -641,7 +642,7 @@ class RequestReceivedScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Center(
-                                child: Text(
+                                child: AppText(
                                   'Connection Request Received!',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(

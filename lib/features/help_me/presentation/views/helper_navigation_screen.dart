@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -353,7 +354,7 @@ class _HelperNavigationScreenState extends State<HelperNavigationScreen> {
     final destination = _destination;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Navigate to traveler')),
+      appBar: AppBar(title: const AppText('Navigate to traveler')),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -403,7 +404,7 @@ class _HelperNavigationScreenState extends State<HelperNavigationScreen> {
                           key: const Key('helper_nav_confirm_arrival'),
                           onPressed: _busy ? null : _confirmArrival,
                           icon: const Icon(Icons.check),
-                          label: const Text('I have arrived'),
+                          label: const AppText('I have arrived'),
                         ),
                       if (destination != null && !_sdk && !_ended)
                         FilledButton.icon(
@@ -418,7 +419,7 @@ class _HelperNavigationScreenState extends State<HelperNavigationScreen> {
                       if (_ended || _problem != null)
                         OutlinedButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('Back to HelpMe'),
+                          child: const AppText('Back to HelpMe'),
                         ),
                     ],
                   ),

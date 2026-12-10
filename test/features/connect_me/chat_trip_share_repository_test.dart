@@ -23,9 +23,9 @@ void main() {
     final repo = ConnectMeApiRepository(ApiClient(config: ApiConfig('https://localhost:7120'), transport: transport));
     final message = await repo.sendTripShare(connectionId: 'c', tripId: 't', clientMessageId: 'id');
     expect(jsonDecode(transport.requests.single.body!), {'connectionId':'c','clientMessageId':'id','kind':'TripShare','tripId':'t','attachmentIds':[]});
-    expect(message.sharedTrip!.days.length, 2);
-    expect(message.sharedTrip!.days.first.places.single.visitMinutes, 45);
-    expect(message.sharedTrip!.days.last.places, isEmpty);
+    expect(message.tripShare!.days.length, 2);
+    expect(message.tripShare!.days.first.places.single.visitMinutes, 45);
+    expect(message.tripShare!.days.last.places, isEmpty);
     expect(message.preview, 'Shared a trip plan');
     final details = await repo.sharedTripPlaceDetails('c', 1);
     expect(details['a']!.name, 'Fort');

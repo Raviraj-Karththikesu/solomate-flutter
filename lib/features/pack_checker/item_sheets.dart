@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -128,7 +129,7 @@ class _ItemFormState extends State<_ItemForm> {
         controller: name,
         maxLength: 80,
         decoration: const InputDecoration(
-          labelText: 'Item name',
+          label: AppText('Item name'),
           counterText: '',
         ),
         onSubmitted: (_) => submit(),
@@ -136,7 +137,7 @@ class _ItemFormState extends State<_ItemForm> {
       if (widget.item == null) ...[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Select multiple'),
+          title: const AppText('Select multiple'),
           value: multi,
           onChanged: (v) => setState(() {
             multi = v;
@@ -170,12 +171,12 @@ class _ItemFormState extends State<_ItemForm> {
       ],
       ExpansionTile(
         tilePadding: EdgeInsets.zero,
-        title: const Text('Optional details'),
+        title: const AppText('Optional details'),
         children: [
           DropdownButtonFormField<String>(
             initialValue: category,
-            decoration: const InputDecoration(labelText: 'Category'),
-            hint: const Text('Automatic'),
+            decoration: const InputDecoration(label: AppText('Category')),
+            hint: const AppText('Automatic'),
             items: [
               for (final s in packCategories)
                 DropdownMenuItem(value: s, child: Text(s)),
@@ -184,7 +185,7 @@ class _ItemFormState extends State<_ItemForm> {
           ),
           Row(
             children: [
-              const Expanded(child: Text('Quantity')),
+              const Expanded(child: AppText('Quantity')),
               IconButton(
                 tooltip: 'Decrease quantity',
                 onPressed: quantity > 1
@@ -202,7 +203,7 @@ class _ItemFormState extends State<_ItemForm> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('High priority'),
+            title: const AppText('High priority'),
             value:
                 priority ?? (category ?? commonItems[name.text]) == 'Documents',
             onChanged: (v) => setState(() => priority = v),
@@ -217,7 +218,7 @@ class _ItemFormState extends State<_ItemForm> {
               if (photo != null)
                 TextButton(
                   onPressed: () => setState(() => photo = null),
-                  child: const Text('Remove photo'),
+                  child: const AppText('Remove photo'),
                 ),
             ],
           ),
@@ -397,7 +398,7 @@ Future<bool> confirmItem(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: const AppText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),

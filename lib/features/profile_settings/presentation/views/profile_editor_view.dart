@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/solo_tokens.dart';
@@ -94,12 +95,12 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
+              title: const AppText('Choose from gallery'),
               onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
             ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
+              title: const AppText('Take a photo'),
               onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
             ),
           ],
@@ -187,7 +188,7 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                 TextFormField(
                   controller: _name,
                   maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'Display name'),
+                  decoration: const InputDecoration(label: AppText('Display name')),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Display name is required'
                       : null,
@@ -210,7 +211,7 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                   controller: _city,
                   maxLength: 100,
                   decoration: const InputDecoration(
-                    labelText: 'City (optional)',
+                    label: AppText('City (optional)'),
                   ),
                 ),
                 const SizedBox(height: SoloSpacing.sm),
@@ -219,7 +220,7 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                   maxLength: 500,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    labelText: 'About me (optional)',
+                    label: AppText('About me (optional)'),
                   ),
                 ),
                 const SizedBox(height: SoloSpacing.md),
@@ -245,7 +246,12 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                       ),
                       photo: _photo,
                     );
-                    if (result && context.mounted) Navigator.of(context).pop();
+                    if (result && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: AppText('Profile saved successfully.')),
+                      );
+                      Navigator.of(context).pop();
+                    }
                   },
                 ),
               ],

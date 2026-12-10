@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_cancel_sheet.dart';
 
@@ -250,7 +251,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    const AppText(
                       'SoloMate Traveler',
                       style: TextStyle(color: muted, fontSize: 11),
                     ),
@@ -310,7 +311,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
               Icon(Icons.my_location_rounded, color: green, size: 23),
               SizedBox(width: 6),
               Expanded(
-                child: Text(
+                child: AppText(
                   'Track Helper Location',
                   style: TextStyle(
                     fontSize: 15,
@@ -341,7 +342,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
                       size: 30,
                     ),
                     SizedBox(height: 5),
-                    Text(
+                    AppText(
                       'Helper location',
                       style: TextStyle(
                         fontSize: 17,
@@ -350,7 +351,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
                       ),
                     ),
                     SizedBox(height: 5),
-                    Text(
+                    AppText(
                       'Live tracking unavailable',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: muted),
@@ -444,7 +445,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        const AppText(
           'Request Progress',
           style: TextStyle(
             fontSize: 17,
@@ -527,7 +528,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       icon: const Icon(Icons.close_rounded),
-      label: const Text(
+      label: const AppText(
         'Cancel Request',
         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
       ),

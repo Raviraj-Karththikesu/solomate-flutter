@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/foundation.dart';
 import 'in_app_navigation_screen.dart';
 
@@ -154,8 +155,8 @@ class _TripNavigationViewState extends State<TripNavigationView> {
       content: Text(status == 'Visited'
         ? '${arrived ? 'Arrival detected. ' : ''}Confirm only after visiting ${stop.attractionName}.'
         : 'Skip ${stop.attractionName}? It will remain in your itinerary as skipped.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Not now')),
-        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const Text('Confirm'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(dialog, false), child: const AppText('Not now')),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: const AppText('Confirm'))],
     ));
     if (!mounted || approved != true) return;
     if (await _saveProgress(stop, status) && mounted) {
@@ -215,9 +216,9 @@ class _TripNavigationViewState extends State<TripNavigationView> {
         if (stop != null && _isOpen(stop)) ...[
           Text('Selected: ${stop.attractionName}'),
           Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: _locked ? null : () => _confirmProgress(stop, 'Visited'), child: const Text('Mark visited')),
-            OutlinedButton(onPressed: _locked ? null : () => _confirmProgress(stop, 'Skipped'), child: const Text('Skip stop')),
-            if (place != null && _canNavigate(place)) TextButton(onPressed: _locked ? null : () => _navigate(place, external: true), child: const Text('Open Google Maps')),
+            OutlinedButton(onPressed: _locked ? null : () => _confirmProgress(stop, 'Visited'), child: const AppText('Mark visited')),
+            OutlinedButton(onPressed: _locked ? null : () => _confirmProgress(stop, 'Skipped'), child: const AppText('Skip stop')),
+            if (place != null && _canNavigate(place)) TextButton(onPressed: _locked ? null : () => _navigate(place, external: true), child: const AppText('Open Google Maps')),
           ]),
         ] else if (resolved == total && total > 0) const Text('All stops resolved. End Trip when ready.'),
       ],
@@ -226,7 +227,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
 
   void _viewItinerary(Map<String, Attraction> places, RouteEstimate? route) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: tripPlanningTheme(), child: Scaffold(
-      appBar: AppBar(title: const Text('SoloMate | Trip Planner', style: TextStyle(fontSize: 18))),
+      appBar: AppBar(title: const AppText('SoloMate | Trip Planner', style: TextStyle(fontSize: 18))),
       body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: TripPlanDetailsView(
         repository: widget.repository, title: _trip.title, district: _trip.districtName,
         startDate: _trip.startDate, endDate: _trip.endDate, days: _progressDays,
@@ -244,7 +245,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
 
   Future<void> _chooseStop(Map<String, Attraction> places, RouteEstimate? route) async {
     final picked = await showModalBottomSheet<int>(context: context, showDragHandle: true, builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Padding(padding: EdgeInsets.all(12), child: Text('Trip Stops', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+      const Padding(padding: EdgeInsets.all(12), child: AppText('Trip Stops', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
       Flexible(child: ListView(shrinkWrap: true, children: [
         for (final (i, stop) in _stops.indexed) ListTile(
           leading: CircleAvatar(backgroundColor: i == _selected ? tripGreen : tripMint, foregroundColor: i == _selected ? Colors.white : tripGreen, child: Text('${i + 1}')),
@@ -306,7 +307,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
               ],
               const SizedBox(height: 6), _stats(place, leg),
               const Padding(padding: EdgeInsets.fromLTRB(2, 7, 2, 4), child: Text('Distance and time are planned incoming road-leg estimates, not remaining distance or live ETA.', style: TextStyle(fontSize: 11))),
-              Row(children: [const Icon(Icons.place_outlined, color: tripGreen, size: 24), const SizedBox(width: 5), Expanded(child: Text('Trip Itinerary${stop == null ? '' : ' – Day ${_dayFor(stop)}'}', style: const TextStyle(color: tripInk, fontSize: 17, fontWeight: FontWeight.w900))), TextButton(onPressed: () => _viewItinerary(places, route), child: const Text('View Itinerary ›', style: TextStyle(fontSize: 12)))]),
+              Row(children: [const Icon(Icons.place_outlined, color: tripGreen, size: 24), const SizedBox(width: 5), Expanded(child: Text('Trip Itinerary${stop == null ? '' : ' – Day ${_dayFor(stop)}'}', style: const TextStyle(color: tripInk, fontSize: 17, fontWeight: FontWeight.w900))), TextButton(onPressed: () => _viewItinerary(places, route), child: const AppText('View Itinerary ›', style: TextStyle(fontSize: 12)))]),
               if (_stops.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No scheduled stops are available.'))
               else SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (final (i, item) in _stops.indexed) _stopCard(i, item, _place(item, places), _leg(route, item), places),
@@ -317,7 +318,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
           ])),
           Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 8), child: LayoutBuilder(builder: (context, constraints) {
             final stopsButton = OutlinedButton(onPressed: _locked || _stops.isEmpty ? null : () => _chooseStop(places, route),
-              style: OutlinedButton.styleFrom(foregroundColor: tripGreen, side: const BorderSide(color: tripGreen), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: const Text('Trip Stops', textAlign: TextAlign.center));
+              style: OutlinedButton.styleFrom(foregroundColor: tripGreen, side: const BorderSide(color: tripGreen), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: const AppText('Trip Stops', textAlign: TextAlign.center));
             final navigateButton = TripActionButton(label: kIsWeb || defaultTargetPlatform != TargetPlatform.android ? 'Open Google Maps' : 'Start Navigation', onPressed: _locked || stop == null || !_isOpen(stop) || place == null || !_canNavigate(place) ? null : () => _navigate(place));
             final endButton = OutlinedButton(onPressed: _locked ? null : () => widget.onEnd(_version),
               style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB42318), side: const BorderSide(color: Color(0xFFB42318)), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11), minimumSize: const Size(0, 48), textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), child: Text(widget.busy ? 'Updating…' : '■ End Trip', textAlign: TextAlign.center));
@@ -352,7 +353,7 @@ class _TripNavigationViewState extends State<TripNavigationView> {
     _metric(Icons.alt_route, 'Selected stop', place?.name ?? 'None'),
   ])));
 
-  Widget _metric(IconData icon, String title, String value) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Column(children: [Icon(icon, color: tripGreen, size: 24), Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)), Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))])));
+  Widget _metric(IconData icon, String title, String value) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Column(children: [Icon(icon, color: tripGreen, size: 24), AppText(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)), Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))])));
 
   Widget _stopCard(int index, TripStop stop, Attraction place, RouteLeg? leg, Map<String, Attraction> places) => SizedBox(width: 150, child: Card(margin: const EdgeInsets.only(right: 7, bottom: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: index == _selected ? tripGreen : const Color(0xFFE2E8DF), width: index == _selected ? 2 : 1)), child: Padding(padding: const EdgeInsets.all(5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     InkWell(onTap: () => _select(index, places), child: Stack(children: [TripPlacePhoto(repository: widget.repository, place: place, asset: tripDetailPhotoAsset(place), height: 90), Positioned(top: 5, left: 5, child: CircleAvatar(radius: 13, backgroundColor: tripGreen, foregroundColor: Colors.white, child: Text('${index + 1}')))])),

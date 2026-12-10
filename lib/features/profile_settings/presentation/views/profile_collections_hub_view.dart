@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
@@ -20,7 +21,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My travel profile')),
+    appBar: AppBar(title: const AppText('My travel profile')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(SoloSpacing.md),
@@ -41,7 +42,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
                 Icons.contact_emergency_outlined,
                 color: SoloPalette.forest,
               ),
-              title: const Text('Emergency contacts'),
+              title: const AppText('Emergency contacts'),
               subtitle: const Text('View and manage your trusted contacts'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
@@ -61,7 +62,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
                 Icons.bookmarks_outlined,
                 color: SoloPalette.forest,
               ),
-              title: const Text('Saved places'),
+              title: const AppText('Saved places'),
               subtitle: const Text(
                 'View saved attractions and remove bookmarks',
               ),
@@ -80,7 +81,7 @@ final class ProfileCollectionsHubView extends StatelessWidget {
                 Icons.interests_outlined,
                 color: SoloPalette.forest,
               ),
-              title: const Text('Travel interests'),
+              title: const AppText('Travel interests'),
               subtitle: const Text('Review existing interest selections'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(

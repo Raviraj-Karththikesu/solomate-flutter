@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +102,7 @@ class _NearMeScreenState extends State<NearMeScreen> {
     final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Enable Near Me?'),
       content: const Text('For 15 minutes, other opted-in travelers in the same approximate area can see your profile. Only a coarse area from your device is sent; no exact coordinates, distance or live tracking are shared. The area stays fixed until expiry. You can stop sharing at any time.'),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const AppText('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Use my approximate area'))],
     ));
     if (!mounted || accepted != true) return;
@@ -151,18 +152,18 @@ class _NearMeScreenState extends State<NearMeScreen> {
     final active = state?.expiresAt?.isAfter(DateTime.now()) == true;
     final cooling = state?.retryAt?.isAfter(DateTime.now()) == true;
     String localTime(DateTime? value) => value?.toLocal().toString().split('.').first ?? '';
-    return Scaffold(appBar: AppBar(title: const Text('Near Me'), actions: [
+    return Scaffold(appBar: AppBar(title: const AppText('Near Me'), actions: [
       IconButton(tooltip: 'Refresh nearby travelers', onPressed: _busy ? null : _refresh, icon: const Icon(Icons.refresh)),
     ]), body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Discover travelers in your area', style: theme.textTheme.titleLarge),
+      AppText('Discover travelers in your area', style: theme.textTheme.titleLarge),
       const SizedBox(height: 8),
       const Text('Near Me uses an approximate area of about 11 km across in Sri Lanka, not an exact search radius. Both travelers must opt in. Sharing lasts 15 minutes, even if you leave this screen, and resets on backend restart.'),
       if (_busy) const LinearProgressIndicator(),
       if (_live == null) const Text('Connect Me is unavailable.'),
       if (_error != null) ...[
         const SizedBox(height: 12), Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-        TextButton(onPressed: _busy ? null : _refresh, child: const Text('Try again')),
-        OutlinedButton(onPressed: _busy ? null : _disable, child: const Text('Stop sharing')),
+        TextButton(onPressed: _busy ? null : _refresh, child: const AppText('Try again')),
+        OutlinedButton(onPressed: _busy ? null : _disable, child: const AppText('Stop sharing')),
       ],
       if (state != null) ...[
         const SizedBox(height: 16),
@@ -170,18 +171,18 @@ class _NearMeScreenState extends State<NearMeScreen> {
         if (active) ...[
           Card(child: ListTile(leading: const Icon(Icons.location_on_outlined), title: const Text('Approximate area sharing active'),
             subtitle: Text('Expires ${localTime(state.expiresAt)}'))),
-          OutlinedButton.icon(onPressed: _busy ? null : _disable, icon: const Icon(Icons.visibility_off_outlined), label: const Text('Stop sharing')),
+          OutlinedButton.icon(onPressed: _busy ? null : _disable, icon: const Icon(Icons.visibility_off_outlined), label: const AppText('Stop sharing')),
         ] else if (cooling)
           Text('Sharing stopped or invalidated. You can enable a new area after ${localTime(state.retryAt)}.')
         else if (state.discoveryEnabled)
-          FilledButton.icon(onPressed: _busy ? null : _enable, icon: const Icon(Icons.my_location), label: const Text('Enable Near Me')),
+          FilledButton.icon(onPressed: _busy ? null : _enable, icon: const Icon(Icons.my_location), label: const AppText('Enable Near Me')),
       ],
       if (active) ...[
         const SizedBox(height: 20),
         SegmentedButton<bool>(
           segments: const [
-            ButtonSegment(value: false, icon: Icon(Icons.list), label: Text('List View')),
-            ButtonSegment(value: true, icon: Icon(Icons.map_outlined), label: Text('Map View')),
+            ButtonSegment(value: false, icon: Icon(Icons.list), label: AppText('List View')),
+            ButtonSegment(value: true, icon: Icon(Icons.map_outlined), label: AppText('Map View')),
           ],
           selected: {_showMap},
           onSelectionChanged: (selection) => setState(() => _showMap = selection.single),
@@ -202,7 +203,7 @@ class _NearMeScreenState extends State<NearMeScreen> {
         ],
       ],
       if (active && results != null) ...[
-        const SizedBox(height: 20), Text('Travelers in your area', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 20), AppText('Travelers in your area', style: theme.textTheme.titleLarge),
         if (results.travelers.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 16),
           child: Text('No travelers in your approximate area yet. Nearby people must enable Near Me too.')),
         for (final person in results.travelers)
@@ -213,7 +214,7 @@ class _NearMeScreenState extends State<NearMeScreen> {
                 Text(person.name, style: theme.textTheme.titleMedium), Text('${person.country}${person.verified ? ' · Verified email' : ''}'),
                 const Text('Same approximate area'),
               ]))]),
-            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _view(person), child: const Text('View Profile'))),
+            Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _view(person), child: const AppText('View Profile'))),
           ]))),
         if (results.hasMore) const Text('Showing up to 50 travelers.'),
       ],

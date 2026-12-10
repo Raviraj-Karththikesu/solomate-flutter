@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 class HelpMeArrivedScreen extends StatelessWidget {
   const HelpMeArrivedScreen({
@@ -158,7 +159,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          const AppText(
                             'Helper Arrived!',
                             style: TextStyle(
                               color: forest,
@@ -206,7 +207,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           const Icon(Icons.location_on_rounded, color: green, size: 30),
           const SizedBox(height: 5),
-          const Text(
+          const AppText(
             'Location Tracking',
             style: TextStyle(
               color: forest,
@@ -214,7 +215,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
-          const Text(
+          const AppText(
             'Live map unavailable',
             style: TextStyle(fontSize: 12, color: forest),
           ),
@@ -308,7 +309,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                     color: mint,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
+                  child: const AppText(
                     'SoloMate Traveler',
                     style: TextStyle(
                       color: forest,
@@ -409,7 +410,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
           const Row(
             children: [
               Expanded(
-                child: Text(
+                child: AppText(
                   'Request Progress',
                   style: TextStyle(
                     fontSize: 17,
@@ -420,7 +421,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               ),
               Icon(Icons.sensors, color: green, size: 18),
               SizedBox(width: 4),
-              Text(
+              AppText(
                 'Tracking offline',
                 style: TextStyle(
                   fontSize: 11,
@@ -537,7 +538,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   "What's Next?",
                   style: TextStyle(
                     fontSize: 20,
@@ -546,7 +547,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 5),
-                Text(
+                AppText(
                   'Confirm that you have received the help and complete the request.',
                   style: TextStyle(
                     fontSize: 13,
@@ -585,7 +586,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
             children: [
               Icon(Icons.check_rounded, color: Colors.white, size: 29),
               SizedBox(width: 9),
-              Text(
+              AppText(
                 'Mark as Completed',
                 style: TextStyle(
                   color: Colors.white,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -219,29 +220,29 @@ final class _ChatScreenState extends State<ChatScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.reply),
-              title: const Text('Reply'),
+              title: const AppText('Reply'),
               onTap: () => Navigator.pop(sheetContext, 'reply'),
             ),
             if (message.kind == 'Text')
               ListTile(
                 leading: const Icon(Icons.copy),
-                title: const Text('Copy text'),
+                title: const AppText('Copy text'),
                 onTap: () => Navigator.pop(sheetContext, 'copy'),
               ),
             ListTile(
               leading: const Icon(Icons.forward),
-              title: const Text('Forward'),
+              title: const AppText('Forward'),
               onTap: () => Navigator.pop(sheetContext, 'forward'),
             ),
             if (mine && message.kind == 'Text')
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit'),
+                title: const AppText('Edit'),
                 onTap: () => Navigator.pop(sheetContext, 'edit'),
               ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete for me'),
+              title: const AppText('Delete for me'),
               onTap: () => Navigator.pop(sheetContext, 'delete'),
             ),
           ],
@@ -303,7 +304,7 @@ final class _ChatScreenState extends State<ChatScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(title: Text('Forward to')),
+            const ListTile(title: AppText('Forward to')),
             for (final item in connections)
               ListTile(
                 leading: const Icon(Icons.person_outline),
@@ -362,7 +363,7 @@ final class _ChatScreenState extends State<ChatScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const Text(
+                    const AppText(
                       'Connected traveler',
                       style: TextStyle(fontSize: 12),
                     ),
@@ -398,7 +399,7 @@ final class _ChatScreenState extends State<ChatScreen> {
             Text(_failure!.userMessage),
             TextButton(
               onPressed: () => _refresh(initial: true),
-              child: const Text('Try again'),
+              child: const AppText('Try again'),
             ),
           ],
         ),
@@ -409,7 +410,7 @@ final class _ChatScreenState extends State<ChatScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(SoloSpacing.lg),
-          child: Text('Say hello! Messages you send appear here.'),
+          child: AppText('Say hello! Messages you send appear here.'),
         ),
       );
     }
@@ -459,7 +460,7 @@ final class _ChatScreenState extends State<ChatScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (message.isForwarded)
-                Text(
+                AppText(
                   'Forwarded',
                   style: TextStyle(
                     fontSize: 11,
@@ -563,7 +564,7 @@ final class _ChatScreenState extends State<ChatScreen> {
               maxLength: 2000,
               textInputAction: TextInputAction.send,
               decoration: InputDecoration(
-                hintText: 'Type a message...',
+                hint: AppText('Type a message...'),
                 counterText: '',
                 filled: true,
                 contentPadding: const EdgeInsets.symmetric(

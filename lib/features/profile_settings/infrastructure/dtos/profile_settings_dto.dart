@@ -49,6 +49,16 @@ abstract final class ProfileSettingsDto {
     final photoUri = photo == null || photo.isEmpty
         ? null
         : Uri.tryParse(photo);
+    final apiPhoto = photoUri != null &&
+        !photoUri.hasScheme &&
+        !photoUri.hasAuthority &&
+        !photoUri.hasFragment &&
+        photo!.startsWith('/api/v1/users/') &&
+        photoUri.path.toLowerCase() == '/api/v1/users/${id.toLowerCase()}/photo';
+    final httpsPhoto = photoUri != null &&
+        photoUri.scheme == 'https' &&
+        photoUri.host.isNotEmpty &&
+        photoUri.userInfo.isEmpty;
     if (!_guid.hasMatch(id) ||
         id == '00000000-0000-0000-0000-000000000000' ||
         !RegExp(r'^[A-Z]{2}$').hasMatch(country) ||
@@ -56,7 +66,7 @@ abstract final class ProfileSettingsDto {
         version.length != 12 ||
         (photo != null &&
             photo.isNotEmpty &&
-            (photoUri == null || photoUri.scheme != 'https'))) {
+            !apiPhoto && !httpsPhoto)) {
       throw const FormatException('Invalid profile contract.');
     }
     return ProfileDetails(

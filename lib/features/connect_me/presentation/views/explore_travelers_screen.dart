@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -83,7 +84,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'Notifications',
                   style: TextStyle(
                     fontSize: 23,
@@ -97,7 +98,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                 if (requests.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 30),
-                    child: Center(child: Text('No notifications')),
+                    child: Center(child: AppText('No notifications')),
                   ),
                 for (final traveler in requests)
                   Card(
@@ -313,7 +314,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           ),
                           const SizedBox(width: 10),
                           const Expanded(
-                            child: Text(
+                            child: AppText(
                               'Filter Travelers',
                               style: TextStyle(
                                 fontSize: 22,
@@ -332,7 +333,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      const Text(
+                      const AppText(
                         'Travel Interests',
                         style: TextStyle(
                           fontSize: 18,
@@ -342,7 +343,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       ),
                       const SizedBox(height: 8),
                       if (entries.isEmpty)
-                        const Text('No interests available.')
+                        const AppText('No interests available.')
                       else
                         Wrap(
                           spacing: 8,
@@ -380,7 +381,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.location_on_outlined),
-                          title: const Text('Trip Match'),
+                          title: const AppText('Trip Match'),
                           subtitle: const Text('Choose a saved trip and manage matching consent'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(sheetContext).pop(<String>{'__trip_match__'}),
@@ -393,7 +394,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           Icons.location_on_outlined,
                           color: Color(0xFF073F2C),
                         ),
-                        title: const Text(
+                        title: const AppText(
                           'Trip Match',
                           style: TextStyle(
                             fontSize: 16,
@@ -420,7 +421,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.my_location_outlined),
-                          title: const Text('Near Me'),
+                          title: const AppText('Near Me'),
                           subtitle: const Text('Manage approximate area sharing'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(sheetContext).pop(<String>{'__near_me__'}),
@@ -433,7 +434,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           Icons.my_location_outlined,
                           color: Color(0xFF073F2C),
                         ),
-                        title: const Text(
+                        title: const AppText(
                           'Near Me',
                           style: TextStyle(
                             fontSize: 16,
@@ -441,7 +442,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                             color: Color(0xFF073F2C),
                           ),
                         ),
-                        subtitle: const Text(
+                        subtitle: const AppText(
                           'Discover nearby travelers',
                           style: TextStyle(
                             fontSize: 13,
@@ -485,7 +486,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               onPressed: () {
                                 Navigator.of(sheetContext).pop(<String>{});
                               },
-                              child: const Text('Clear Filters'),
+                              child: const AppText('Clear Filters'),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -507,7 +508,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 Navigator.of(sheetContext)
                                     .pop(Set<String>.of(draft));
                               },
-                              child: const Text('Apply Filters'),
+                              child: const AppText('Apply Filters'),
                             ),
                           ),
                         ],
@@ -799,7 +800,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 ),
                                 const SizedBox(width: 7),
                                 Flexible(
-                                  child: Text(
+                                  child: AppText(
                                     'Connect Me',
                                     maxLines: 1,
                                     softWrap: false,
@@ -888,7 +889,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                 textAlignVertical: TextAlignVertical.center,
                                 style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
-                                  hintText: 'Search travelers by name...',
+                                  hint: AppText('Search travelers by name...'),
                                   counterText: '',
                                   hintStyle: TextStyle(fontSize: 13),
                                   prefixIcon: Icon(Icons.search, size: 21),
@@ -999,7 +1000,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
             const SizedBox(height: 20),
             Row(
               children: [
-                Expanded(child: Text(
+                Expanded(child: AppText(
                   'Discover Travelers',
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
@@ -1037,7 +1038,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         title: Text(_live!.preferencesFailure!.userMessage),
                         trailing: TextButton(
                           onPressed: _live!.loadPreferences,
-                          child: const Text('Retry'),
+                          child: const AppText('Retry'),
                         ),
                       ),
                   ],
@@ -1118,7 +1119,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                       if (_live?.failure != null)
                         TextButton(
                           onPressed: _live!.refresh,
-                          child: const Text('Try again'),
+                          child: const AppText('Try again'),
                         ),
                     ],
                   ),

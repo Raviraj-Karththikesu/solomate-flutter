@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'package:solomate_flutter/core/localization/app_language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -5,6 +8,7 @@ import '../../../core/config/maps_config.dart';
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_map.dart';
+import 'nearby_attraction_photo.dart';
 import 'trip_ui.dart';
 
 const tripInk = Color(0xFF101C32);
@@ -18,7 +22,7 @@ Future<void> openTripLink(BuildContext context, Uri uri) async {
   if (context.mounted) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Unable to open this link.')));
+    ).showSnackBar(const SnackBar(content: AppText('Unable to open this link.')));
   }
 }
 
@@ -77,7 +81,7 @@ class _TripPlacePhotoState extends State<TripPlacePhoto> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.landscape_outlined, color: tripGreen, size: 30),
-          Text(
+          AppText(
             'Photo unavailable',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 10),
@@ -188,9 +192,22 @@ class PlaceDetailScreen extends StatelessWidget {
   final String? category;
   final String? asset;
   final Widget? extra;
-  String get _distance => place.distanceKm == null
-      ? 'Unknown'
-      : '${place.distanceKm!.toStringAsFixed(1)} km';
+  double? get _distanceKm {
+    if (place.distanceKm != null && place.distanceKm!.isFinite && place.distanceKm! >= 0) {
+      return place.distanceKm;
+    }
+    final lat = place.latitude;
+    final lng = place.longitude;
+    if (lat == null || lng == null || !lat.isFinite || !lng.isFinite ||
+        lat.abs() > 90 || lng.abs() > 180 || !origin.latitude.isFinite ||
+        !origin.longitude.isFinite || origin.latitude.abs() > 90 || origin.longitude.abs() > 180) return null;
+    double rad(double degrees) => degrees * math.pi / 180;
+    final a = math.pow(math.sin(rad(lat - origin.latitude) / 2), 2) +
+        math.cos(rad(origin.latitude)) * math.cos(rad(lat)) *
+        math.pow(math.sin(rad(lng - origin.longitude) / 2), 2);
+    return 6371 * 2 * math.asin(math.sqrt(a.clamp(0, 1)));
+  }
+  String get _distance => '${_distanceKm!.toStringAsFixed(1)} km';
   String get _visit => '${place.defaultVisitMinutes ?? 60} min';
   String get _address => place.address ?? district;
   String? get _category => place.category ?? category;
@@ -216,7 +233,7 @@ class PlaceDetailScreen extends StatelessWidget {
             Icon(Icons.terrain, size: 26),
             SizedBox(width: 7),
             Flexible(
-              child: Text(
+              child: AppText(
                 'SoloMate | Trip Planner',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
@@ -232,7 +249,19 @@ class PlaceDetailScreen extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                Stack(
+                // Catalogue cards already resolve a verified Google photo by
+                // attraction ID. Reuse that loader, including its attribution.
+                if (place.googlePlaceId == null)
+                  NearbyAttractionPhoto(
+                    key: ValueKey(place.attractionId),
+                    repository: repository,
+                    place: place,
+                    asset: asset,
+                    height: 205,
+                    radius: 0,
+                  )
+                else
+                  Stack(
                   children: [
                     TripPlacePhoto(
                       repository: repository,
@@ -268,7 +297,7 @@ class PlaceDetailScreen extends StatelessWidget {
                   ],
                 ),
                 Container(
-                  transform: Matrix4.translationValues(0, -8, 0),
+                  transform: Matrix4.translationValues(0, place.googlePlaceId == null ? 0 : -8, 0),
                   padding: const EdgeInsets.fromLTRB(13, 14, 13, 10),
                   decoration: const BoxDecoration(
                     color: Colors.white,
@@ -314,118 +343,22 @@ class PlaceDetailScreen extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              _metric(
-                                Icons.directions_walk,
-                                'Distance',
-                                _distance,
-                              ),
-                              _metric(Icons.terrain, 'Elevation', 'Unknown'),
-                              _metric(
-                                Icons.signal_cellular_alt,
-                                'Difficulty',
-                                'Unknown',
-                              ),
+                              if (_distanceKm != null)
+                                _metric(Icons.directions_walk, 'Distance', _distance),
                               _metric(Icons.schedule, 'Est. visit', _visit),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const AppText(
                         'Distance is straight-line; visit duration is a planning estimate.',
                         style: TextStyle(fontSize: 10),
                       ),
-                      _heading(Icons.menu_book_outlined, 'About This Place'),
-                      Text(
-                        place.description ?? 'No verified description is available for this place.',
-                        style: const TextStyle(fontSize: 14, height: 1.4),
-                      ),
-                      _heading(Icons.verified_outlined, 'Highlights'),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 7,
-                        children: [
-                          if (_category != null && _category!.isNotEmpty)
-                            _highlight(Icons.explore_outlined, _category!),
-                          if (place.photoName != null ||
-                              (asset != null && place.googlePlaceId == null))
-                            _highlight(
-                              Icons.photo_camera_outlined,
-                              'Photo available',
-                            ),
-                          if (_hasLocation)
-                            _highlight(
-                              Icons.location_on_outlined,
-                              'Location available',
-                            ),
-                          if (place.googlePlaceId != null)
-                            _highlight(Icons.map_outlined, 'Google Maps'),
-                          if (_category == null &&
-                              place.photoName == null &&
-                              asset == null &&
-                              !_hasLocation)
-                            const Text('No verified highlights available.'),
-                        ],
-                      ),
-                      const SizedBox(height: 15),
-                      Card(
-                        margin: EdgeInsets.zero,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: const BoxDecoration(
-                                color: tripMint,
-                                borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(16),
-                                ),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.info_outline, color: tripGreen),
-                                  SizedBox(width: 7),
-                                  Expanded(
-                                    child: Text(
-                                      'Visitor Information',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        color: tripInk,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                                horizontal: 5,
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _metric(
-                                    Icons.calendar_month,
-                                    'Open hours',
-                                    place.openingHours ?? 'Unverified',
-                                  ),
-                                  _metric(
-                                    Icons.confirmation_number_outlined,
-                                    'Entry cost',
-                                    'Unknown',
-                                  ),
-                                  _metric(
-                                    Icons.timer_outlined,
-                                    'Time needed',
-                                    _visit,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      _VisitorDetails(
+                        repository: repository,
+                        place: place,
+                        category: _category,
                       ),
                       const SizedBox(height: 12),
                       Card(
@@ -454,23 +387,15 @@ class PlaceDetailScreen extends StatelessWidget {
                                   ),
                                 ),
                               const SizedBox(height: 6),
-                              Text(
-                                'Distance from ${origin.name}',
-                                style: const TextStyle(fontSize: 12),
-                              ),
-                              Text(
-                                _distance,
-                                style: const TextStyle(
-                                  color: tripGreen,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 21,
-                                ),
-                              ),
+                              if (_distanceKm != null) ...[
+                                Text('Distance from ${origin.name}', style: const TextStyle(fontSize: 12)),
+                                Text(_distance, style: const TextStyle(color: tripGreen, fontWeight: FontWeight.w900, fontSize: 21)),
+                              ],
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     openTripLink(context, _directions),
                                 icon: const Icon(Icons.near_me_outlined),
-                                label: const Text('Get Directions'),
+                                label: const AppText('Get Directions'),
                               ),
                             ],
                           ),
@@ -523,25 +448,6 @@ class PlaceDetailScreen extends StatelessWidget {
       ),
     ),
   );
-  Widget _heading(IconData icon, String label) => Padding(
-    padding: const EdgeInsets.only(top: 15, bottom: 8),
-    child: Row(
-      children: [
-        Icon(icon, color: tripGreen, size: 25),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: tripInk,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
   Widget _metric(IconData icon, String label, String value) => Expanded(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -550,8 +456,7 @@ class PlaceDetailScreen extends StatelessWidget {
         children: [
           Icon(icon, color: tripGreen, size: 24),
           const SizedBox(height: 3),
-          Text(
-            label,
+          AppText(label,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 10),
           ),
@@ -564,25 +469,206 @@ class PlaceDetailScreen extends StatelessWidget {
       ),
     ),
   );
-  Widget _highlight(IconData icon, String label) => Container(
-    width: 100,
-    padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF6FAF5),
-      border: Border.all(color: const Color(0xFFDDE9DF)),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: tripGreen, size: 26),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
+}
+
+
+/// Fetches once per opened screen. Provider data stays in memory and does not
+/// change the attraction, saved trip or discovery state.
+class _VisitorDetails extends StatefulWidget {
+  const _VisitorDetails({required this.repository, required this.place, this.category});
+  final TripPlanningApiRepository repository;
+  final Attraction place;
+  final String? category;
+  @override
+  State<_VisitorDetails> createState() => _VisitorDetailsState();
+}
+
+class _VisitorDetailsState extends State<_VisitorDetails> {
+  Future<Map<String, Object?>>? _details;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _VisitorDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.place.googlePlaceId != widget.place.googlePlaceId ||
+        oldWidget.repository != widget.repository) _load();
+  }
+
+  void _load() {
+    final id = widget.place.googlePlaceId;
+    _details = id == null || id.isEmpty ? null : widget.repository.visitorDetails(id);
+  }
+
+  Map<String, Object?> _map(Object? value) => value is Map<String, Object?> ? value : const {};
+  String? _text(Object? value) => value is String && value.trim().isNotEmpty ? value : null;
+  List<Object?> _list(Object? value) => value is List<Object?> ? value : const [];
+  String? _localized(Object? value) => _text(_map(value)['text']);
+  Widget _heading(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 15, bottom: 8),
+    child: Row(children: [Icon(icon, color: tripGreen, size: 25), const SizedBox(width: 7),
+      Expanded(child: AppText(text, style: const TextStyle(color: tripInk, fontSize: 20, fontWeight: FontWeight.w900)))]),
+  );
+  Widget _line(IconData icon, String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: tripGreen, size: 20), const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        AppText(label, style: const TextStyle(fontWeight: FontWeight.w700)), Text(value),
+      ])),
+    ]),
+  );
+  Widget _link(BuildContext context, String label, Object? raw) {
+    final uri = raw is String ? Uri.tryParse(raw) : null;
+    if (uri == null || !['https', 'http'].contains(uri.scheme) || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Align(alignment: Alignment.centerLeft, child: TextButton(
+      onPressed: () => openTripLink(context, uri), child: AppText(label),
+    ));
+  }
+  String? _money(Object? raw) {
+    final money = _map(raw);
+    final code = _text(money['currencyCode']);
+    final units = double.tryParse('${money['units'] ?? '0'}');
+    final nanos = money['nanos'];
+    if (code == null || units == null || !units.isFinite) return null;
+    final value = units + (nanos is num ? nanos / 1000000000 : 0);
+    return '$code ${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}';
+  }
+  String? _price(Map<String, Object?> data) {
+    final range = _map(data['priceRange']);
+    final start = _money(range['startPrice']);
+    final end = _money(range['endPrice']);
+    if (start != null && end != null) return '$start – $end';
+    if (start != null) return 'From $start';
+    if (end != null) return 'Up to $end';
+    return const <String, String>{
+      'PRICE_LEVEL_FREE': 'Free', 'PRICE_LEVEL_INEXPENSIVE': 'Inexpensive',
+      'PRICE_LEVEL_MODERATE': 'Moderate', 'PRICE_LEVEL_EXPENSIVE': 'Expensive',
+      'PRICE_LEVEL_VERY_EXPENSIVE': 'Very expensive',
+    }[data['priceLevel']];
+  }
+  Widget _chip(String name) => Chip(label: AppText(name), avatar: const Icon(Icons.check, size: 16, color: tripGreen));
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, Object?>>(
+    future: _details,
+    builder: (context, snapshot) {
+      // Do not show stale data while a different place is loading.
+      final d = snapshot.connectionState == ConnectionState.done ? snapshot.data ?? const <String, Object?>{} : const <String, Object?>{};
+      final place = widget.place;
+      final category = _localized(d['primaryTypeDisplayName']) ?? widget.category;
+      final description = _localized(d['editorialSummary']) ?? _text(place.description);
+      final regular = _map(d['regularOpeningHours']);
+      final current = _map(d['currentOpeningHours']);
+      final hours = _list(regular['weekdayDescriptions']).whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+      final status = d['businessStatus'] == 'CLOSED_PERMANENTLY' ? 'Permanently closed'
+          : d['businessStatus'] == 'CLOSED_TEMPORARILY' ? 'Temporarily closed'
+          : current['openNow'] == true ? 'Open now' : current['openNow'] == false ? 'Closed now' : null;
+      final phone = _text(d['internationalPhoneNumber']) ?? _text(d['nationalPhoneNumber']);
+      final price = _price(d);
+      final access = _map(d['accessibilityOptions']);
+      final parking = _map(d['parkingOptions']);
+      final facilities = <String>[
+        for (final entry in const {'dineIn':'Dine-in','takeout':'Takeaway','delivery':'Delivery',
+          'reservable':'Reservations','servesBreakfast':'Breakfast','servesLunch':'Lunch',
+          'servesDinner':'Dinner','servesVegetarianFood':'Vegetarian food'}.entries)
+          if (d[entry.key] == true) entry.value,
+        for (final entry in const {'wheelchairAccessibleEntrance':'Wheelchair-accessible entrance',
+          'wheelchairAccessibleParking':'Accessible parking','wheelchairAccessibleRestroom':'Accessible restroom',
+          'wheelchairAccessibleSeating':'Accessible seating'}.entries)
+          if (access[entry.key] == true) entry.value,
+        for (final entry in const {'freeParkingLot':'Free parking lot','paidParkingLot':'Paid parking lot',
+          'freeStreetParking':'Free street parking','paidStreetParking':'Paid street parking'}.entries)
+          if (parking[entry.key] == true) entry.value,
+      ];
+      final reviews = _list(d['reviews']).map(_map).where((r) => _text(_map(r['authorAttribution'])['displayName']) != null).toList();
+      final photos = _list(d['photos']).map(_map).where((p) => _text(p['name']) != null && p['name'] != place.photoName).take(4).toList();
+      final rating = d['rating'];
+      final count = d['userRatingCount'];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_details != null && snapshot.connectionState != ConnectionState.done) ...[
+          const SizedBox(height: 12), const LinearProgressIndicator(),
+          const AppText('Loading place information…'),
+        ],
+        if (snapshot.hasError) Row(children: [
+          const Expanded(child: AppText('Additional place information is temporarily unavailable.')),
+          TextButton(onPressed: () => setState(_load), child: const AppText('Retry')),
+        ]),
+        if (category != null) ...[const SizedBox(height: 8), Chip(label: Text(category))],
+        if (rating is num && rating >= 1 && rating <= 5)
+          _line(Icons.star_rounded, 'Google Maps rating', '${rating.toStringAsFixed(1)} / 5${count is num ? ' · ${count.toInt()} ratings' : ''}'),
+        if (status != null) _line(Icons.schedule, 'Current status', status),
+        if (description != null) ...[
+          _heading(Icons.menu_book_outlined, 'About This Place'),
+          Text(description, style: const TextStyle(fontSize: 14, height: 1.4)),
+          if (_localized(d['editorialSummary']) != null) const AppText('Source: Google Maps', style: TextStyle(fontSize: 11)),
+        ],
+        if (facilities.isNotEmpty) ...[
+          _heading(Icons.verified_outlined, 'Activities & Facilities'),
+          Wrap(spacing: 6, runSpacing: 4, children: facilities.map(_chip).toList()),
+        ],
+        if (hours.isNotEmpty || _text(place.openingHours) != null || price != null || phone != null || _text(d['websiteUri']) != null) ...[
+          _heading(Icons.info_outline, 'Visitor Information'),
+          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (hours.isNotEmpty) _line(Icons.calendar_month, 'Regular opening hours', hours.join('\n'))
+              else if (_text(place.openingHours) != null) _line(Icons.calendar_month, 'Opening hours', place.openingHours!),
+              if (price != null) _line(Icons.payments_outlined, 'Price range (not admission fee)', price),
+              if (phone != null) _line(Icons.phone_outlined, 'Contact number', phone),
+              if (_text(d['websiteUri']) != null) _link(context, 'Visit website', d['websiteUri']),
+            ],
+          ))),
+        ],
+        if (photos.isNotEmpty) ...[
+          _heading(Icons.photo_library_outlined, 'More Photos'),
+          // Expand explicitly so browsing details does not trigger extra photo requests.
+          ExpansionTile(title: const AppText('Show additional photos'), children: [
+            for (final photo in photos) Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                TripPlacePhoto(repository: widget.repository, height: 190, place: Attraction(
+                  attractionId: place.attractionId, districtId: place.districtId, name: place.name,
+                  googlePlaceId: place.googlePlaceId, photoName: _text(photo['name']),
+                  photoAuthors: _list(photo['authorAttributions']).map(_map).toList(),
+                )),
+                TripPlaceCredits(place: Attraction(attractionId: place.attractionId, districtId: place.districtId,
+                  name: place.name, googlePlaceId: place.googlePlaceId,
+                  photoAuthors: _list(photo['authorAttributions']).map(_map).toList())),
+                _link(context, 'View photo on Google Maps', photo['googleMapsUri'] ?? d['googleMapsUri']),
+              ],
+            )),
+          ]),
+        ],
+        if (reviews.isNotEmpty) ...[
+          _heading(Icons.reviews_outlined, 'Visitor Reviews'),
+          const AppText('Reviews from Google Maps · selected by Google', style: TextStyle(fontSize: 12)),
+          for (final review in reviews) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_text(_map(review['authorAttribution'])['displayName'])!, style: const TextStyle(fontWeight: FontWeight.bold)),
+              if (review['rating'] is num || _text(review['relativePublishTimeDescription']) != null)
+                Text([if (review['rating'] is num) '${review['rating']} / 5', if (_text(review['relativePublishTimeDescription']) != null) _text(review['relativePublishTimeDescription'])!].join(' · ')),
+              if (_localized(review['text']) != null) Text(_localized(review['text'])!),
+              _link(context, 'Reviewer profile', _map(review['authorAttribution'])['uri']),
+              _link(context, 'Read on Google Maps', review['googleMapsUri'] ?? d['googleMapsUri']),
+              _link(context, 'Report review', review['flagContentUri']),
+            ],
+          ))),
+          _link(context, 'Google Maps review policy', 'https://support.google.com/contributionpolicy/answer/7400114'),
+        ],
+        if (d.isNotEmpty) ...[
+          const SizedBox(height: 8), const AppText('Place information provided by Google Maps', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+          for (final credit in _list(d['attributions']).map(_map))
+            if (_text(credit['provider']) != null) ...[
+              Text(_text(credit['provider'])!, style: const TextStyle(fontSize: 11)),
+              _link(context, 'Source', credit['providerUri']),
+            ],
+          _link(context, 'View place on Google Maps', d['googleMapsUri']),
+        ],
+      ]);
+    },
   );
 }

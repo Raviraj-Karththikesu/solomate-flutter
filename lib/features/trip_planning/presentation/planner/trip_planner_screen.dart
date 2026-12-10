@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
 
 import '../../../home/application/saved_places_store.dart';
@@ -338,18 +339,18 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Change district?'),
+          title: const AppText('Change district?'),
           content: const Text(
             'A trip covers one district, so the places you picked will be cleared.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Keep'),
+              child: const AppText('Keep'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Change'),
+              child: const AppText('Change'),
             ),
           ],
         ),
@@ -406,7 +407,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 maxLength: 80,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Trip name',
+                  label: AppText('Trip name'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -451,7 +452,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
               DropdownButtonFormField<String>(
                 initialValue: end.name,
                 decoration: const InputDecoration(
-                  labelText: 'Trip ends at',
+                  label: AppText('Trip ends at'),
                   border: OutlineInputBorder(),
                 ),
                 items: [
@@ -640,7 +641,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
         failure.userMessage,
         icon: Icons.cloud_off,
         color: Colors.red,
-        action: TextButton(onPressed: _load, child: const Text('Try again')),
+        action: TextButton(onPressed: _load, child: const AppText('Try again')),
       );
     }
     return Column(
@@ -681,7 +682,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const AppText(
                               'Trip Location',
                               style: TextStyle(fontWeight: FontWeight.w800),
                             ),
@@ -721,7 +722,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       const Icon(Icons.swap_vert, color: PlannerColors.green),
                       const SizedBox(width: 8),
                       const Expanded(
-                        child: Text(
+                        child: AppText(
                           'Distance Order',
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
@@ -732,11 +733,11 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         items: const [
                           DropdownMenuItem(
                             value: true,
-                            child: Text('Nearest First'),
+                            child: AppText('Nearest First'),
                           ),
                           DropdownMenuItem(
                             value: false,
-                            child: Text('Farthest First'),
+                            child: AppText('Farthest First'),
                           ),
                         ],
                         onChanged: (v) =>
@@ -781,7 +782,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           color: Colors.red,
           action: TextButton(
             onPressed: _draft.loadCatalogue,
-            child: const Text('Try again'),
+            child: const AppText('Try again'),
           ),
         ),
       ];
@@ -850,7 +851,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     initialValue: _draft.district?.id,
     isExpanded: true,
     decoration: const InputDecoration(
-      labelText: 'District',
+      label: AppText('District'),
       border: OutlineInputBorder(),
       isDense: true,
     ),
@@ -867,14 +868,14 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     initialValue: _draft.interestIds.isEmpty ? null : _draft.interestIds.first,
     isExpanded: true,
     decoration: const InputDecoration(
-      labelText: 'Interest',
+      label: AppText('Interest'),
       border: OutlineInputBorder(),
       isDense: true,
     ),
     items: [
       const DropdownMenuItem<String?>(
         value: null,
-        child: Text('All Interests'),
+        child: AppText('All Interests'),
       ),
       for (final i in _draft.interests)
         DropdownMenuItem<String?>(value: i.id, child: Text(i.name)),
@@ -1164,7 +1165,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           key: const Key('planner_add_search'),
           onChanged: (v) => setState(() => _addQuery = v),
           decoration: InputDecoration(
-            hintText: 'Search attractions, places, or activities…',
+            hint: AppText('Search attractions, places, or activities…'),
             prefixIcon: const Icon(Icons.search),
             filled: true,
             fillColor: Colors.white,
@@ -1228,7 +1229,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
             children: [
               CircularProgressIndicator(),
               SizedBox(height: 12),
-              Text('Planning your route and schedule…'),
+              AppText('Planning your route and schedule…'),
             ],
           ),
         ),
@@ -1245,7 +1246,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           color: Colors.red,
           action: TextButton(
             onPressed: _retryEstimate,
-            child: const Text('Try again'),
+            child: const AppText('Try again'),
           ),
         ),
       ];
@@ -1625,7 +1626,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   ),
                 ActionChip(
                   avatar: const Icon(Icons.summarize_outlined, size: 18),
-                  label: const Text('Summary'),
+                  label: const AppText('Summary'),
                   side: const BorderSide(color: PlannerColors.edge),
                   onPressed: () => _show(_Page.summary),
                 ),
@@ -1765,7 +1766,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
       children: [
         const Icon(Icons.check_circle, size: 88, color: Color(0xFF39BE13)),
         const Center(
-          child: Text(
+          child: AppText(
             'Trip Plan Created!',
             style: TextStyle(
               fontSize: 25,
@@ -1806,7 +1807,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
         ),
         const Center(
-          child: Text(
+          child: AppText(
             'Your trip has been saved to My Trips.',
             style: TextStyle(color: PlannerColors.muted),
           ),
@@ -1902,7 +1903,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
           controller: _editName,
           maxLength: 80,
           decoration: InputDecoration(
-            hintText: 'Trip name',
+            hint: AppText('Trip name'),
             filled: true,
             fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),

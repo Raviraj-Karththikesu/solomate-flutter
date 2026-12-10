@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
 
@@ -60,7 +61,7 @@ Future<void> showRecordedLocation(BuildContext context, PackItem item) {
         FilledButton.icon(
           onPressed: () => navigateTo(c, point),
           icon: const Icon(Icons.directions),
-          label: const Text('Navigate to location'),
+          label: const AppText('Navigate to location'),
         ),
       ],
     ),

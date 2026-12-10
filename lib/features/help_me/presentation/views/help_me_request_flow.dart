@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
@@ -181,7 +182,7 @@ class _HelpMeRequestFlowState extends State<HelpMeRequestFlow> {
       default:
         // Unfulfilled or expired: the HelpMe tab explains it and offers a new request.
         return Scaffold(
-          appBar: AppBar(title: const Text('HelpMe')),
+          appBar: AppBar(title: const AppText('HelpMe')),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),

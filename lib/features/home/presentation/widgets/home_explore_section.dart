@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
@@ -156,7 +157,7 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AppText(
           'Explore Sri Lanka',
           style: textTheme.titleLarge?.copyWith(
             fontSize: 20,

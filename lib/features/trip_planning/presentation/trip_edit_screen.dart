@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
@@ -118,18 +119,18 @@ class _TripEditScreenState extends State<TripEditScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Change district?'),
+          title: const AppText('Change district?'),
           content: const Text(
             'Changing district clears the current selection. Your saved trip is unchanged until you save again.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Change district'),
+              child: const AppText('Change district'),
             ),
           ],
         ),
@@ -334,7 +335,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              AppText(
                 'Edit Trip',
                 style: TextStyle(
                   color: Colors.white,
@@ -418,7 +419,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
                         isDense: true,
                         fillColor: Color(0xFFEDF6EC),
                         counterText: '',
-                        hintText: 'Trip title',
+                        hint: AppText('Trip title'),
                       ),
                     ),
                   ],
@@ -513,7 +514,7 @@ class _TripEditScreenState extends State<TripEditScreen> {
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 8),
-            title: const Text(
+            title: const AppText(
               'Start and finish',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),

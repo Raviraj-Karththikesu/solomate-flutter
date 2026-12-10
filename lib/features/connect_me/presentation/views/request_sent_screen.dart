@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
@@ -365,7 +366,7 @@ class RequestSentScreen extends StatelessWidget {
               color: Color(0xFFD32F2F),
               size: 24,
             ),
-            label: const Text('Cancel Request'),
+            label: const AppText('Cancel Request'),
             style: OutlinedButton.styleFrom(
               foregroundColor: forest,
               backgroundColor: Colors.white,
@@ -473,7 +474,7 @@ class RequestSentScreen extends StatelessWidget {
                           decoration: _cardDecoration(color: cream, radius: 28),
                           child: Column(
                             children: [
-                              const Text(
+                              const AppText(
                                 'Connection Request Sent!',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(

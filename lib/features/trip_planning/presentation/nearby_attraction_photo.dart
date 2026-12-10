@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../core/errors/api_failure.dart';
 
@@ -11,10 +12,12 @@ import 'trip_ui.dart';
 /// API key, or provider photo data is stored by this widget.
 class NearbyAttractionPhoto extends StatefulWidget {
   const NearbyAttractionPhoto({super.key, required this.repository,
-    required this.place, this.asset});
+    required this.place, this.asset, this.height = 82, this.radius = 11});
   final TripPlanningApiRepository repository;
   final Attraction place;
   final String? asset;
+  final double height;
+  final double radius;
 
   @override
   State<NearbyAttractionPhoto> createState() => _NearbyAttractionPhotoState();
@@ -58,7 +61,7 @@ class _NearbyAttractionPhotoState extends State<NearbyAttractionPhoto> {
     color: tripMint,
     child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.landscape_outlined, color: tripGreen, size: 25),
-      Text('Photo unavailable', textAlign: TextAlign.center,
+      AppText('Photo unavailable', textAlign: TextAlign.center,
         style: TextStyle(fontSize: 10)),
     ])),
   );
@@ -69,8 +72,8 @@ class _NearbyAttractionPhotoState extends State<NearbyAttractionPhoto> {
   );
 
   Widget _frame(Widget child) => ClipRRect(
-    borderRadius: BorderRadius.circular(11),
-    child: SizedBox(width: double.infinity, height: 82, child: child),
+    borderRadius: BorderRadius.circular(widget.radius),
+    child: SizedBox(width: double.infinity, height: widget.height, child: child),
   );
 
   List<Map<String, Object?>> _rows(Object? value) => value is List
@@ -108,7 +111,7 @@ class _NearbyAttractionPhotoState extends State<NearbyAttractionPhoto> {
           TextButton(onPressed: () => setState(() => _photo = _load()),
             style: TextButton.styleFrom(padding: EdgeInsets.zero,
               minimumSize: const Size(0, 24), visualDensity: VisualDensity.compact),
-            child: const Text('Retry photo', style: TextStyle(fontSize: 10))),
+            child: const AppText('Retry photo', style: TextStyle(fontSize: 10))),
         ]);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.start,

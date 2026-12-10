@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/errors/api_failure.dart';
@@ -138,7 +139,7 @@ final class _TripStartScreenState extends State<TripStartScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Not now'),
+            child: const AppText('Not now'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
@@ -300,9 +301,9 @@ final class _TripStartScreenState extends State<TripStartScreen> {
               if (!trip.isFinished)
                 const PopupMenuItem(
                   value: 'cancel',
-                  child: Text('Cancel trip'),
+                  child: AppText('Cancel trip'),
                 ),
-              const PopupMenuItem(value: 'delete', child: Text('Delete trip')),
+              const PopupMenuItem(value: 'delete', child: AppText('Delete trip')),
             ],
           ),
       ],
@@ -315,7 +316,7 @@ final class _TripStartScreenState extends State<TripStartScreen> {
             color: Colors.red,
             action: TextButton(
               onPressed: _trip.load,
-              child: const Text('Try again'),
+              child: const AppText('Try again'),
             ),
           )
         else if (trip == null)
@@ -554,7 +555,7 @@ final class _SavedTripItineraryScreenState
           runSpacing: 6,
           children: [
             ChoiceChip(
-              label: const Text('All Days'),
+              label: const AppText('All Days'),
               selected: _day == null,
               selectedColor: PlannerColors.mint,
               side: const BorderSide(color: PlannerColors.edge),

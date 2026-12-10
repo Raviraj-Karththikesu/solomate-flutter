@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as g;
 
 import 'location_preview.dart';
@@ -42,7 +43,7 @@ class _PackMapState extends State<PackMap> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, draft.trim()),
-            child: const Text('Save'),
+            child: const AppText('Save'),
           ),
         ],
       ),
@@ -238,7 +239,7 @@ class _PackMapState extends State<PackMap> {
             }
           },
           icon: const Icon(Icons.my_location),
-          label: const Text('Current location'),
+          label: const AppText('Current location'),
         ),
         if (widget.gpsStatus.isNotEmpty) Text(widget.gpsStatus),
         if (s.recentPhone != null)
@@ -269,7 +270,7 @@ class _PackMapState extends State<PackMap> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Manual location'),
+                title: const AppText('Manual location'),
                 subtitle: Text(
                   t.manualPlace.isEmpty
                       ? 'Add a place name when GPS is unavailable'

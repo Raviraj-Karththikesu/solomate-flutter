@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
@@ -249,7 +250,7 @@ final class _DashboardBody extends StatelessWidget {
             ],
           ),
           const SizedBox(height: SoloSpacing.xl),
-          Text(
+          AppText(
             'Welcome back,',
             style: textTheme.bodyMedium?.copyWith(color: SoloPalette.mutedText),
           ),
@@ -270,7 +271,7 @@ final class _DashboardBody extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: AppText(
                   'Your upcoming trips',
                   style: textTheme.titleLarge?.copyWith(
                     fontSize: 20,
@@ -282,7 +283,7 @@ final class _DashboardBody extends StatelessWidget {
               if (onOpenTrips != null)
                 TextButton.icon(
                   onPressed: onOpenTrips,
-                  label: const Text('View trips'),
+                  label: const AppText('View trips'),
                   icon: const Icon(Icons.arrow_forward, size: 17),
                 ),
             ],

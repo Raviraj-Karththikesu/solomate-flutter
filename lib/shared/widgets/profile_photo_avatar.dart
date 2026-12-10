@@ -43,7 +43,8 @@ final class ProfilePhotoApi {
 class ProfilePhotoAvatar extends StatefulWidget {
   const ProfilePhotoAvatar({super.key, this.travelerId, this.own = false,
     this.revision, required this.radius, required this.backgroundColor,
-    required this.child, this.previewImage});
+    required this.child, this.previewImage, this.foregroundImage,
+    this.onForegroundImageError});
   final String? travelerId;
   final bool own;
   final String? revision;
@@ -51,6 +52,8 @@ class ProfilePhotoAvatar extends StatefulWidget {
   final Color backgroundColor;
   final Widget child;
   final ImageProvider? previewImage;
+  final ImageProvider? foregroundImage;
+  final ImageErrorListener? onForegroundImageError;
 
   @override
   State<ProfilePhotoAvatar> createState() => _ProfilePhotoAvatarState();
@@ -86,9 +89,13 @@ class _ProfilePhotoAvatarState extends State<ProfilePhotoAvatar> {
     builder: (context, snapshot) {
       final bytes = snapshot.connectionState == ConnectionState.done && !snapshot.hasError
           ? snapshot.data : null;
+      final preview = widget.previewImage;
+      final fallback = widget.foregroundImage ??
+          (preview is NetworkImage || (!widget.own && widget.travelerId == null) ? preview : null);
+      final image = bytes != null ? MemoryImage(bytes) : fallback;
       return CircleAvatar(radius: widget.radius, backgroundColor: widget.backgroundColor,
-        foregroundImage: bytes != null ? MemoryImage(bytes) :
-          (!widget.own && widget.travelerId == null ? widget.previewImage : null),
+        foregroundImage: image,
+        onForegroundImageError: image == null ? null : (widget.onForegroundImageError ?? (_, _) {}),
         child: widget.child);
     },
   );

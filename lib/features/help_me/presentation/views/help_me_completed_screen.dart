@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 class HelpMeCompletedScreen extends StatefulWidget {
   const HelpMeCompletedScreen({
@@ -190,7 +191,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        const AppText(
           'Help Request Completed!',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -268,7 +269,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
+                const AppText(
                   'SoloMate Helper',
                   style: TextStyle(
                     color: forest,
@@ -338,7 +339,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
       decoration: _panel(cream),
       child: Column(
         children: [
-          const Text(
+          const AppText(
             'Rate Your Helper',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -348,7 +349,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
             ),
           ),
           const SizedBox(height: 5),
-          const Text(
+          const AppText(
             'How was your experience with your helper?',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, color: Color(0xFF45545D)),
@@ -391,7 +392,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
       maxLines: 4,
       decoration: InputDecoration(
         prefixIcon: const Icon(Icons.edit_outlined, color: green),
-        hintText: 'Share your feedback (optional)...',
+        hint: AppText('Share your feedback (optional)...'),
         hintStyle: const TextStyle(fontSize: 13),
         filled: true,
         fillColor: Colors.white,
@@ -435,7 +436,7 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
       ),
       icon: const Icon(Icons.home_outlined),
-      label: const Text(
+      label: const AppText(
         'Back to HelpMe',
         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/routing/solo_router.dart';
+import '../../core/localization/app_language.dart';
 
 /// Shared navigation component for integrated Traveler features.
 ///
@@ -109,7 +110,7 @@ final class SoloNavigationBar extends StatelessWidget {
                 Expanded(
                   child: _NavItem(
                     key: Key('nav_${destinations[i].route}'),
-                    label: destinations[i].label,
+                    label: appText(context, destinations[i].label),
                     icon: i == selectedIndex
                         ? destinations[i].selectedIcon
                         : destinations[i].icon,

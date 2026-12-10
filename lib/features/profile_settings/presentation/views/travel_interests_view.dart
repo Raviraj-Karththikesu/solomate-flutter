@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
@@ -55,7 +56,7 @@ final class _TravelInterestsViewState extends State<TravelInterestsView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Travel interests')),
+    appBar: AppBar(title: const AppText('Travel interests')),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: widget.viewModel,
@@ -82,7 +83,7 @@ final class _TravelInterestsViewState extends State<TravelInterestsView> {
           return ListView(
             padding: const EdgeInsets.all(SoloSpacing.md),
             children: [
-              const Text(
+              const AppText(
                 'Your saved interests',
                 style: TextStyle(
                   color: SoloPalette.darkForest,

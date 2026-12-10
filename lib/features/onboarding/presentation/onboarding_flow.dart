@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -239,7 +240,7 @@ class _OnboardingFlowState extends State<OnboardingFlow>
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    AppText(
                       'Get Started',
                       style: TextStyle(
                         fontSize: 20,
@@ -352,7 +353,7 @@ class _SplashScreenState extends State<_SplashScreen>
               const SizedBox(height: 7),
               const _SplashGreenSwoosh(width: 155),
               const SizedBox(height: 13),
-              Text(
+              AppText(
                 'Your Solo Travel\nPartner in Sri Lanka',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -387,7 +388,7 @@ class _SplashScreenState extends State<_SplashScreen>
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
+              const AppText(
                 'Getting SoloMate ready...',
                 style: TextStyle(
                   color: Colors.white,
