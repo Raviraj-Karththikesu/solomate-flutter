@@ -2,6 +2,8 @@ import '../../core/theme/solo_colors.dart';
 
 import 'package:flutter/material.dart';
 
+import 'pack_models.dart';
+import 'pack_overview.dart';
 import 'pack_store.dart';
 import 'pack_style.dart';
 
@@ -119,7 +121,7 @@ class PackDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = store.trip!;
     final ratio = t.items.isEmpty ? 0.0 : t.ready / t.items.length;
-    final outstanding = t.items.where((i) => !i.status.resolved).length;
+    final counts = PackAlertCounts(t, DateTime.now());
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -140,7 +142,7 @@ class PackDashboard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 58, 20, 18),
+                padding: const EdgeInsets.fromLTRB(20, 36, 20, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -154,7 +156,7 @@ class PackDashboard extends StatelessWidget {
                     const Text(
                       'Ella Adventure',
                       style: TextStyle(
-                        fontSize: 32,
+                        fontSize: 28,
                         fontWeight: FontWeight.w900,
                         color: Colors.white,
                       ),
@@ -179,124 +181,168 @@ class PackDashboard extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const PackHeading('Packing progress'),
         PackBox(
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox.square(
-                dimension: 78,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox.expand(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: ratio),
-                        duration: const Duration(milliseconds: 320),
-                        builder: (_, v, _) => CircularProgressIndicator(
-                          value: v,
-                          strokeWidth: 8,
-                          color: emerald,
-                          backgroundColor: tint(emerald),
-                          strokeCap: StrokeCap.round,
+              Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 78,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox.expand(
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(end: ratio),
+                            duration: const Duration(milliseconds: 320),
+                            builder: (_, v, _) => CircularProgressIndicator(
+                              value: v,
+                              strokeWidth: 8,
+                              color: emerald,
+                              backgroundColor: tint(emerald),
+                              strokeCap: StrokeCap.round,
+                            ),
+                          ),
                         ),
-                      ),
+                        Text(
+                          '${(ratio * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: SoloColors.isDark ? emerald : forest,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${(ratio * 100).round()}%',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: SoloColors.isDark ? emerald : forest,
-                      ),
+                  ),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${t.ready} / ${t.items.length}',
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                            height: 1.15,
+                          ),
+                        ),
+                        const Text('Items ready'),
+                        Text(
+                          'Packed or with you',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (t.items.isNotEmpty) ...[
+                const Divider(height: 24),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    Text(
-                      '${t.ready} / ${t.items.length}',
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15,
-                      ),
-                    ),
-                    const Text('Items ready'),
-                    Text(
-                      'Packed or with you',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    for (final s in PackStatus.values)
+                      if (t.items.any((i) => i.status == s))
+                        _StatusCount(
+                          s,
+                          t.items.where((i) => i.status == s).length,
+                          onTap: () => go(1),
+                        ),
                   ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
         const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: () => add(false),
-          icon: const Icon(Icons.add),
-          label: const Text('Add Item'),
-          style: FilledButton.styleFrom(
-            backgroundColor: gold,
-            foregroundColor: forest,
-            minimumSize: const Size.fromHeight(50),
-          ),
-        ),
-        const PackHeading('Quick access'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            for (final a in [
-              ('Common Items', Icons.auto_awesome, orange, () => add(true)),
-              ('My Items', Icons.checklist, forest, () => go(1)),
-              ('My Stay', Icons.hotel, purple, () => go(2)),
-              ('Trip Map', Icons.map_outlined, blue, () => go(2)),
-            ])
-              ActionChip(
-                avatar: Icon(a.$2, color: a.$3, size: 20),
-                label: Text(a.$1),
-                onPressed: a.$4,
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => add(false),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Item'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: gold,
+                  foregroundColor: forest,
+                  minimumSize: const Size.fromHeight(50),
+                ),
               ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => add(true),
+                icon: const Icon(Icons.auto_awesome, color: orange),
+                label: const Text('Common Items'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+              ),
+            ),
           ],
         ),
+        const PackHeading('Alert check'),
+        PackAlertSummary(counts, onOpen: () => go(3)),
         const PackHeading('Travel mode'),
         PackBox(
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const PackBadge(Icons.luggage_outlined, teal),
+            leading: PackBadge(
+              [Icons.bed, Icons.directions_walk, Icons.luggage][t.mode.index],
+              teal,
+            ),
             title: Text(t.mode.label),
-            subtitle: Text(t.stay),
+            subtitle: Text(
+              '${t.stay} · Checkout ${stamp(context, t.checkout)}',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => go(2),
           ),
           padding: 10,
         ),
-        if (outstanding > 0) ...[
-          const PackHeading('Reminders'),
-          PackBox(
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const PackBadge(
-                Icons.notifications_active_outlined,
-                orange,
-              ),
-              title: Text(
-                '$outstanding ${outstanding == 1 ? 'item' : 'items'} to confirm',
-              ),
-              subtitle: const Text('Review before checkout'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => go(3),
-            ),
-            padding: 10,
-          ),
-        ],
       ],
+    );
+  }
+}
+
+class _StatusCount extends StatelessWidget {
+  const _StatusCount(this.status, this.count, {required this.onTap});
+  final PackStatus status;
+  final int count;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final color = statusColor(status);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: tint(color),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(statusIcon(status), size: 16, color: color),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '$count ${status.label}',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
