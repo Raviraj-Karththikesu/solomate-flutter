@@ -4,14 +4,15 @@ import 'solo_palette.dart';
 import 'solo_tokens.dart';
 
 /// Shared appearance for existing local action feedback (not inbox events).
-SnackBarThemeData feedbackSnackBarTheme(ColorScheme colors) => SnackBarThemeData(
-  behavior: SnackBarBehavior.floating,
-  backgroundColor: colors.inverseSurface,
-  contentTextStyle: TextStyle(color: colors.onInverseSurface, fontSize: 14),
-  actionTextColor: colors.inversePrimary,
-  elevation: 6,
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-);
+SnackBarThemeData feedbackSnackBarTheme(ColorScheme colors) =>
+    SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: colors.inverseSurface,
+      contentTextStyle: TextStyle(color: colors.onInverseSurface, fontSize: 14),
+      actionTextColor: colors.inversePrimary,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    );
 
 abstract final class SoloTheme {
   static ThemeData get light {
@@ -38,6 +39,8 @@ abstract final class SoloTheme {
         );
 
     final base = ThemeData(
+      fontFamily: 'Manrope',
+      fontFamilyFallback: const ['NotoSansTamil', 'NotoSansSinhala'],
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: SoloPalette.cream,
@@ -201,6 +204,8 @@ abstract final class SoloTheme {
     final light = SoloTheme.light;
     final base =
         ThemeData(
+          fontFamily: 'Manrope',
+          fontFamilyFallback: const ['NotoSansTamil', 'NotoSansSinhala'],
           useMaterial3: true,
           colorScheme: scheme,
           scaffoldBackgroundColor: background,
@@ -215,6 +220,8 @@ abstract final class SoloTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
       textTheme: ThemeData(
+        fontFamily: 'Manrope',
+        fontFamilyFallback: const ['NotoSansTamil', 'NotoSansSinhala'],
         brightness: Brightness.dark,
         useMaterial3: true,
       ).textTheme.apply(bodyColor: text, displayColor: text),

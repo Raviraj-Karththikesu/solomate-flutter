@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:image_picker/image_picker.dart';
@@ -247,8 +248,8 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                       photo: _photo,
                     );
                     if (result && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: AppText('Profile saved successfully.')),
+                      SoloNotice.of(context).show(
+                        const NoticeMessage(kind: NoticeKind.success, content: AppText('Profile saved successfully.')),
                       );
                       Navigator.of(context).pop();
                     }

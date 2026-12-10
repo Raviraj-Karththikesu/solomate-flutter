@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -68,9 +69,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (error != null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error)));
+        SoloNotice.of(context)
+          ..hide()
+          ..show(NoticeMessage(kind: NoticeKind.error, content: Text(error)));
         return;
       }
       widget.onPreviewContinue?.call();
@@ -80,10 +81,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final continuePreview = widget.onPreviewContinue;
 
     if (continuePreview == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Password reset is not connected yet.')),
+      SoloNotice.of(context)
+        ..hide()
+        ..show(
+          const NoticeMessage(kind: NoticeKind.error, content: Text('Password reset is not connected yet.')),
         );
       return;
     }

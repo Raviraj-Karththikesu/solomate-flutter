@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -103,8 +104,8 @@ class _TripEditScreenState extends State<TripEditScreen> {
     );
     if (!mounted || range == null) return;
     if (range.end.difference(range.start).inDays + 1 > TripDraft.maxDays) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.warning, 
           content: Text('Choose no more than seven calendar days.'),
         ),
       );

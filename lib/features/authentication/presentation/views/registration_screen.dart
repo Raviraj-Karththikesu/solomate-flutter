@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -104,9 +105,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         if (!mounted) return;
         setState(() => _busy = false);
         if (error != null) {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(error)));
+          SoloNotice.of(context)
+            ..hide()
+            ..show(NoticeMessage(kind: NoticeKind.error, content: Text(error)));
           return;
         }
       }
@@ -118,8 +119,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Registration is not connected yet.')),
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.error, content: Text('Registration is not connected yet.')),
       );
     }
   }

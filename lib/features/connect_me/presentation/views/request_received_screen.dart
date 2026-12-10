@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:ui';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -483,8 +484,8 @@ class RequestReceivedScreen extends StatelessWidget {
                   await live.accept(id);
                 } on Object catch (error) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
+                    SoloNotice.of(context).show(
+                      NoticeMessage(kind: NoticeKind.error, 
                         content: Text(ConnectMeController.explain(error)),
                       ),
                     );
@@ -528,8 +529,8 @@ class RequestReceivedScreen extends StatelessWidget {
                   await live.decline(id);
                 } on Object catch (error) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
+                    SoloNotice.of(context).show(
+                      NoticeMessage(kind: NoticeKind.error, 
                         content: Text(ConnectMeController.explain(error)),
                       ),
                     );

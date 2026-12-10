@@ -30,14 +30,30 @@ String appTextFor(String? language, String english) =>
 
 /// A const UI label that rebuilds when MaterialApp.locale changes.
 /// Use only for application-owned text; keep user-generated content in Text.
-class AppText extends Text {
-  const AppText(super.data, {
-    super.key, super.style, super.strutStyle, super.textAlign,
-    super.textDirection, super.locale, super.softWrap, super.overflow,
-    super.textScaleFactor, super.textScaler, super.maxLines,
-    super.semanticsLabel, super.textWidthBasis, super.textHeightBehavior,
-    super.selectionColor,
+class AppText extends StatelessWidget {
+  const AppText(this.data, {
+    super.key, this.style, this.strutStyle, this.textAlign,
+    this.textDirection, this.locale, this.softWrap, this.overflow,
+    this.textScaleFactor, this.textScaler, this.maxLines,
+    this.semanticsLabel, this.textWidthBasis, this.textHeightBehavior,
+    this.selectionColor,
   });
+
+  final String? data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final double? textScaleFactor;
+  final TextScaler? textScaler;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
 
   @override
   Widget build(BuildContext context) => Text(
@@ -54,6 +70,16 @@ class AppText extends Text {
 
 const _messages = <String, Map<String, String>>{
   "ta": {
+    "Menu": "பட்டி",
+    "Close menu": "பட்டியை மூடு",
+    "Travel tools": "பயணக் கருவிகள்",
+    "Account and safety": "கணக்கு மற்றும் பாதுகாப்பு",
+    "Safety": "பாதுகாப்பு",
+    "Help & support": "உதவி மற்றும் ஆதரவு",
+    "Success": "வெற்றி",
+    "Error": "பிழை",
+    "Warning": "எச்சரிக்கை",
+    "Information": "தகவல்",
     "Assistance completed.": "உதவி நிறைவடைந்தது.",
     "Help offer declined.": "உதவி வாய்ப்பு நிராகரிக்கப்பட்டது.",
     "Help offer accepted.": "உதவி வாய்ப்பு ஏற்கப்பட்டது.",
@@ -726,6 +752,16 @@ const _messages = <String, Map<String, String>>{
     "✓ In Trip": "✓ பயணத்தில் உள்ளது",
   },
   "si": {
+    "Menu": "මෙනුව",
+    "Close menu": "මෙනුව වසන්න",
+    "Travel tools": "ගමන් මෙවලම්",
+    "Account and safety": "ගිණුම සහ ආරක්ෂාව",
+    "Safety": "ආරක්ෂාව",
+    "Help & support": "උදව් සහ සහාය",
+    "Success": "සාර්ථකයි",
+    "Error": "දෝෂයකි",
+    "Warning": "අවවාදය",
+    "Information": "තොරතුරු",
     "Assistance completed.": "උදව් කිරීම සම්පූර්ණ විය.",
     "Help offer declined.": "උදව් ඉල්ලීම ප්‍රතික්ෂේප කළා.",
     "Help offer accepted.": "උදව් ඉල්ලීම පිළිගත්තා.",

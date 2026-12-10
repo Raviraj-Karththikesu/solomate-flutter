@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -89,16 +90,16 @@ class _LoginScreenState extends State<LoginScreen> {
         _viewModel.failureReason == LoginFailureReason.verificationRequired &&
         verify != null) {
       final email = _viewModel.identifier.trim();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
+      SoloNotice.of(context)
+        ..hide()
+        ..show(
+          NoticeMessage(kind: NoticeKind.warning, 
             content: Text(
               _viewModel.message ?? 'Please verify your email first.',
             ),
-            action: SnackBarAction(
+            action: NoticeAction(
               label: 'Verify email',
-              onPressed: () => verify(email),
+              onPressed: () { if (mounted) verify(email); },
             ),
           ),
         );
@@ -106,8 +107,8 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     if (status == LoginSubmissionStatus.failure ||
         status == LoginSubmissionStatus.unavailable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_viewModel.message ?? 'Unable to sign in.')),
+      SoloNotice.of(context).show(
+        NoticeMessage(kind: NoticeKind.error, content: Text(_viewModel.message ?? 'Unable to sign in.')),
       );
     }
   }

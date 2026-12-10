@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -174,9 +175,9 @@ Future<void> navigateTo(BuildContext context, PackPoint? p) async {
     /* Report unavailable navigation. */
   }
   if (context.mounted) {
-    ScaffoldMessenger.of(
+    SoloNotice.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Could not open directions.')));
+    ).show(const NoticeMessage(kind: NoticeKind.error, content: Text('Could not open directions.')));
   }
 }
 

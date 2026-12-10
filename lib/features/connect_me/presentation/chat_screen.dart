@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -160,10 +161,10 @@ final class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message, {NoticeKind kind = NoticeKind.info}) {
+    SoloNotice.of(context)
+      ..hide()
+      ..show(NoticeMessage(kind: kind, content: Text(message)));
   }
 
   String _explain(Object error) {
@@ -202,7 +203,7 @@ final class _ChatScreenState extends State<ChatScreen> {
       await _refresh();
       _jumpToEnd();
     } on Object catch (error) {
-      if (mounted) _toast(_explain(error));
+      if (mounted) _toast(_explain(error), kind: NoticeKind.error);
     }
 
     if (mounted) setState(() => _sending = false);
@@ -261,7 +262,7 @@ final class _ChatScreenState extends State<ChatScreen> {
         });
       case 'copy':
         await Clipboard.setData(ClipboardData(text: message.text ?? ''));
-        if (mounted) _toast('Copied.');
+        if (mounted) _toast('Copied.', kind: NoticeKind.success);
       case 'edit':
         setState(() {
           _replyTo = null;
@@ -273,7 +274,7 @@ final class _ChatScreenState extends State<ChatScreen> {
           await widget.repository.deleteForMe(message.messageId);
           await _refresh();
         } on Object catch (error) {
-          if (mounted) _toast(_explain(error));
+          if (mounted) _toast(_explain(error), kind: NoticeKind.error);
         }
       case 'forward':
         await _forward(message);
@@ -288,7 +289,7 @@ final class _ChatScreenState extends State<ChatScreen> {
           .where((item) => item.connectionId != widget.connectionId)
           .toList();
     } on Object catch (error) {
-      if (mounted) _toast(_explain(error));
+      if (mounted) _toast(_explain(error), kind: NoticeKind.error);
       return;
     }
 
@@ -321,9 +322,9 @@ final class _ChatScreenState extends State<ChatScreen> {
 
     try {
       await widget.repository.forward(message.messageId, target.connectionId);
-      if (mounted) _toast('Forwarded to ${target.fullName}.');
+      if (mounted) _toast('Forwarded to ${target.fullName}.', kind: NoticeKind.success);
     } on Object catch (error) {
-      if (mounted) _toast(_explain(error));
+      if (mounted) _toast(_explain(error), kind: NoticeKind.error);
     }
   }
 

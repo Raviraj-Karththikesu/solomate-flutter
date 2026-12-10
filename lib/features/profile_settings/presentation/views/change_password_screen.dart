@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -118,8 +119,8 @@ final class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+    SoloNotice.of(context).show(
+      const NoticeMessage(kind: NoticeKind.success, 
         content: Text(
           'Password changed. Your other devices have been signed out.',
         ),

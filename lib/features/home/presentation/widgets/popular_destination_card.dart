@@ -16,14 +16,71 @@ final class PopularDestinationCard extends StatefulWidget {
   final SavedPlacesStore saved;
   final ValueChanged<Destination> onOpen;
 
-  // Compact at normal text size; expand for accessibility text scaling.
+  // Compact photo-first cards. Reserve only the space needed by actual text
+  // and the full provider/author attribution, including larger text scales.
   static const double cardWidth = 176;
-  static const double imageHeight = 104;
-  static double heightFor(BuildContext context) {
-    final extra = (MediaQuery.textScalerOf(context).scale(14) - 14)
-        .clamp(0.0, double.infinity)
-        .toDouble();
-    return 232 + extra * 9;
+  static const double imageHeight = 112;
+  static const double _bodyPadding = 10;
+  static const double _textWidth = cardWidth - 2 * _bodyPadding - 2;
+
+  static TextStyle _style(BuildContext context, double size, double height,
+      {FontWeight weight = FontWeight.w400, Color? color, TextDecoration? decoration}) =>
+      (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
+        fontSize: size, height: height, fontWeight: weight,
+        color: color, decoration: decoration,
+      );
+
+  static String _rating(PopularDestination p) =>
+      '${p.rating.toStringAsFixed(1)} · ${p.reviewCount} reviews';
+
+  static Uri? _safeUri(String? value) {
+    final uri = value == null ? null : Uri.tryParse(value);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty &&
+        uri.userInfo.isEmpty ? uri : null;
+  }
+
+  static double heightFor(BuildContext context,
+      [List<PopularDestination> items = const []]) {
+    double measure(String text, TextStyle style,
+        {double width = _textWidth, int? maxLines}) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        locale: Localizations.maybeLocaleOf(context),
+        maxLines: maxLines,
+        ellipsis: maxLines == null ? null : '…',
+      )..layout(maxWidth: width);
+      final result = painter.height.ceilToDouble();
+      painter.dispose();
+      return result;
+    }
+    final title = _style(context, 14, 1.2, weight: FontWeight.w800);
+    final secondary = _style(context, 12, 1.2);
+    final rating = _style(context, 12, 1.2, weight: FontWeight.w700);
+    final credit = _style(context, 11, 1.2);
+    final provider = _style(context, 11, 1.2, weight: FontWeight.w600);
+    var maxBody = 0.0;
+    for (final p in items) {
+      var body = 20 + measure(p.name, title, maxLines: 2) + 2 +
+          measure(p.address, secondary, maxLines: 1) + 4 +
+          measure(_rating(p), rating, width: _textWidth - 18) +
+          4 + 1 + 4 + measure('Google Maps', provider) + 4;
+      for (final row in p.credits) {
+        final name = row['provider'] ?? row['displayName'];
+        if (name is String && name.trim().isNotEmpty) {
+          body += measure(name, credit) + 2;
+        }
+      }
+      if (_safeUri(p.photoMapsUri) != null) {
+        body += measure('View source photo', credit);
+      }
+      if (body > maxBody) maxBody = body;
+    }
+    // Never cut off long author credits or enlarged accessibility text.
+    final minimum = 88 + (MediaQuery.textScalerOf(context).scale(14) - 14)
+        .clamp(0.0, double.infinity).toDouble() * 6;
+    return imageHeight + (maxBody > minimum ? maxBody : minimum);
   }
 
   @override
@@ -45,8 +102,7 @@ final class _PopularDestinationCardState extends State<PopularDestinationCard> {
   }
 
   Uri? _safe(String? value) {
-    final uri = value == null ? null : Uri.tryParse(value);
-    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty ? uri : null;
+    return PopularDestinationCard._safeUri(value);
   }
 
   Uri get _maps => _safe(widget.place.mapsUri) ?? Uri.https('www.google.com', '/maps/search/', {
@@ -76,7 +132,10 @@ final class _PopularDestinationCardState extends State<PopularDestinationCard> {
     if (name is! String || name.trim().isEmpty) return const SizedBox.shrink();
     final raw = row['providerUri'] ?? row['uri'];
     final uri = _safe(raw is String ? raw : null);
-    final label = Text(name, style: const TextStyle(fontSize: 10, height: 1.2));
+    final label = Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(name, style: PopularDestinationCard._style(context, 11, 1.2)),
+    );
     return uri == null ? label : InkWell(onTap: () => openTripLink(context, uri), child: label);
   }
 
@@ -86,81 +145,111 @@ final class _PopularDestinationCardState extends State<PopularDestinationCard> {
   @override
   Widget build(BuildContext context) {
     final p = widget.place;
-    return SizedBox(width: PopularDestinationCard.cardWidth, child: Card(clipBehavior: Clip.antiAlias, margin: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: PopularDestinationCard.imageHeight, child: Stack(fit: StackFit.expand, children: [
-          InkWell(onTap: _details, child: FutureBuilder<String?>(future: _photo, builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-            final uri = _safe(snapshot.data);
-            return uri == null ? _placeholder() : Image.network(uri.toString(), fit: BoxFit.cover,
-              semanticLabel: p.name, webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-              errorBuilder: (_, _, _) => _placeholder());
-          })),
-          if (p.catalogue != null) Positioned(top: 7, right: 7, child: SaveHeart(store: widget.saved, destination: p.catalogue!)),
-        ])),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                InkWell(
-                  onTap: _details,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        p.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        p.address,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, height: 1.2),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '★ ${p.rating.toStringAsFixed(1)} · ${p.reviewCount} reviews',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Google Maps',
-                  style: TextStyle(fontSize: 11, height: 1.2, fontWeight: FontWeight.w600),
-                ),
-                for (final credit in p.credits) _credit(credit),
-                if (_safe(p.photoMapsUri) != null)
+    final colors = Theme.of(context).colorScheme;
+    final card = SizedBox(
+      width: PopularDestinationCard.cardWidth,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: PopularDestinationCard.imageHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
                   InkWell(
-                    onTap: () => openTripLink(context, _safe(p.photoMapsUri)!),
-                    child: const Text(
-                      'View source photo',
-                      style: TextStyle(
-                        fontSize: 10,
-                        height: 1.2,
-                        decoration: TextDecoration.underline,
-                      ),
+                    onTap: _details,
+                    child: FutureBuilder<String?>(
+                      future: _photo,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return _placeholder();
+                        }
+                        final uri = _safe(snapshot.data);
+                        return uri == null ? _placeholder() : Image.network(
+                          uri.toString(), fit: BoxFit.cover,
+                          semanticLabel: p.name,
+                          webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                          errorBuilder: (_, _, _) => _placeholder(),
+                        );
+                      },
                     ),
                   ),
-              ],
+                  if (p.catalogue != null)
+                    Positioned(top: 7, right: 7, child: SaveHeart(
+                      store: widget.saved, destination: p.catalogue!,
+                    )),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(PopularDestinationCard._bodyPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: _details,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                            style: PopularDestinationCard._style(context, 14, 1.2,
+                              weight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(p.address, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: PopularDestinationCard._style(context, 12, 1.2,
+                              color: colors.onSurfaceVariant)),
+                          const SizedBox(height: 4),
+                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Icon(Icons.star_rounded, color: Color(0xFFD69C19), size: 14),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text(PopularDestinationCard._rating(p),
+                              style: PopularDestinationCard._style(context, 12, 1.2,
+                                weight: FontWeight.w700))),
+                          ]),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    const SizedBox(height: 4),
+                    Text('Google Maps', style: PopularDestinationCard._style(
+                      context, 11, 1.2, weight: FontWeight.w600)),
+                    for (final credit in p.credits) _credit(credit),
+                    if (_safe(p.photoMapsUri) != null)
+                      InkWell(
+                        onTap: () => openTripLink(context, _safe(p.photoMapsUri)!),
+                        child: Text('View source photo', style: PopularDestinationCard._style(
+                          context, 11, 1.2, decoration: TextDecoration.underline)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
+    // A short, finite reveal, with no timer or automatic carousel movement.
+    // Honor the platform's reduced-motion accessibility preference.
+    if (MediaQuery.disableAnimationsOf(context)) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+      child: card,
+      builder: (context, value, child) => Transform.translate(
+        offset: Offset(0, 8 * (1 - value)),
+        child: Opacity(opacity: 0.65 + 0.35 * value, child: child),
+      ),
+    );
   }
 }

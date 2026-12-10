@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'dart:convert';
@@ -263,8 +264,13 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
   int _generation = 0;
   bool get _active => !_disposed && mounted;
   bool get _sharing => _session != null;
-  bool get _foreground => WidgetsBinding.instance.lifecycleState == null ||
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool get _foreground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    // On web, inactive can mean a visible tab without keyboard focus.
+    // Hidden, paused and detached states still revoke sharing.
+    return state == null || state == AppLifecycleState.resumed ||
+        (kIsWeb && state == AppLifecycleState.inactive);
+  }
 
   @override
   void initState() {
@@ -320,16 +326,47 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Turn on Location in your device settings.');
       }
-      var permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+
       if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
         throw StateError('Allow location access in your device settings.');
       }
     }
-    final fix = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12),
-    ));
+    final LocationSettings settings = kIsWeb
+        ? WebSettings(
+            accuracy: LocationAccuracy.best,
+            maximumAge: Duration.zero,
+            timeLimit: Duration(seconds: askPermission ? 30 : 20),
+          )
+        : const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          );
+    final Position fix;
+    try {
+      fix = await Geolocator.getCurrentPosition(locationSettings: settings);
+    } on TimeoutException {
+      throw StateError(kIsWeb
+          ? 'Browser location timed out. Check location permission and try Locate me again.'
+          : 'Location timed out. Try Locate me again.');
+    } on PermissionDeniedException {
+      throw StateError(kIsWeb
+          ? 'Location permission denied. Allow Location for this site in browser settings.'
+          : 'Allow location access in your device settings.');
+    } on PositionUpdateException {
+      throw StateError(kIsWeb
+          ? 'Browser could not obtain a location. Check Windows location services, Wi-Fi and browser permissions.'
+          : 'A usable location could not be obtained.');
+    }
+    if (kDebugMode) {
+      debugPrint('[SoloNearMe] ${kIsWeb ? 'web' : 'mobile'} location accuracy=${fix.accuracy.toStringAsFixed(0)}m');
+    }
     if (!fix.latitude.isFinite || !fix.longitude.isFinite ||
+        fix.latitude.abs() > 90 || fix.longitude.abs() > 180 ||
         !fix.accuracy.isFinite || fix.accuracy < 0 || fix.accuracy > 10000) {
+      if (kIsWeb && fix.accuracy.isFinite && fix.accuracy > 10000) {
+        throw StateError('Browser location is too approximate (±${(fix.accuracy / 1000).toStringAsFixed(1)} km). Enable location services and Wi-Fi, then retry. Your location has not been shared.');
+      }
       throw StateError('A usable location could not be obtained.');
     }
     return fix;
@@ -399,11 +436,16 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
       setState(() { _position = fix; _error = null; });
       if (center) unawaited(_center());
       if (session == null) return; // Own marker stays on the device.
+      if (kDebugMode) debugPrint('[SoloNearMe] ${kIsWeb ? 'web' : 'mobile'} sharing=true radius=${_radiusKm.toInt()}km');
       final people = await widget.repository.updateNearMeLive(
         sessionId: session, latitude: fix.latitude, longitude: fix.longitude,
         accuracyMeters: fix.accuracy, radiusKm: _radiusKm,
       );
       if (!_active || generation != _generation || !_foreground) return;
+      if (kDebugMode) {
+        final visibleCount = people.where((p) => p.isFresh && p.userId != widget.myUserId).length;
+        debugPrint('[SoloNearMe] ${kIsWeb ? 'web' : 'mobile'} server=${people.length} visible=$visibleCount');
+      }
       setState(() {
         _travelers = people.where((p) => p.isFresh && p.userId != widget.myUserId).toList();
         if (!_travelers.any((person) => person.userId == _selectedTravelerId)) {
@@ -412,6 +454,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
       });
     } on Object catch (error) {
       if (!_active || generation != _generation) return;
+      if (kDebugMode) debugPrint('[SoloNearMe] ${kIsWeb ? 'web' : 'mobile'} ${obtainedFix ? 'API' : 'location'} failed: ${error.runtimeType}');
       setState(() {
         _travelers = const [];
         _selectedTravelerId = null;
@@ -540,7 +583,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
       ));
       if (confirmed != true || !mounted) return;
       if (!_sharing || !_foreground || !_travelers.any((p) => p.userId == person.userId && p.isFresh)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location sharing is no longer fresh. Refresh both accounts and try again.')));
+        SoloNotice.of(context).show(const NoticeMessage(kind: NoticeKind.warning, content: Text('Location sharing is no longer fresh. Refresh both accounts and try again.')));
         return;
       }
       try {
@@ -558,14 +601,14 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
         } catch (_) { /* Keep the original failure. */ }
         if (!mounted) return;
         if (!existing) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+          SoloNotice.of(context).show(NoticeMessage(kind: NoticeKind.error, content: Text(_message(error))));
           return;
         }
       }
       if (!mounted || !_foreground || ModalRoute.of(context)?.isCurrent != true) return;
       await _openMeetings(focusTravelerId: person.userId);
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_message(error))));
+      if (mounted) SoloNotice.of(context).show(NoticeMessage(kind: NoticeKind.error, content: Text(_message(error))));
     } finally { _meetingBusy = false; }
   }
 
@@ -587,6 +630,8 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final p = _position;
     final people = _travelers.where((x) => x.isFresh).toList();
     NearMeLiveTraveler? selected;
@@ -616,8 +661,31 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh),
           onPressed: _starting || _stopping ? null : () => unawaited(_refresh(locate: p == null))),
       ]),
-      body: SafeArea(child: ListView(controller: _scroll, padding: const EdgeInsets.all(16), children: [
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 340,
+      body: SafeArea(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 960), child: ListView(controller: _scroll, padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          Icon(Icons.shield_outlined, color: colors.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_sharing ? 'Live location sharing is on' : 'Live location sharing is off', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+        ]),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: colors.outlineVariant)),
+          child: SwitchListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          title: const AppText('Share my precise live location'),
+          subtitle: const Text('Nearby opted-in travelers can see your GPS position, including strangers. Turns on Near Me discovery; stops when you leave or go to the background.'),
+          value: _sharing || _starting,
+          onChanged: _stopping || (!_sharing && !_starting && _pending != null)
+              ? null : (enabled) => unawaited(enabled ? _start() : _stop())),
+        ),
+        if (_starting || _stopping || _pending != null) const LinearProgressIndicator(),
+        if (!_sharing && !_starting && !_stopping && _pending != null)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: AppText('Getting your location. Sharing can be enabled when this check finishes.'),
+          ),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        const SizedBox(height: 14),
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: (MediaQuery.sizeOf(context).height * 0.40).clamp(240.0, 380.0).toDouble(),
           child: GoogleMap(
             initialCameraPosition: CameraPosition(target: p == null ? const LatLng(7.87, 80.77) : LatLng(p.latitude, p.longitude), zoom: p == null ? 7 : 14),
             onMapCreated: (controller) { _map = controller; if (_position != null) unawaited(_center()); },
@@ -636,34 +704,35 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
             zoomControlsEnabled: true, mapToolbarEnabled: false,
           ))),
         const SizedBox(height: 8),
-        Row(children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.outlineVariant)),
+          child: Row(children: [
           const Icon(Icons.location_on, color: Colors.blue), const AppText('You'),
           const SizedBox(width: 12), const Icon(Icons.location_on, color: Colors.green),
           Expanded(child: Text('${people.length} live ${people.length == 1 ? 'traveler' : 'travelers'}')),
           IconButton(tooltip: 'Locate me', icon: const Icon(Icons.my_location),
             onPressed: _starting || _stopping ? null : () => unawaited(_refresh(locate: true))),
-        ]),
+        ])),
+        const SizedBox(height: 12),
         if (selected != null) _travelerCard(selected, selected: true),
-        SwitchListTile(contentPadding: EdgeInsets.zero,
-          title: const AppText('Share my precise live location'),
-          subtitle: const Text('Nearby opted-in travelers can see your GPS position, including strangers. Turns on Near Me discovery; stops when you leave or go to the background.'),
-          value: _sharing || _starting,
-          onChanged: _stopping ? null : (enabled) => unawaited(enabled ? _start() : _stop())),
-        if (_starting || _stopping || _pending != null) const LinearProgressIndicator(),
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         if (p != null) Text('Your GPS accuracy: ±${p.accuracy.round()} m'),
         if (p != null && p.accuracy > 50) const Padding(
           padding: EdgeInsets.only(top: 4),
           child: AppText('Low location accuracy. Distances and pin positions are approximate.'),
         ),
-        Row(children: [const Expanded(child: AppText('Search radius')), DropdownButton<double>(
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: colors.outlineVariant)),
+          child: Row(children: [Icon(Icons.radar, color: colors.primary), const SizedBox(width: 10), const Expanded(child: AppText('Search radius')), DropdownButton<double>(
           value: _radiusKm, items: [1.0, 5.0, 10.0, 25.0].map((km) => DropdownMenuItem(value: km, child: Text('${km.toInt()} km'))).toList(),
           onChanged: _pending != null || _starting || _stopping ? null : (value) {
             if (value == null) return;
             setState(() { _radiusKm = value; _travelers = const []; _selectedTravelerId = null; });
             if (_sharing) unawaited(_refresh());
-          })]),
-        const SizedBox(height: 16),
+          })])),
+        const SizedBox(height: 20),
         Row(children: [
           Expanded(child: AppText('Travelers near you', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
           if (_sharing) _NearMeInfoChip(icon: Icons.people_outline, label: '${people.length} live'),
@@ -681,7 +750,7 @@ class _NearMeLiveScreenState extends State<NearMeLiveScreen> with WidgetsBinding
           message: 'No live-sharing travelers in this radius. Try a wider search area.',
         ),
         for (final person in people) _travelerCard(person),
-      ])),
+      ])))),
     );
   }
 }
@@ -719,9 +788,9 @@ class _NearMeTravelerCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       color: colors.surface,
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: onDismiss == null ? colors.outlineVariant : colors.primary),
       ),
       child: Padding(

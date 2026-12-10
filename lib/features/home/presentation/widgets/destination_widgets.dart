@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 
 import '../../application/destination_catalog.dart';
@@ -35,12 +36,12 @@ final class SaveHeart extends StatelessWidget {
               onTap: store.isPending(destination.id)
                   ? null
                   : () async {
-                      final messenger = ScaffoldMessenger.of(context);
+                      final messenger = SoloNotice.of(context);
                       final problem = await store.toggle(destination.id);
                       if (problem != null) {
                         messenger
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(SnackBar(content: Text(problem)));
+                          ..hide()
+                          ..show(NoticeMessage(kind: NoticeKind.error, content: Text(problem)));
                       }
                     },
               child: Padding(

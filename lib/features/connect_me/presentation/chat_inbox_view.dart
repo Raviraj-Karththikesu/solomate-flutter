@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -163,9 +164,9 @@ final class _ChatInboxViewState extends State<ChatInboxView> {
       if (mounted) await _reload();
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        SoloNotice.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(failureOf(error).userMessage)));
+        ).show(NoticeMessage(kind: NoticeKind.error, content: Text(failureOf(error).userMessage)));
       }
     }
   }

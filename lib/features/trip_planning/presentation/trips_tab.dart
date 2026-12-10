@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/shared/widgets/solo_logo_badge.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
@@ -78,8 +79,8 @@ final class _TripsTabState extends State<TripsTab> {
       final trip = await widget.repository.trip(item.tripId);
       if (!mounted) return;
       if (!trip.canStart) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('This trip is no longer editable.')),
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.warning, content: Text('This trip is no longer editable.')),
         );
         await _refresh();
         return;
@@ -93,8 +94,8 @@ final class _TripsTabState extends State<TripsTab> {
       if (mounted) await _refresh();
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.error, 
             content: Text('Could not open the trip editor. Please try again.'),
           ),
         );
@@ -112,13 +113,13 @@ final class _TripsTabState extends State<TripsTab> {
         ),
       );
       if (mounted)
-        ScaffoldMessenger.of(
+        SoloNotice.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Trip summary copied.')));
+        ).show(const NoticeMessage(kind: NoticeKind.success, content: Text('Trip summary copied.')));
     } catch (_) {
       if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not copy the trip summary.')),
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.error, content: Text('Could not copy the trip summary.')),
         );
     }
   }

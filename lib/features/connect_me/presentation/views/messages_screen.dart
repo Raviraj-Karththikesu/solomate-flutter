@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
+
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/solo_colors.dart';
 
 Color get _forest => SoloColors.brand;
@@ -97,6 +99,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   int _selectedTab = 0;
   bool _searchVisible = false;
   bool _mutedOnly = false;
+  bool _unreadOnly = false;
   bool _selecting = false;
   int _selectedRequestTab = 0;
 
@@ -111,6 +114,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     return widget.chats.where((chat) {
       if (_mutedOnly && !chat.isMuted) return false;
+      if (_unreadOnly && chat.unreadCount == 0) return false;
 
       return chat.name.toLowerCase().contains(query) ||
           chat.lastMessage.toLowerCase().contains(query);
@@ -140,6 +144,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       _searchController.clear();
       _searchVisible = false;
       _mutedOnly = false;
+      _unreadOnly = false;
       _selecting = false;
       _selectedChats.clear();
     });
@@ -167,11 +172,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
         break;
 
       case 'all':
-        setState(() => _mutedOnly = false);
+        setState(() {
+          _mutedOnly = false;
+          _unreadOnly = false;
+        });
         break;
 
       case 'muted':
-        setState(() => _mutedOnly = true);
+        setState(() {
+          _mutedOnly = true;
+          _unreadOnly = false;
+        });
         break;
 
       case 'archived':
@@ -246,7 +257,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ),
                     PopupMenuButton<String>(
                       tooltip: 'More actions',
-                      color: Colors.white,
+                      color: SoloColors.surface,
                       icon: Icon(Icons.more_vert, color: _forest),
                       onSelected: _runChatAction,
                       itemBuilder: (context) => const [
@@ -345,15 +356,51 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   hint: AppText('Search chats'),
                   prefixIcon: Icon(Icons.search, color: _forest),
                   filled: true,
-                  fillColor: const Color(0xFFF3F5F1),
+                  fillColor: SoloColors.surfaceMuted,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
                   ),
                 ),
               ),
             ),
           _tabBar(),
+          if (_selectedTab == 0 && !_selecting)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const AppText('All chats'),
+                      selected: !_unreadOnly && !_mutedOnly,
+                      onSelected: (_) => setState(() {
+                        _unreadOnly = false;
+                        _mutedOnly = false;
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: const AppText('Unread'),
+                      selected: _unreadOnly,
+                      onSelected: (_) => setState(() {
+                        _unreadOnly = !_unreadOnly;
+                        _mutedOnly = false;
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: const AppText('Muted chats'),
+                      selected: _mutedOnly,
+                      onSelected: (_) => setState(() {
+                        _mutedOnly = !_mutedOnly;
+                        _unreadOnly = false;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -392,7 +439,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => _selectTab(index),
                     child: Container(
-                      constraints: const BoxConstraints(minHeight: 40),
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
                         vertical: 8,
@@ -407,7 +454,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: selected ? Colors.white : Colors.black87,
+                                color: selected ? Colors.white : _ink,
                               ),
                             ),
                           ),
@@ -451,12 +498,24 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Widget _avatar(MessageChatItem chat) {
     return ProfilePhotoAvatar(
       travelerId: chat.id,
-      radius: 30,
-      backgroundColor: const Color(0xFFE5EDE1),
+      radius: 25,
+      backgroundColor: SoloColors.surfaceMuted,
+      foregroundImage: chat.id != null && chat.photo.startsWith('/api/')
+          ? apiImage(chat.photo)
+          : null,
       previewImage: chat.id == null && chat.photo.startsWith('assets/')
           ? AssetImage(chat.photo)
           : null,
-      child: Icon(Icons.person, color: _forest, size: 30),
+      child: Text(
+        chat.name.trim().isEmpty
+            ? '?'
+            : chat.name.trim().characters.first.toUpperCase(),
+        style: TextStyle(
+          color: _ink,
+          fontWeight: FontWeight.w800,
+          fontSize: 20,
+        ),
+      ),
     );
   }
 
@@ -487,7 +546,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     final selected = _selectedChats.contains(chat);
 
     return Material(
-      color: selected ? const Color(0xFFE5F2E8) : Colors.white,
+      color: selected ? SoloColors.surfaceMuted : SoloColors.surface,
       child: InkWell(
         onTap: () {
           if (_selecting) {
@@ -496,14 +555,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
             widget.onOpenChat?.call(chat);
           }
         },
-        onLongPress: () {
-          setState(() {
-            _selecting = true;
-            _selectedChats.add(chat);
-          });
-        },
+        onLongPress: widget.onChatAction == null
+            ? null
+            : () {
+                setState(() {
+                  _selecting = true;
+                  _selectedChats.add(chat);
+                });
+              },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           child: Row(
             children: [
               if (_selecting)
@@ -519,13 +580,13 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _name(chat),
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 4),
                     Text(
                       chat.lastMessage,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _muted,
+                        color: chat.unreadCount > 0 ? _ink : _muted,
                         fontSize: 14,
                         fontWeight: chat.unreadCount > 0
                             ? FontWeight.w600
@@ -541,7 +602,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 children: [
                   Text(
                     chat.time,
-                    style: TextStyle(color: _muted, fontSize: 12),
+                    style: TextStyle(
+                      color: chat.unreadCount > 0 ? _forest : _muted,
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 9),
                   if (chat.unreadCount > 0)
@@ -587,10 +651,19 @@ class _MessagesScreenState extends State<MessagesScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 54, color: _forest),
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                color: SoloColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Icon(icon, size: 36, color: _forest),
+            ),
             const SizedBox(height: 16),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: _ink,
                 fontSize: 20,
@@ -645,7 +718,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF1E5),
+        color: SoloColors.surfaceMuted,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -674,10 +747,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
     return Card(
       color: SoloColors.surface,
-      elevation: 1,
-      shadowColor: const Color(0x18000000),
+      elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: SoloColors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: widget.onOpenProfile == null
@@ -709,10 +784,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               subtitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: _muted,
-                                fontSize: 13,
-                              ),
+                              style: TextStyle(color: _muted, fontSize: 13),
                             ),
                           ),
                         ],
@@ -738,9 +810,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ? null
                     : () => widget.onOpenChat!(person),
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xFFEAF1E5),
+                  backgroundColor: SoloColors.surfaceMuted,
                   foregroundColor: _forest,
-                  minimumSize: const Size(44, 44),
+                  minimumSize: const Size(48, 48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(13),
                   ),
@@ -750,7 +822,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
               ),
               if (widget.onOpenProfile != null || widget.onOpenChat != null)
                 PopupMenuButton<String>(
-                  color: Colors.white,
+                  color: SoloColors.surface,
                   tooltip: 'Connection options',
                   icon: Icon(Icons.more_vert, size: 21, color: _forest),
                   onSelected: (value) {
@@ -834,7 +906,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F2EE),
+        color: SoloColors.surfaceMuted,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -875,139 +947,109 @@ class _MessagesScreenState extends State<MessagesScreen> {
     );
   }
 
-  Widget _requestAction({
-    required IconData icon,
-    required Color color,
-    required String tooltip,
-    required VoidCallback? onPressed,
-    bool filled = false,
-  }) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        backgroundColor: filled ? color : Colors.white,
-        foregroundColor: filled ? Colors.white : color,
-        minimumSize: const Size(44, 44),
-        padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: color),
-        ),
-      ),
-      icon: Icon(icon, size: 22),
-    );
-  }
-
   Widget _requestCard(MessageChatItem person, {required bool received}) {
     final subtitle = person.subtitle?.trim() ?? '';
     final interests = person.interests ?? const <String>[];
-
     final open = received ? widget.onOpenReceived : widget.onOpenSent;
-
     return Card(
       color: SoloColors.surface,
-      elevation: 1,
-      shadowColor: const Color(0x18000000),
+      elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        onTap: open == null ? null : () => open(person),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _avatar(person),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _name(person),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: _muted),
-                      ),
-                    ],
-                    const SizedBox(height: 7),
-                    if (received && interests.isNotEmpty)
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.groups_outlined,
-                            size: 15,
-                            color: _forest,
+        side: BorderSide(color: SoloColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: open == null ? null : () => open(person),
+              child: Row(
+                children: [
+                  _avatar(person),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _name(person),
+                        if (subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: _muted, fontSize: 13),
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              interests.take(2).join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: _forest,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            received
+                                ? 'Connection request'
+                                : 'Awaiting response',
+                            if (person.time.isNotEmpty) person.time,
+                          ].join(' · '),
+                          style: TextStyle(color: _muted, fontSize: 12),
+                        ),
+                        if (received && interests.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 5,
+                            children: interests
+                                .take(2)
+                                .map(_connectionInterest)
+                                .toList(),
                           ),
                         ],
-                      )
-                    else
-                      Text(
-                        received ? 'Connection request' : 'Awaiting response',
-                        style: TextStyle(
-                          color: _muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              if (received) ...[
-                _requestAction(
-                  icon: Icons.check_rounded,
-                  color: const Color(0xFF27883E),
-                  filled: true,
-                  tooltip: 'Accept request',
-                  onPressed: widget.onAcceptRequest == null
-                      ? null
-                      : () => widget.onAcceptRequest!(person),
-                ),
-                const SizedBox(width: 5),
-                _requestAction(
-                  icon: Icons.close_rounded,
-                  color: const Color(0xFFD32F2F),
-                  tooltip: 'Decline request',
-                  onPressed: widget.onDeclineRequest == null
-                      ? null
-                      : () => widget.onDeclineRequest!(person),
-                ),
-              ] else
-                OutlinedButton(
-                  onPressed: widget.onCancelRequest == null
-                      ? null
-                      : () => widget.onCancelRequest!(person),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFD32F2F),
-                    side: const BorderSide(color: Color(0xFFD32F2F)),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
+                      ],
                     ),
                   ),
-                  child: const AppText('Cancel'),
-                ),
-            ],
-          ),
+                  if (open != null) Icon(Icons.chevron_right, color: _muted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (received)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: widget.onDeclineRequest == null
+                          ? null
+                          : () => widget.onDeclineRequest!(person),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: const AppText('Decline'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: widget.onAcceptRequest == null
+                          ? null
+                          : () => widget.onAcceptRequest!(person),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: const AppText('Accept'),
+                    ),
+                  ),
+                ],
+              )
+            else
+              OutlinedButton(
+                onPressed: widget.onCancelRequest == null
+                    ? null
+                    : () => widget.onCancelRequest!(person),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                child: const AppText('Cancel'),
+              ),
+          ],
         ),
       ),
     );
@@ -1072,8 +1114,12 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ? 'No matching chats'
             : _mutedOnly
             ? 'No muted chats'
+            : _unreadOnly
+            ? 'No unread chats'
             : 'No conversations yet',
-        'Your conversations will appear here.',
+        _unreadOnly
+            ? 'You are all caught up.'
+            : 'Your conversations will appear here.',
       );
     }
 
@@ -1081,11 +1127,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
       padding: const EdgeInsets.only(top: 10, bottom: 20),
       itemCount: chats.length,
       itemBuilder: (context, index) => _chatTile(chats[index]),
-      separatorBuilder: (context, index) => const Divider(
+      separatorBuilder: (context, index) => Divider(
         height: 1,
         indent: 91,
         endIndent: 18,
-        color: Color(0xFFE8EBE7),
+        color: SoloColors.border,
       ),
     );
   }
@@ -1102,12 +1148,17 @@ class _MessagesScreenState extends State<MessagesScreen> {
       child: Scaffold(
         backgroundColor: _background,
         body: SafeArea(
-          child: Column(
-            children: [
-              _header(),
-              const Divider(height: 1, color: Color(0xFFE8EBE7)),
-              Expanded(child: _content()),
-            ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                children: [
+                  _header(),
+                  Divider(height: 1, color: SoloColors.border),
+                  Expanded(child: _content()),
+                ],
+              ),
+            ),
           ),
         ),
       ),

@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -35,8 +36,8 @@ final class _SavedPlacesViewState extends State<SavedPlacesView> {
     if (!confirmed || !mounted) return;
     final success = await widget.viewModel.removeSavedPlace(id);
     if (!mounted || success) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+    SoloNotice.of(context).show(
+      NoticeMessage(kind: NoticeKind.error, 
         content: Text(
           widget.viewModel.mutationError?.userMessage ??
               'Unable to remove place.',

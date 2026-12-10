@@ -24,12 +24,15 @@ final class _FakeTransport implements ApiTransport {
   _FakeTransport(this.payload);
 
   final Object? payload;
-  ApiRequest? sent;
+    final requests = <ApiRequest>[];
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
-    sent = request;
-    return ApiResponse(statusCode: 200, body: jsonEncode(payload));
+    requests.add(request);
+    final body = request.uri.path == '/api/v1/trips'
+        ? {'items': <Object?>[], 'hasNextPage': false}
+        : payload;
+    return ApiResponse(statusCode: 200, body: jsonEncode(body));
   }
 }
 
@@ -155,12 +158,15 @@ void main() {
 
         final dashboard = await repository.getDashboard();
         expect(dashboard.traveler.fullName, 'Asha Kumar');
-        expect(transport.sent!.method, ApiMethod.get);
-        expect(
-          transport.sent!.uri.toString(),
-          'https://api.example.com/api/v1/me/home',
-        );
-        expect(transport.sent!.headers.containsKey('Authorization'), isFalse);
+                expect(transport.requests.map((r) => r.method), everyElement(ApiMethod.get));
+        expect(transport.requests.map((r) => r.uri.path), [
+          '/api/v1/me/home',
+          '/api/v1/trips',
+        ]);
+        expect(transport.requests.last.uri.queryParameters,
+            {'PageSize': '50', 'Page': '1'});
+        expect(transport.requests.every((r) => !r.headers.containsKey('Authorization')), isTrue);
+        expect(dashboard.upcomingTrips, isEmpty);
       },
     );
 

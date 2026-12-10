@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -43,8 +44,8 @@ final class _TravelInterestsViewState extends State<TravelInterestsView> {
     if (saved) {
       Navigator.of(context).pop();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      SoloNotice.of(context).show(
+        NoticeMessage(kind: NoticeKind.error, 
           content: Text(
             widget.viewModel.mutationError?.userMessage ??
                 'Unable to save interests.',

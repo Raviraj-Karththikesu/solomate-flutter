@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -203,8 +204,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
     if (filter == 'Near Me') {
       final live = _live;
       if (live == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sign in to use Near Me.')),
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.warning, content: Text('Sign in to use Near Me.')),
         );
         return;
       }
@@ -576,14 +577,17 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5E9),
+      backgroundColor: SoloColors.background,
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1080),
+            child: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
           children: [
             SizedBox(
-              height: 285,
+              height: 250,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -609,7 +613,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           begin: Alignment.centerLeft,
                           end: Alignment.centerRight,
                           colors: [
-                            SoloColors.brand.withValues(alpha: 0.65),
+                            const Color(0xFF0B3D2E).withValues(alpha: 0.78),
                             Colors.transparent,
                           ],
                         ),
@@ -782,7 +786,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                   Positioned(
                     left: 20,
                     right: 105,
-                    bottom: 98,
+                    bottom: 70,
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final compact = constraints.maxWidth < 230;
@@ -796,7 +800,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               children: [
                                 Icon(
                                   Icons.groups_outlined,
-                                  color: SoloColors.background,
+                                  color: Colors.white,
                                   size: compact ? 23 : 28,
                                 ),
                                 const SizedBox(width: 7),
@@ -807,7 +811,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                     softWrap: false,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: SoloColors.background,
+                                      color: Colors.white,
                                       fontSize: compact ? 19 : 23,
                                       fontWeight: FontWeight.w800,
                                       height: 1.1,
@@ -828,21 +832,13 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                               'plan together and explore safely.',
                               maxLines: 3,
                               style: TextStyle(
-                                color: SoloColors.background,
+                                color: Colors.white,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 height: 1.25,
                                 shadows: const [
                                   Shadow(color: Colors.black54, blurRadius: 5),
                                 ],
-                              ),
-                            ),
-                            const SizedBox(height: 9),
-                            SizedBox(
-                              width: 88,
-                              height: 9,
-                              child: CustomPaint(
-                                painter: _ConnectMeUnderlinePainter(),
                               ),
                             ),
                           ],
@@ -853,25 +849,26 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                   Positioned(
                     left: 16,
                     right: 16,
-                    bottom: -6,
+                    bottom: 0,
                     child: Row(
                       children: [
                         Expanded(
                           child: Container(
                             height: 52,
                             decoration: BoxDecoration(
-                              color: SoloColors.background,
-                              borderRadius: BorderRadius.circular(30),
+                              color: SoloColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: SoloColors.border),
                               boxShadow: [
                                 BoxShadow(
                                   color: Colors.black.withValues(alpha: 0.18),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
                                 ),
                               ],
                             ),
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(30),
+                              borderRadius: BorderRadius.circular(16),
                               child: TextField(
                                 controller: _searchController,
                                 maxLength: 100,
@@ -913,8 +910,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                           width: 52,
                           height: 52,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEAF8C8),
-                            shape: BoxShape.circle,
+                            color: SoloColors.brand,
+                            borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.15),
@@ -927,8 +924,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                             tooltip: 'Filter travelers',
                             onPressed: _openAdvancedFilters,
                             icon: Icon(
-                              Icons.filter_alt_outlined,
-                              color: SoloColors.brand,
+                              Icons.tune,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -938,9 +935,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -951,8 +948,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                         child: Material(
                           color: _selectedFilter == filter
                               ? SoloColors.brand
-                              : Colors.white,
-                          elevation: 2,
+                              : colors.surface,
+                          elevation: 0,
                           shadowColor: Colors.black.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(28),
                           child: InkWell(
@@ -975,7 +972,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                     size: 16,
                                     color: _selectedFilter == filter
                                         ? Colors.white
-                                        : SoloColors.brand,
+                                        : colors.onSurfaceVariant,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
@@ -985,7 +982,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                                       fontWeight: FontWeight.w600,
                                       color: _selectedFilter == filter
                                           ? Colors.white
-                                          : const Color(0xFF173D2C),
+                                          : colors.onSurface,
                                     ),
                                   ),
                                 ],
@@ -999,7 +996,9 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            Row(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
               children: [
                 Expanded(child: AppText(
                   'Discover Travelers',
@@ -1014,10 +1013,13 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                     icon: const Icon(Icons.refresh),
                   ),
               ],
+              ),
             ),
             if (_live != null) ...[
               Card(
                 margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: colors.outlineVariant)),
                 child: Column(
                   children: [
                     if (_live!.preferences case final prefs?)
@@ -1062,7 +1064,7 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
             if (_travelers.isNotEmpty)
               for (final traveler in _travelers)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TravelerCard(
                     rating: traveler.rating,
                     reviewCount: traveler.reviewCount,
@@ -1085,6 +1087,8 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                 )
             else
               Card(
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                elevation: 0,
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Column(
@@ -1141,33 +1145,10 @@ class _ExploreTravelersScreenState extends State<ExploreTravelersScreen> {
                 child: Text(_live!.failure!.userMessage),
               ),
           ],
+            ),
+          ),
         ),
       ),
     );
   }
-}
-
-class _ConnectMeUnderlinePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF9CE600)
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..moveTo(2, size.height * 0.7)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        0,
-        size.width - 2,
-        size.height * 0.7,
-      );
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

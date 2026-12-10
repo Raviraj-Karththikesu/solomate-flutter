@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'traveler_details_screen.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'shared_trip_screen.dart';
@@ -214,7 +215,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       }
     } on Object catch (error) {
       if (mounted && initial) {
-        _showChatFeedback(ConnectMeController.explain(error));
+        _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
       }
     }
   }
@@ -285,14 +286,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
   }
 
-  void _showChatFeedback(String message) {
+  void _showChatFeedback(String message, {NoticeKind kind = NoticeKind.info}) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
+    SoloNotice.of(context)
+      ..hide()
+      ..show(
+        NoticeMessage(
           content: Text(message, style: const TextStyle(fontSize: 14)),
         ),
       );
@@ -487,9 +487,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     }
     try {
       await live.report(travelerId, reason);
-      _showChatFeedback('Report sent. Thank you for keeping SoloMate safe.');
+      _showChatFeedback('Report sent. Thank you for keeping SoloMate safe.', kind: NoticeKind.success);
     } on Object catch (error) {
-      _showChatFeedback(ConnectMeController.explain(error));
+      _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
     }
   }
 
@@ -517,7 +517,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
     } on Object catch (error) {
-      _showChatFeedback(ConnectMeController.explain(error));
+      _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
     }
   }
 
@@ -539,9 +539,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       try {
         await live.clearChat(chat);
         await _refreshMessages();
-        _showChatFeedback('Chat cleared for you.');
+        _showChatFeedback('Chat cleared for you.', kind: NoticeKind.success);
       } on Object catch (error) {
-        _showChatFeedback(ConnectMeController.explain(error));
+        _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
       }
       return;
     }
@@ -551,7 +551,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       _attachmentsOpen = false;
     });
 
-    _showChatFeedback('Local messages cleared.');
+    _showChatFeedback('Local messages cleared.', kind: NoticeKind.success);
   }
 
   Future<void> _deleteChat() async {
@@ -574,7 +574,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       try {
         await live.deleteChat(chat);
       } on Object catch (error) {
-        _showChatFeedback(ConnectMeController.explain(error));
+        _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
         return;
       }
       if (mounted) Navigator.of(context).pop();
@@ -661,7 +661,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       await _refreshMessages();
       _scrollToEnd();
     } on Object catch (error) {
-      _showChatFeedback(ConnectMeController.explain(error));
+      _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -928,7 +928,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         setState(() => _isMuted = muted);
         _showChatFeedback(muted ? 'Chat muted' : 'Chat unmuted');
       } on Object catch (error) {
-        _showChatFeedback(ConnectMeController.explain(error));
+        _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
       }
       return;
     }
@@ -1233,7 +1233,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         case 'copy':
           if (!isText) return;
           await Clipboard.setData(ClipboardData(text: message.text ?? ''));
-          if (mounted) _showChatFeedback('Copied.');
+          if (mounted) _showChatFeedback('Copied.', kind: NoticeKind.success);
           break;
         case 'edit':
           if (!mine || !isText) return;
@@ -1256,11 +1256,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           if (!mounted) return;
           if (_replyTo?.messageId == message.messageId) setState(() => _replyTo = null);
           await _refreshMessages();
-          if (mounted) _showChatFeedback('Message deleted for you.');
+          if (mounted) _showChatFeedback('Message deleted for you.', kind: NoticeKind.success);
           break;
       }
     } on Object catch (error) {
-      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
     } finally {
       _messageActionsOpen = false;
     }
@@ -1309,7 +1309,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const AppText('Forward'))]));
     if (!mounted || confirmed != true) return;
     await live.repository.forward(message.messageId, target.connectionId);
-    if (mounted) _showChatFeedback('Forwarded to ${target.fullName}.');
+    if (mounted) _showChatFeedback('Forwarded to ${target.fullName}.', kind: NoticeKind.success);
   }
 
   Future<void> _showMessageInfo(ChatMessage message) async {
@@ -1644,7 +1644,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         key: const Key('chat_contact_card'),
         onTap: () async {
           await Clipboard.setData(ClipboardData(text: phone));
-          _showChatFeedback('Phone number copied');
+          _showChatFeedback('Phone number copied', kind: NoticeKind.success);
         },
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2012,9 +2012,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       await live.repository.saveSharedTrip(message.connectionId, message.sequence, dateText);
       if (!mounted) return;
       setState(() => _savedSharedMessages.add(message.messageId));
-      _showChatFeedback('Trip saved! Open Trip Planning > My Trips to view, edit or start your copy.');
+      _showChatFeedback('Trip saved! Open Trip Planning > My Trips to view, edit or start your copy.', kind: NoticeKind.success);
     } on Object catch (error) {
-      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
     } finally {
       if (mounted) setState(() => _savingSharedTrip = false);
     }
@@ -2044,7 +2044,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           )
           .toList();
     } on Object catch (error) {
-      if (mounted) _showChatFeedback(ConnectMeController.explain(error));
+      if (mounted) _showChatFeedback(ConnectMeController.explain(error), kind: NoticeKind.error);
       return;
     }
     if (!mounted) return;

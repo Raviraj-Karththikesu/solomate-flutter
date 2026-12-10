@@ -100,9 +100,11 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppText('Where are you?', style: Theme.of(context).textTheme.titleSmall),
+        AppText('Where are you?', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
           key: const Key('use_my_location'),
           onPressed: _reading ? null : _useGps,
           icon: _reading
@@ -118,6 +120,7 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
                 : gps == null
                 ? 'Use my current location'
                 : 'Update my current location',
+          ),
           ),
         ),
         if (_problem != null)
@@ -189,10 +192,11 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
           DropdownButtonFormField<TripAnchor>(
             key: const Key('place_dropdown'),
             initialValue: _place,
+            isExpanded: true,
             decoration: InputDecoration(
               label: AppText('Or choose the nearest place (not GPS)'),
               helperText: widget.helperNote,
-              helperMaxLines: 3,
+              helperMaxLines: 6,
             ),
             items: [
               for (final anchor in TripAnchor.all)

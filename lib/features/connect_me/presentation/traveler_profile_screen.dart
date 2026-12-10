@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -62,10 +63,10 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
     super.dispose();
   }
 
-  void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _toast(String message, {NoticeKind kind = NoticeKind.info}) {
+    SoloNotice.of(context)
+      ..hide()
+      ..show(NoticeMessage(kind: kind, content: Text(message)));
   }
 
   String _explain(ApiFailure failure) => switch (failure.kind) {
@@ -108,7 +109,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
       if (!mounted) return;
       await showRequestSentDialog(context, profile.fullName);
     } on Object catch (error) {
-      if (mounted) _toast(_explain(failureOf(error)));
+      if (mounted) _toast(_explain(failureOf(error)), kind: NoticeKind.error);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -139,7 +140,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
         );
       }
     } on Object catch (error) {
-      if (mounted) _toast(_explain(failureOf(error)));
+      if (mounted) _toast(_explain(failureOf(error)), kind: NoticeKind.error);
     }
 
     if (mounted) setState(() => _busy = false);
@@ -160,7 +161,7 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
       _toast('${profile.fullName} is blocked.');
       Navigator.of(context).pop(true);
     } on Object catch (error) {
-      if (mounted) _toast(_explain(failureOf(error)));
+      if (mounted) _toast(_explain(failureOf(error)), kind: NoticeKind.error);
     }
   }
 
@@ -225,9 +226,9 @@ final class _TravelerProfileScreenState extends State<TravelerProfileScreen> {
         category: category,
         description: text,
       );
-      if (mounted) _toast('Report submitted. Thank you.');
+      if (mounted) _toast('Report submitted. Thank you.', kind: NoticeKind.success);
     } on Object catch (error) {
-      if (mounted) _toast(_explain(failureOf(error)));
+      if (mounted) _toast(_explain(failureOf(error)), kind: NoticeKind.error);
     }
   }
 

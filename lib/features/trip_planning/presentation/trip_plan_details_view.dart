@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
@@ -36,7 +37,7 @@ Future<void> copyTripPlan(BuildContext context, String title, String district,
   }
   try {
     await Clipboard.setData(ClipboardData(text: text.toString()));
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Trip plan copied. Paste it into your preferred sharing app.')));
+    if (context.mounted) SoloNotice.of(context).show(const NoticeMessage(kind: NoticeKind.success, content: Text('Trip plan copied. Paste it into your preferred sharing app.')));
   } on Object {
     if (!context.mounted) return;
     await showDialog<void>(context: context, builder: (context) => AlertDialog(title: const AppText('Share trip plan'), content: SingleChildScrollView(child: SelectableText(text.toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const AppText('Close'))]));

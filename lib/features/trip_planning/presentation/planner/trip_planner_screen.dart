@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +52,6 @@ enum _Page {
   tripDetails,
   itinerary,
   summary,
-  created,
   edit,
 }
 
@@ -67,7 +67,6 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
   String _addQuery = '';
   int _day = 1;
   DraftSnapshot? _beforeEdit;
-  TripDetails? _savedTrip;
   final _editName = TextEditingController();
 
   @override
@@ -92,7 +91,6 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     _history.clear();
     _pending.clear();
     _locationChosen = editing != null;
-    _savedTrip = null;
     _page = editing == null ? _Page.home : _Page.edit;
     _load();
   }
@@ -221,10 +219,10 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     _autoEstimate();
   }
 
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message, {NoticeKind kind = NoticeKind.info}) {
+    SoloNotice.of(context)
+      ..hide()
+      ..show(NoticeMessage(kind: kind, content: Text(message)));
   }
 
   void _openDetail(Attraction attraction) {
@@ -502,7 +500,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _createPlan() async {
     if (_draft.stops.isEmpty) {
-      _say('Pick at least one place to visit.');
+      _say('Pick at least one place to visit.', kind: NoticeKind.warning);
       return;
     }
     if (!await _tripInfo() || !mounted) return;
@@ -519,24 +517,42 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _say(
         _draft.saveFailure?.userMessage ??
             'The trip could not be saved. Check the plan and try again.',
+        kind: NoticeKind.error,
       );
       return;
     }
-    setState(() {
-      _savedTrip = saved;
-      _history.clear();
-      _page = _Page.created;
-    });
+    final wasEdit = _draft.editing != null;
+    SoloNotice.of(context).show(NoticeMessage(
+      kind: NoticeKind.success,
+      content: AppText(wasEdit ? 'Trip changes saved.' : 'Trip Plan Created!'),
+    ));
+    final navigator = Navigator.of(context);
+    if (wasEdit && !widget.isRoot) {
+      // PopScope guards the unsaved editor. A successful save can leave it.
+      navigator.pop();
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (_) => TripStartScreen(
+        tripId: saved.tripId, repository: widget.repository, saved: widget.saved,
+      ),
+    );
+    if (widget.isRoot) {
+      _restart();
+      await navigator.push(route);
+    } else {
+      navigator.pushReplacement(route);
+    }
   }
 
   Future<void> _saveChanges() async {
     final name = _editName.text.trim();
     if (name.length < 3) {
-      _say('Give your trip a name (3+ characters).');
+      _say('Give your trip a name (3+ characters).', kind: NoticeKind.warning);
       return;
     }
     if (_draft.stops.isEmpty) {
-      _say('Keep at least one place in the trip.');
+      _say('Keep at least one place in the trip.', kind: NoticeKind.warning);
       return;
     }
     _draft.setTitle(name);
@@ -580,7 +596,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final store = widget.saved;
     if (store == null) return;
     final error = await store.toggle(a.attractionId);
-    if (error != null && mounted) _say(error);
+    if (error != null && mounted) _say(error, kind: NoticeKind.error);
   }
 
   // ---------------------------------------------------------------------------
@@ -589,7 +605,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
   @override
   Widget build(BuildContext context) {
     final canLeave =
-        _history.isEmpty && (_page == _Page.home || _page == _Page.created);
+        _history.isEmpty && _page == _Page.home;
 
     return PopScope(
       canPop: canLeave,
@@ -607,7 +623,6 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _Page.tripDetails => _tripDetails(),
         _Page.itinerary => _itinerary(),
         _Page.summary => _summary(),
-        _Page.created => _created(),
         _Page.edit => _edit(),
       },
     );
@@ -615,7 +630,6 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   VoidCallback? get _backAction {
     if (_page == _Page.home && widget.isRoot) return null;
-    if (_page == _Page.created) return null;
     return _back;
   }
 
@@ -995,7 +1009,7 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
                               'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
                   ),
                 );
-                _say('Place copied. Paste it to share.');
+                _say('Place copied. Paste it to share.', kind: NoticeKind.success);
               },
             ),
           ],
@@ -1732,133 +1746,6 @@ final class _TripPlannerScreenState extends State<TripPlannerScreen> {
               ),
           ],
     );
-  }
-
-  // ---- 11 Trip created ------------------------------------------------------
-
-  Widget _created() {
-    final trip = _savedTrip!;
-    final first = trip.days.expand((d) => d.stops).firstOrNull;
-
-    return PlannerScaffold(
-      key: const Key('planner_created'),
-      title: '',
-      bannerHeight: 90,
-      onBack: null,
-      actions: _barActions,
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PlannerButton(
-            'My Trips',
-            key: const Key('planner_created_my_trips'),
-            primary: true,
-            trailingIcon: Icons.arrow_forward,
-            onPressed: () async {
-              await _openMyTrips();
-              if (mounted) _finishCreated();
-            },
-          ),
-          const SizedBox(height: 8),
-          PlannerButton('+ Plan Another Trip', onPressed: _finishCreated),
-        ],
-      ),
-      children: [
-        const Icon(Icons.check_circle, size: 88, color: Color(0xFF39BE13)),
-        const Center(
-          child: AppText(
-            'Trip Plan Created!',
-            style: TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
-              color: PlannerColors.ink,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        PlannerPanel(
-          child: Row(
-            children: [
-              PlannerPhoto(
-                name: first?.attractionName ?? trip.districtName,
-                district: trip.districtName,
-                width: 92,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trip.title,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '${trip.totalStops} places • ${tripLengthLabel(trip.days.length)}',
-                      style: const TextStyle(color: PlannerColors.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const Center(
-          child: AppText(
-            'Your trip has been saved to My Trips.',
-            style: TextStyle(color: PlannerColors.muted),
-          ),
-        ),
-        const SizedBox(height: 14),
-        PlannerPair(
-          PlannerButton(
-            'View Itinerary',
-            key: const Key('planner_view_itinerary'),
-            icon: Icons.view_timeline_outlined,
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TripStartScreen(
-                    tripId: trip.tripId,
-                    repository: widget.repository,
-                    saved: widget.saved,
-                  ),
-                ),
-              );
-              if (mounted) _finishCreated();
-            },
-          ),
-          PlannerButton(
-            'Edit Trip',
-            icon: Icons.edit_outlined,
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => TripPlannerScreen(
-                    repository: widget.repository,
-                    saved: widget.saved,
-                    editing: trip,
-                  ),
-                ),
-              );
-              if (mounted) _finishCreated();
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Leaves the success screen: a pushed planner closes, the tab starts over.
-  void _finishCreated() {
-    if (widget.isRoot) {
-      _restart();
-    } else {
-      Navigator.of(context).maybePop();
-    }
   }
 
   // ---- 13 Edit trip ---------------------------------------------------------
