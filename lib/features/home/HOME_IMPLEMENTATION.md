@@ -35,7 +35,7 @@ From repository root:
 ```powershell
 flutter analyze --no-pub
 flutter test --no-pub
-flutter run -d chrome -t lib/features/home/presentation/views/home_preview.dart --web-port=8080
+flutter run -d web-server --web-port=8080 --dart-define=SOLOMATE_API_ORIGIN=https://localhost:7120
 ```
 
 For an accurately sized browser preview, set responsive viewport to 390x844.

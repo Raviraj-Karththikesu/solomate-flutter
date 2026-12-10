@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -174,11 +175,11 @@ class _OtpScreenState extends State<OtpScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const AppText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continue Preview'),
+            child: const AppText('Continue Preview'),
           ),
         ],
       ),
@@ -278,7 +279,7 @@ class _OtpScreenState extends State<OtpScreen> {
                           const SizedBox(height: 27),
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20),
-                            child: Text(
+                            child: AppText(
                               'Verify Your Account',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -418,7 +419,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                   color: _green,
                                 ),
                                 SizedBox(width: 7),
-                                Text(
+                                AppText(
                                   'Resend OTP',
                                   style: TextStyle(
                                     color: _green,
@@ -456,7 +457,7 @@ class _OtpScreenState extends State<OtpScreen> {
                                   child: const Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text(
+                                      AppText(
                                         'Verify',
                                         style: TextStyle(
                                           fontSize: 18,

@@ -1,6 +1,7 @@
 import '../../core/theme/solo_colors.dart';
 
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'pack_store.dart';
 import 'pack_style.dart';
@@ -67,7 +68,7 @@ class PackFeatureCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              const Text(
+              const AppText(
                 'Pack Checker',
                 style: TextStyle(
                   color: Colors.white,
@@ -91,7 +92,7 @@ class PackFeatureCard extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onOpen,
                 icon: const Icon(Icons.arrow_forward),
-                label: const Text('Explore Pack Checker'),
+                label: const AppText('Explore Pack Checker'),
                 style: FilledButton.styleFrom(
                   backgroundColor: gold,
                   foregroundColor: forest,
@@ -225,8 +226,8 @@ class PackDashboard extends StatelessWidget {
                         height: 1.15,
                       ),
                     ),
-                    const Text('Items ready'),
-                    Text(
+                    const AppText('Items ready'),
+                    AppText(
                       'Packed or with you',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -240,7 +241,7 @@ class PackDashboard extends StatelessWidget {
         FilledButton.icon(
           onPressed: () => add(false),
           icon: const Icon(Icons.add),
-          label: const Text('Add Item'),
+          label: const AppText('Add Item'),
           style: FilledButton.styleFrom(
             backgroundColor: gold,
             foregroundColor: forest,

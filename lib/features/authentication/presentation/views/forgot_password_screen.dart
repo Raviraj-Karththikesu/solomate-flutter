@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../view_models/forgot_password_view_model.dart';
 
@@ -108,11 +109,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const AppText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Continue Preview'),
+            child: const AppText('Continue Preview'),
           ),
         ],
       ),
@@ -210,7 +211,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           const SizedBox(height: 20),
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 22),
-                            child: Text(
+                            child: AppText(
                               'Forgot Password?',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -223,7 +224,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           const SizedBox(height: 14),
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 33),
-                            child: Text(
+                            child: AppText(
                               "No worries! Enter your registered email or mobile number and we'll send you a password reset link / OTP.",
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -243,7 +244,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
-                                hintText: 'Email or Mobile Number',
+                                hint: AppText('Email or Mobile Number'),
                                 hintStyle: const TextStyle(
                                   fontSize: 15,
                                   color: _navy,
@@ -306,7 +307,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
+                                      AppText(
                                         'Send Reset Link',
                                         style: TextStyle(
                                           fontSize: 18,
@@ -343,7 +344,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                     ),
                                     SizedBox(width: 14),
                                     Expanded(
-                                      child: Text(
+                                      child: AppText(
                                         'You will receive a link or OTP to reset your password.',
                                         style: TextStyle(
                                           color: _navy,

@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solomate_flutter/core/errors/api_failure.dart';
 import 'package:solomate_flutter/features/profile_settings/application/use_cases/profile_settings_use_cases.dart';
 import 'package:solomate_flutter/features/profile_settings/domain/entities/profile_details.dart';
 import 'package:solomate_flutter/features/profile_settings/domain/entities/traveler_preferences.dart';
@@ -9,9 +12,11 @@ final class _FakeRepository implements ProfileSettingsRepository {
   ProfileDetails? stored;
   int creates = 0;
   int updates = 0;
+  final uploads = <String>[];
 
   @override
-  Future<ProfileDetails> loadProfile() async => stored!;
+  Future<ProfileDetails> loadProfile() async =>
+      stored ?? (throw ApiFailure.fromStatus(404));
   @override
   Future<ProfileDetails> createProfile(ProfileDraft draft) async {
     creates++;
@@ -62,6 +67,15 @@ final class _FakeRepository implements ProfileSettingsRepository {
   );
   @override
   Future<bool> readHelpingMode() async => false;
+  @override
+  Future<String?> uploadPhoto(
+    Uint8List bytes,
+    String fileName,
+    String contentType,
+  ) async {
+    uploads.add('$fileName:$contentType:${bytes.length}');
+    return '/api/v1/users/x/photo?v=1';
+  }
 }
 
 void main() {
@@ -124,6 +138,25 @@ void main() {
     final vm = ProfileSettingsViewModel(ProfileSettingsUseCases(repo));
     expect(await vm.savePreferences('en', 'Dark'), true);
     expect(vm.preferences?.theme, 'Dark');
+    vm.dispose();
+  });
+
+  test('a new profile is created before its photo is uploaded', () async {
+    final repo = _FakeRepository();
+    final vm = ProfileSettingsViewModel(ProfileSettingsUseCases(repo));
+    await vm.load();
+    expect(vm.status, ProfileScreenStatus.missing);
+    final saved = await vm.save(
+      const ProfileDraft(displayName: 'Traveler', countryCode: 'LK'),
+      photo: ProfilePhotoUpload(
+        bytes: Uint8List.fromList([1, 2, 3]),
+        fileName: 'me.jpg',
+        contentType: 'image/jpeg',
+      ),
+    );
+    expect(saved, true);
+    expect(repo.creates, 1);
+    expect(repo.uploads, ['me.jpg:image/jpeg:3']);
     vm.dispose();
   });
 }

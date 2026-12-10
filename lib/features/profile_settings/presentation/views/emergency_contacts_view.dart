@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_palette.dart';
 import '../../../../core/theme/solo_tokens.dart';
@@ -57,7 +58,7 @@ final class _EmergencyContactsViewState extends State<EmergencyContactsView> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Emergency contacts')),
+    appBar: AppBar(title: const AppText('Emergency contacts')),
     body: SafeArea(
       child: ListenableBuilder(
         listenable: widget.viewModel,
@@ -121,13 +122,13 @@ final class _EmergencyContactsViewState extends State<EmergencyContactsView> {
                                 onPressed: vm.busy
                                     ? null
                                     : () => _openEditor(contact),
-                                child: const Text('Edit'),
+                                child: const AppText('Edit'),
                               ),
                               TextButton(
                                 onPressed: vm.busy
                                     ? null
                                     : () => _delete(contact),
-                                child: const Text('Delete'),
+                                child: const AppText('Delete'),
                               ),
                             ],
                           ),
@@ -228,7 +229,7 @@ final class _ContactEditorState extends State<_ContactEditor> {
             controller: _name,
             maxLength: 120,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Contact name'),
+            decoration: const InputDecoration(label: AppText('Contact name')),
           ),
           const SizedBox(height: SoloSpacing.sm),
           TextField(
@@ -236,7 +237,7 @@ final class _ContactEditorState extends State<_ContactEditor> {
             maxLength: 30,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
-              labelText: 'Phone number',
+              label: AppText('Phone number'),
               hintText: '+94771234567',
             ),
           ),
@@ -246,7 +247,7 @@ final class _ContactEditorState extends State<_ContactEditor> {
             maxLength: 2,
             textCapitalization: TextCapitalization.characters,
             decoration: const InputDecoration(
-              labelText: 'Country code',
+              label: AppText('Country code'),
               hintText: 'LK',
             ),
           ),

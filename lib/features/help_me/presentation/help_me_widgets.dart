@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -75,7 +76,7 @@ final class EmergencyGrid extends StatelessWidget {
               children: [
                 Icon(Icons.emergency, color: Color(0xFFB3261E), size: 20),
                 SizedBox(width: 8),
-                Text(
+                AppText(
                   'Emergency Contacts (Sri Lanka)',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
@@ -197,7 +198,7 @@ final class EmergencyDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('HelpMe')),
+      appBar: AppBar(title: const AppText('HelpMe')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -253,12 +254,12 @@ final class EmergencyDetailScreen extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: number));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Number copied.')),
+                    const SnackBar(content: AppText('Number copied.')),
                   );
                 }
               },
               icon: const Icon(Icons.copy),
-              label: const Text('Copy Number'),
+              label: const AppText('Copy Number'),
             ),
             const SizedBox(height: 24),
             const Text(
@@ -537,7 +538,7 @@ Future<String?> showCancelSheet(BuildContext context) {
               DropdownButtonFormField<String>(
                 key: const Key('cancel_reason'),
                 initialValue: reason,
-                decoration: const InputDecoration(labelText: 'Reason (optional)'),
+                decoration: const InputDecoration(label: AppText('Reason (optional)')),
                 items: [
                   for (final item in cancelReasons)
                     DropdownMenuItem(value: item, child: Text(item)),
@@ -550,7 +551,7 @@ Future<String?> showCancelSheet(BuildContext context) {
                 controller: note,
                 maxLength: 120,
                 decoration: const InputDecoration(
-                  labelText: 'Add a quick note (optional)',
+                  label: AppText('Add a quick note (optional)'),
                 ),
               ),
               const SizedBox(height: 8),
@@ -560,7 +561,7 @@ Future<String?> showCancelSheet(BuildContext context) {
                     child: OutlinedButton(
                       key: const Key('cancel_keep'),
                       onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Keep Request'),
+                      child: const AppText('Keep Request'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -574,7 +575,7 @@ Future<String?> showCancelSheet(BuildContext context) {
                           extra.isEmpty ? reason : '$reason: $extra',
                         );
                       },
-                      child: const Text('Cancel Request'),
+                      child: const AppText('Cancel Request'),
                     ),
                   ),
                 ],

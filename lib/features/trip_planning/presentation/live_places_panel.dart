@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../shared/state/loadable.dart';
@@ -58,6 +60,8 @@ class LivePlacesPanel extends StatefulWidget {
     required this.onToggle,
     this.search,
     this.referenceLayout = false,
+    this.recommendedOnly = false,
+    this.deviceCenter,
     this.onRadiusChanged,
   });
   final TripPlanningApiRepository repository;
@@ -67,6 +71,8 @@ class LivePlacesPanel extends StatefulWidget {
   final List<CatalogueItem> interests;
   final String? search;
   final bool referenceLayout;
+  final bool recommendedOnly;
+  final (double, double)? deviceCenter;
   final ValueChanged<double>? onRadiusChanged;
   final bool Function(Attraction) isSelected;
   final ValueChanged<Attraction> onToggle;
@@ -93,6 +99,37 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     });
   }
 
+  double get _providerRadius {
+    final center = widget.deviceCenter;
+    if (!widget.recommendedOnly || center == null) return widget.radiusKm;
+    final offset = Geolocator.distanceBetween(center.$1, center.$2,
+        widget.origin.latitude, widget.origin.longitude) / 1000;
+    return (widget.radiusKm + offset).clamp(1.0, 50.0).toDouble();
+  }
+
+  // Exact GPS remains local. The backend receives only the public town and
+  // its search radius. Recalculate and filter every candidate on this device.
+  Map<String, Object?>? _recommendation(Map<String, Object?> row) {
+    final rating = _number(row, 'rating');
+    final count = _number(row, 'userRatingCount');
+    if (rating == null || rating < 4 || rating > 5 || count == null || count < 1) return null;
+    final lat = _number(row, 'latitude')?.toDouble();
+    final lng = _number(row, 'longitude')?.toDouble();
+    if (lat == null || lng == null || lat.abs() > 90 || lng.abs() > 180) return null;
+    final center = widget.deviceCenter ?? (widget.origin.latitude, widget.origin.longitude);
+    final km = Geolocator.distanceBetween(center.$1, center.$2, lat, lng) / 1000;
+    if (km > widget.radiusKm) return null;
+    return {...row, 'distanceKm': km};
+  }
+
+  // Shrink low-sample scores toward 4.0 so a single five-star review does
+  // not automatically beat a well-established attraction.
+  double _quality(Map<String, Object?> row) {
+    final rating = _number(row, 'rating')?.toDouble() ?? 0;
+    final count = _number(row, 'userRatingCount')?.toDouble() ?? 0;
+    return (rating * count + 4.0 * 20) / (count + 20);
+  }
+
   Future<void> _load() async {
     if (_busy || _pages.isEmpty) return;
     setState(() {
@@ -111,7 +148,8 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
           final response = await widget.repository.discoverPlaces(
             districtId: widget.district.id,
             origin: widget.origin,
-            radiusKm: widget.radiusKm,
+            radiusKm: _providerRadius,
+            recommended: widget.recommendedOnly,
             interestId: entry.key,
             pageToken: token,
             search: widget.search,
@@ -132,7 +170,8 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                 (_number(response, 'providerCount')?.toInt() ?? rows.length);
             for (final row in rows) {
               final id = (_string(row, 'placeId') ?? '');
-              if (id.isNotEmpty) _places[id] = row;
+              final candidate = widget.recommendedOnly ? _recommendation(row) : row;
+              if (id.isNotEmpty && candidate != null) _places[id] = candidate;
             }
             final next = _string(response, 'nextPageToken');
             if (next == null || next.isEmpty || next == token) {
@@ -141,7 +180,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               _pages[entry.key] = next;
             }
           });
-          if (_places.length > before) break;
+          if (widget.recommendedOnly ? _places.length >= 3 : _places.length > before) break;
         } on Object catch (error) {
           debugPrint('SoloMate discovery failed: ${error.runtimeType}');
           if (!mounted) return;
@@ -177,6 +216,16 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
           _number(b, 'distanceKm') ?? double.infinity,
         ),
       );
+    if (widget.recommendedOnly) {
+      rows.sort((a, b) {
+        final quality = _quality(b).compareTo(_quality(a));
+        if (quality != 0) return quality;
+        final reviews = (_number(b, 'userRatingCount') ?? 0).compareTo(_number(a, 'userRatingCount') ?? 0);
+        if (reviews != 0) return reviews;
+        return (_number(a, 'distanceKm') ?? double.infinity).compareTo(_number(b, 'distanceKm') ?? double.infinity);
+      });
+      return _recommendedResults(rows.take(3).toList());
+    }
     if (!_nearestFirst) {
       final reversed = rows.reversed.toList();
       rows
@@ -194,7 +243,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          AppText(
             'Live attractions',
             style: TextStyle(
               fontSize: 20,
@@ -236,7 +285,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
           if (!_busy && _error == null && rows.isEmpty && _pages.isEmpty)
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text(
+              child: AppText(
                 'No matching live places found. Try another interest or distance.',
               ),
             ),
@@ -253,6 +302,25 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
     );
   }
 
+  Widget _recommendedResults(List<Map<String, Object?>> rows) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const AppText('Google Maps · Recommended from available ratings and reviews',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+      if (_busy)
+        const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+      else ...[
+        for (final row in rows) _referenceTile(row),
+        if (rows.isEmpty && _error == null)
+          const Padding(padding: EdgeInsets.all(12), child: AppText('No well-rated places found within this distance. Try a larger radius or different interests.')),
+        if (_error != null)
+          Text('Some recommendations could not load: $_error'),
+        if (_providerRadius == 50 && widget.deviceCenter != null)
+          const AppText('Search coverage is limited to 50 km from the public starting point.', style: TextStyle(fontSize: 11)),
+      ],
+    ],
+  );
+
   Widget _referenceResults(List<Map<String, Object?>> rows) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -265,7 +333,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'Attractions Near You',
                   style: TextStyle(
                     fontSize: 19,
@@ -291,8 +359,8 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               }
             },
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'near', child: Text('Nearest first')),
-              const PopupMenuItem(value: 'far', child: Text('Farthest first')),
+              const PopupMenuItem(value: 'near', child: AppText('Nearest first')),
+              const PopupMenuItem(value: 'far', child: AppText('Farthest first')),
               const PopupMenuDivider(),
               for (final km in [5, 10, 25, 50])
                 PopupMenuItem(value: '$km', child: Text('Within $km km')),
@@ -307,7 +375,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.swap_vert, size: 17, color: tripGreen),
-                  Text(
+                  AppText(
                     'Distance',
                     style: TextStyle(
                       color: tripGreen,
@@ -345,7 +413,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       if (!_busy && _error == null && rows.isEmpty && _pages.isEmpty)
         const Padding(
           padding: EdgeInsets.all(12),
-          child: Text(
+          child: AppText(
             'No matching live places found. Edit your filters or increase the distance.',
           ),
         ),
@@ -375,7 +443,9 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       key: ValueKey(id),
       title: name,
       location: _string(row, 'formattedAddress') ?? 'Address unavailable',
-      category: _string(row, 'category'),
+      category: widget.recommendedOnly
+          ? '${_number(row, 'rating')?.toStringAsFixed(1)} stars · ${_number(row, 'userRatingCount')?.toInt()} reviews'
+          : _string(row, 'category'),
       description: _string(row, 'description'),
       distanceKm: _number(row, 'distanceKm')?.toDouble(),
       selected: place != null && widget.isSelected(place),
@@ -553,7 +623,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               child: OutlinedButton.icon(
                 onPressed: () => _view(row, place, uri),
                 icon: const Icon(Icons.visibility_outlined, size: 17),
-                label: const Text('View'),
+                label: const AppText('View'),
               ),
             ),
             const SizedBox(width: 8),
@@ -561,7 +631,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
               child: FilledButton.icon(
                 onPressed: place == null ? null : () => _toggle(place),
                 icon: Icon(picked ? Icons.check : Icons.add, size: 17),
-                label: Text(picked ? 'Added' : 'Add'),
+                label: AppText(picked ? 'Added' : 'Add'),
               ),
             ),
           ],
@@ -590,7 +660,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
         ),
       );
     }
-    return Text(label, style: const TextStyle(fontSize: 12));
+    return AppText(label, style: const TextStyle(fontSize: 12));
   }
 }
 
@@ -631,7 +701,7 @@ class _LivePhotoState extends State<_LivePhoto> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.landscape_outlined, color: tripGreen),
-          Text('No photo', style: TextStyle(fontSize: 10)),
+          AppText('No photo', style: TextStyle(fontSize: 10)),
         ],
       ),
     ),
@@ -817,7 +887,7 @@ class TripSelectionCard extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text(
+                          child: const AppText(
                             'View →',
                             style: TextStyle(
                               fontWeight: FontWeight.w800,

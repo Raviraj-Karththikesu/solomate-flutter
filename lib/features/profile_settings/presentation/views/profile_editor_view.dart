@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/solo_tokens.dart';
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../shared/widgets/solo_feedback_widgets.dart';
 import '../../domain/entities/profile_details.dart';
 import '../view_models/profile_settings_view_model.dart';
@@ -22,6 +25,8 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
   late final TextEditingController _country;
   late final TextEditingController _city;
   late final TextEditingController _bio;
+  ProfilePhotoUpload? _photo;
+  String? _photoError;
 
   @override
   void initState() {
@@ -42,6 +47,125 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
     super.dispose();
   }
 
+  static const _maxPhotoBytes = 5 * 1024 * 1024;
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1024,
+      maxHeight: 1024,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    final name = picked.name.isEmpty ? 'photo.jpg' : picked.name;
+    final lower = name.toLowerCase();
+    final type =
+        picked.mimeType ??
+        (lower.endsWith('.png')
+            ? 'image/png'
+            : lower.endsWith('.webp')
+            ? 'image/webp'
+            : 'image/jpeg');
+    if (!mounted) return;
+    setState(() {
+      if (bytes.length > _maxPhotoBytes) {
+        _photoError = 'Choose a photo smaller than 5 MB.';
+        return;
+      }
+      if (!const {'image/jpeg', 'image/png', 'image/webp'}.contains(type)) {
+        _photoError = 'Use a JPEG, PNG or WebP photo.';
+        return;
+      }
+      _photoError = null;
+      _photo = ProfilePhotoUpload(
+        bytes: bytes,
+        fileName: name,
+        contentType: type,
+      );
+    });
+  }
+
+  Future<void> _choosePhotoSource() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const AppText('Choose from gallery'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const AppText('Take a photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source != null) await _pickPhoto(source);
+  }
+
+  Widget _photoPicker(BuildContext context) {
+    final photo = _photo;
+    final avatar = photo != null
+        ? CircleAvatar(radius: 48, backgroundImage: MemoryImage(photo.bytes))
+        : SoloAvatar(
+            name: _name.text,
+            photoUrl: widget.viewModel.profile?.photoUrl,
+            radius: 48,
+          );
+
+    return Column(
+      children: [
+        Center(
+          child: Stack(
+            children: [
+              GestureDetector(
+                key: const Key('profile_photo_picker'),
+                onTap: _choosePhotoSource,
+                child: avatar,
+              ),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Material(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Change profile photo',
+                    iconSize: 18,
+                    color: Colors.white,
+                    icon: const Icon(Icons.photo_camera),
+                    onPressed: _choosePhotoSource,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: SoloSpacing.xs),
+        Text(
+          _photo != null
+              ? 'New photo will be saved with your profile'
+              : 'Add a profile photo (optional)',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (_photoError != null)
+          Text(
+            _photoError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -59,14 +183,12 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.viewModel.profile != null &&
-                    context.dependOnInheritedWidgetOfExactType<SoloServicesScope>() != null)
-                  ProfilePhotoEditor(viewModel: widget.viewModel,
-                    onBusy: (busy) { if (mounted) setState(() => _photoBusy = busy); }),
+                _photoPicker(context),
+                const SizedBox(height: SoloSpacing.md),
                 TextFormField(
                   controller: _name,
                   maxLength: 120,
-                  decoration: const InputDecoration(labelText: 'Display name'),
+                  decoration: const InputDecoration(label: AppText('Display name')),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Display name is required'
                       : null,
@@ -89,7 +211,7 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                   controller: _city,
                   maxLength: 100,
                   decoration: const InputDecoration(
-                    labelText: 'City (optional)',
+                    label: AppText('City (optional)'),
                   ),
                 ),
                 const SizedBox(height: SoloSpacing.sm),
@@ -98,7 +220,7 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                   maxLength: 500,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    labelText: 'About me (optional)',
+                    label: AppText('About me (optional)'),
                   ),
                 ),
                 const SizedBox(height: SoloSpacing.md),
@@ -122,8 +244,14 @@ final class _ProfileEditorViewState extends State<ProfileEditorView> {
                         city: _city.text,
                         bio: _bio.text,
                       ),
+                      photo: _photo,
                     );
-                    if (result && context.mounted) Navigator.of(context).pop();
+                    if (result && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: AppText('Profile saved successfully.')),
+                      );
+                      Navigator.of(context).pop();
+                    }
                   },
                 ),
               ],

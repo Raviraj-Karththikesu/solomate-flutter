@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_cancel_sheet.dart';
 import '../../../../core/theme/solo_colors.dart';
@@ -8,12 +9,34 @@ class HelpMeMatchedScreen extends StatelessWidget {
     super.key,
     this.previewMode = false,
     this.onCancel,
+    this.helperName,
+    this.statusLabel,
+    this.progressDone = 0,
+    this.liveTracking,
+    this.etaLabel,
+    this.pickupLabel,
+    this.distanceLabel,
   });
 
   final bool previewMode;
   final VoidCallback? onCancel;
 
-  static Color get forest => SoloColors.brand;
+  /// Live data. When [helperName] is set the screen shows a confirmed match.
+  final String? helperName;
+  final String? statusLabel;
+
+  /// How many of the four progress steps are done.
+  final int progressDone;
+
+  /// The live map of the helper; replaces the "unavailable" placeholder.
+  final Widget? liveTracking;
+  final String? etaLabel;
+  final String? pickupLabel;
+  final String? distanceLabel;
+
+  bool get _confirmed => previewMode || helperName != null;
+
+  static const forest = Color(0xFF073F2C);
   static const green = Color(0xFF009C35);
   static const mint = Color(0xFFE7FAEF);
   static const muted = Color(0xFF607570);
@@ -132,13 +155,13 @@ class HelpMeMatchedScreen extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
-                colors: previewMode
+                colors: _confirmed
                     ? const [Color(0xFF39D300), Color(0xFF009C35)]
                     : const [Color(0xFF94B5A5), Color(0xFF607570)],
               ),
             ),
             child: Icon(
-              previewMode ? Icons.check_rounded : Icons.info_outline_rounded,
+              _confirmed ? Icons.check_rounded : Icons.info_outline_rounded,
               color: Colors.white,
               size: 29,
             ),
@@ -146,7 +169,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          previewMode ? "We've found your helper!" : 'Helper match status',
+          _confirmed ? "We've found your helper!" : 'Helper match status',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 23,
@@ -159,7 +182,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         Text(
           previewMode
               ? 'Local preview - no real helper assigned.'
-              : 'Waiting for confirmed helper details.',
+              : (statusLabel ?? 'Waiting for confirmed helper details.'),
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 12, color: muted, height: 1.4),
         ),
@@ -206,15 +229,16 @@ class HelpMeMatchedScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Helper details',
-                      style: TextStyle(
+                      helperName ?? 'Helper details',
+                      key: const Key('matched_helper_name'),
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
                         color: forest,
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Row(
+                    const SizedBox(height: 4),
+                    const Row(
                       children: [
                         Icon(Icons.star_rounded, color: Colors.amber, size: 18),
                         SizedBox(width: 4),
@@ -227,8 +251,8 @@ class HelpMeMatchedScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    SizedBox(height: 4),
-                    Text(
+                    const SizedBox(height: 4),
+                    const AppText(
                       'SoloMate Traveler',
                       style: TextStyle(color: muted, fontSize: 11),
                     ),
@@ -288,7 +312,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
               Icon(Icons.my_location_rounded, color: green, size: 23),
               SizedBox(width: 6),
               Expanded(
-                child: Text(
+                child: AppText(
                   'Track Helper Location',
                   style: TextStyle(
                     fontSize: 15,
@@ -302,35 +326,40 @@ class HelpMeMatchedScreen extends StatelessWidget {
 
           const SizedBox(height: 5),
 
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFDDF6D7), Color(0xFFB6E4C5)],
-              ),
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.location_searching_rounded, color: green, size: 30),
-                SizedBox(height: 5),
-                Text(
-                  'Helper location',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                    color: forest,
+          liveTracking ??
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFDDF6D7), Color(0xFFB6E4C5)],
                   ),
+                  borderRadius: BorderRadius.circular(17),
                 ),
-                SizedBox(height: 5),
-                Text(
-                  'Live tracking unavailable',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: muted),
+                child: const Column(
+                  children: [
+                    Icon(
+                      Icons.location_searching_rounded,
+                      color: green,
+                      size: 30,
+                    ),
+                    SizedBox(height: 5),
+                    AppText(
+                      'Helper location',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: forest,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    AppText(
+                      'Live tracking unavailable',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
 
           const SizedBox(height: 4),
 
@@ -346,7 +375,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
                   child: _trackingMetric(
                     Icons.directions_car_outlined,
                     'Estimated arrival',
-                    '--',
+                    etaLabel ?? '--',
                   ),
                 ),
                 Container(width: 1, height: 38, color: const Color(0xFFBDD5C9)),
@@ -355,7 +384,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
                   child: _trackingMetric(
                     Icons.location_on_outlined,
                     'Pickup location',
-                    'Unavailable',
+                    pickupLabel ?? 'Unavailable',
                   ),
                 ),
               ],
@@ -364,10 +393,11 @@ class HelpMeMatchedScreen extends StatelessWidget {
 
           const SizedBox(height: 4),
 
-          const Center(
+          Center(
             child: Text(
-              'Distance: --',
-              style: TextStyle(
+              'Distance: ${distanceLabel ?? '--'}',
+              key: const Key('matched_distance'),
+              style: const TextStyle(
                 color: muted,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -416,7 +446,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const AppText(
           'Request Progress',
           style: TextStyle(
             fontSize: 17,
@@ -439,7 +469,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: List.generate(labels.length, (index) {
-                final done = previewMode && index < 2;
+                final done = previewMode ? index < 2 : index < progressDone;
 
                 return Expanded(
                   child: Column(
@@ -499,7 +529,7 @@ class HelpMeMatchedScreen extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       icon: const Icon(Icons.close_rounded),
-      label: const Text(
+      label: const AppText(
         'Cancel Request',
         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
       ),

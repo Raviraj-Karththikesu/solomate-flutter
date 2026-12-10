@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
@@ -59,7 +60,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          AppText(
                             'Your Selected Places',
                             style: TextStyle(
                               color: Colors.white,
@@ -69,7 +70,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                             ),
                           ),
                           SizedBox(height: 7),
-                          Text(
+                          AppText(
                             'Review your selections and create your trip plan.',
                             style: TextStyle(color: Colors.white, fontSize: 13),
                           ),
@@ -109,7 +110,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onAddMore,
                 icon: const Icon(Icons.add, size: 17),
-                label: const Text('Add More'),
+                label: const AppText('Add More'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: tripGreen,
                   padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -153,7 +154,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('District', style: TextStyle(fontSize: 10)),
+                  const AppText('District', style: TextStyle(fontSize: 10)),
                   Text(
                     draft.district?.name ?? 'Not selected',
                     maxLines: 2,
@@ -173,7 +174,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Interests', style: TextStyle(fontSize: 10)),
+                  const AppText('Interests', style: TextStyle(fontSize: 10)),
                   Text(
                     names.isEmpty ? 'All interests' : names,
                     maxLines: 3,
@@ -193,7 +194,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 minimumSize: const Size(0, 34),
               ),
-              child: const Text('Edit'),
+              child: const AppText('Edit'),
             ),
           ],
         ),
@@ -317,7 +318,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text(
+                          child: const AppText(
                             'View Details →',
                             style: TextStyle(
                               fontSize: 11,
@@ -349,7 +350,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               Row(
                 children: [
                   const Expanded(
-                    child: Text(
+                    child: AppText(
                       'Visit duration',
                       style: TextStyle(fontSize: 11),
                     ),
@@ -409,7 +410,7 @@ class TripSelectedPlacesScreen extends StatelessWidget {
               children: [
                 Icon(Icons.calendar_month, color: tripGreen),
                 SizedBox(width: 7),
-                Text(
+                AppText(
                   'Trip Overview',
                   style: TextStyle(
                     color: tripInk,

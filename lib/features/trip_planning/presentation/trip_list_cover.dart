@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../core/errors/api_failure.dart';
 
@@ -145,7 +146,7 @@ final class _TripListCoverState extends State<TripListCover> {
     child: Center(child: TextButton.icon(
       onPressed: () => setState(() => _photo = _load()),
       icon: const Icon(Icons.refresh, size: 15),
-      label: const Text('Retry photo', style: TextStyle(fontSize: 11)),
+      label: const AppText('Retry photo', style: TextStyle(fontSize: 11)),
       style: TextButton.styleFrom(foregroundColor: tripGreen,
         padding: const EdgeInsets.symmetric(horizontal: 4)),
     )),

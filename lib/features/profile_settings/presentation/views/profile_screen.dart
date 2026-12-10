@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
+import '../../../../shared/widgets/api_image.dart';
 import '../../../../core/theme/theme_controller.dart';
+import '../../../../core/localization/app_language.dart';
 import '../../../../shared/state/loadable.dart';
 import '../../../connect_me/infrastructure/connect_me_api_repository.dart';
 import '../../../connect_me/presentation/views/support_chat_screen.dart';
@@ -93,31 +95,69 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  String _tr(String text) => appText(context, text);
+
   void _say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(_tr(text))));
 
   Future<void> _info(String title, String body) => showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(body),
+      title: Text(_tr(title)),
+      content: Text(_tr(body)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('OK'),
+          child: Text(_tr("OK")),
         ),
       ],
     ),
   );
 
+  Future<void> _chooseLanguage() async {
+    if (widget.viewModel.saving) return;
+    final controller = AppLanguageScope.maybeOf(context);
+    final selected = AppLanguageController.normalize(
+      controller?.value.languageCode ?? widget.viewModel.preferences?.preferredLanguageCode,
+    );
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: Text(_tr('Choose your language')),
+        children: [
+          for (final entry in AppLanguageController.names.entries)
+            ListTile(
+              key: Key('language_${entry.key}'),
+              leading: Icon(entry.key == selected ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(entry.value),
+              onTap: () => Navigator.of(dialogContext).pop(entry.key),
+            ),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(_tr('Cancel'))),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || choice == selected || widget.viewModel.saving) return;
+    if (widget.viewModel.preferences == null) await widget.viewModel.loadPreferences();
+    if (!mounted) return;
+    final preferences = widget.viewModel.preferences;
+    if (preferences == null || !await widget.viewModel.savePreferences(choice, preferences.theme)) {
+      if (mounted) _say('Could not save your language. Try again.');
+      return;
+    }
+    if (!mounted) return;
+    controller?.select(choice);
+    setState(() {});
+  }
+
   Future<void> _setTheme(ThemeMode mode) async {
+    if (widget.viewModel.saving) return;
     final previous = widget.theme.mode;
     if (mode == previous) return;
 
     widget.theme.setMode(mode);
-    final language =
-        widget.viewModel.preferences?.preferredLanguageCode ?? 'en';
+    final language = AppLanguageScope.maybeOf(context)?.value.languageCode ??
+        AppLanguageController.normalize(widget.viewModel.preferences?.preferredLanguageCode);
     final saved = await widget.viewModel.savePreferences(
       language,
       widget.theme.preferenceValue,
@@ -173,18 +213,18 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('You will need to sign in again to use SoloMate.'),
+        title: Text(_tr("Log out?")),
+        content: Text(_tr("You will need to sign in again to use SoloMate.")),
         actions: [
           TextButton(
             key: const Key('logout_cancel'),
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(_tr("Cancel")),
           ),
           FilledButton(
             key: const Key('logout_confirm'),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Log out'),
+            child: Text(_tr("Log out")),
           ),
         ],
       ),
@@ -241,7 +281,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Profile'),
+        title: Text(_tr("Profile")),
         leading: const BackButton(key: Key('profile_back')),
       ),
       body: SafeArea(
@@ -255,11 +295,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Your profile could not load.'),
+                    Text(_tr("Your profile could not load.")),
                     TextButton(
                       key: const Key('profile_retry'),
                       onPressed: widget.viewModel.load,
-                      child: const Text('Retry'),
+                      child: Text(_tr("Retry")),
                     ),
                   ],
                 ),
@@ -271,7 +311,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 child: FilledButton(
                   key: const Key('profile_create'),
                   onPressed: _edit,
-                  child: const Text('Set up your profile'),
+                  child: Text(_tr("Set up your profile")),
                 ),
               );
             }
@@ -294,11 +334,10 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                       backgroundColor: Color(0xFFC9EC74),
                       child: Icon(Icons.edit, color: SoloColors.brand),
                     ),
-                    title: const Text(
-                      'Profile Editing Options',
+                    title: Text(_tr("Profile Editing Options"),
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    subtitle: const Text('Update your name, bio and details'),
+                    subtitle: Text(_tr("Update your name, bio and details")),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _edit,
                   ),
@@ -320,29 +359,22 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     child: Column(children: children),
   );
 
-  Widget _header(BuildContext context, ProfileDetails profile, ColorScheme scheme) {
+  Widget _header(
+    BuildContext context,
+    ProfileDetails profile,
+    ColorScheme scheme,
+  ) {
     final flag = _flag(profile.countryCode);
-    final place = [
-      if ((profile.city ?? '').isNotEmpty) profile.city!,
-    ].join();
+    final place = [if ((profile.city ?? '').isNotEmpty) profile.city!].join();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        ProfilePhotoAvatar(
-          own: true, revision: profile.rowVersion,
+        SoloAvatar(
+          key: const Key('profile_avatar'),
+          name: profile.displayName,
+          photoUrl: profile.photoUrl,
           radius: 42,
-          backgroundColor: scheme.primaryContainer,
-          child: Text(
-            profile.displayName.isEmpty
-                ? '?'
-                : profile.displayName.substring(0, 1).toUpperCase(),
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              color: scheme.primary,
-            ),
-          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -370,11 +402,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               const SizedBox(height: 2),
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.person_outline, size: 16),
+                  const Icon(Icons.person_outline, size: 16),
                   SizedBox(width: 4),
-                  Text('Solo Traveler'),
+                  Flexible(child: Text(_tr("Solo Traveler"), maxLines: 2, overflow: TextOverflow.ellipsis)),
                 ],
               ),
               const SizedBox(height: 2),
@@ -391,12 +423,20 @@ final class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(width: 8),
-        FilledButton.tonalIcon(
-          key: const Key('profile_edit_button'),
-          onPressed: _edit,
-          icon: const Icon(Icons.edit, size: 16),
-          label: const Text('Edit'),
-        ),
+        if (MediaQuery.sizeOf(context).width < 480)
+          IconButton.filledTonal(
+            key: const Key('profile_edit_button'),
+            tooltip: _tr("Edit"),
+            onPressed: _edit,
+            icon: const Icon(Icons.edit),
+          )
+        else
+          FilledButton.tonalIcon(
+            key: const Key('profile_edit_button'),
+            onPressed: _edit,
+            icon: const Icon(Icons.edit, size: 16),
+            label: Text(_tr("Edit")),
+          ),
       ],
     );
   }
@@ -414,7 +454,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           child: Column(
             children: [
               Icon(icon, size: 22),
@@ -422,9 +462,12 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 value,
                 key: valueKey,
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              Text(label, style: const TextStyle(fontSize: 12)),
+              Text(_tr(label), style: const TextStyle(fontSize: 12), textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -436,9 +479,13 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     return Card(
       margin: EdgeInsets.zero,
       child: ListenableBuilder(
-        listenable: Listenable.merge([_tripCount, _connectionCount, widget.saved]),
-        builder: (context, _) => Row(
-          children: [
+        listenable: Listenable.merge([
+          _tripCount,
+          _connectionCount,
+          widget.saved,
+        ]),
+        builder: (context, _) {
+          final stats = <Widget>[
             _stat(
               context,
               icon: Icons.landscape_outlined,
@@ -461,7 +508,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               valueKey: const Key('stat_saved'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => SavedPlacesView(viewModel: widget.collections),
+                  builder: (_) =>
+                      SavedPlacesView(viewModel: widget.collections),
                 ),
               ),
             ),
@@ -477,8 +525,20 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                     'SoloMate never shows a rating that is not real.',
               ),
             ),
-          ],
-        ),
+          ];
+          return LayoutBuilder(builder: (context, constraints) {
+            final compact = constraints.maxWidth < 460 &&
+                Localizations.localeOf(context).languageCode != 'en';
+            if (!compact && constraints.maxWidth >= 280) {
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats);
+            }
+            return Column(children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats.take(2).toList()),
+              const Divider(height: 1),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats.skip(2).toList()),
+            ]);
+          });
+        },
       ),
     );
   }
@@ -491,55 +551,43 @@ final class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.settings_outlined),
+                const Icon(Icons.settings_outlined),
                 SizedBox(width: 12),
-                Text(
-                  'Settings',
+                Text(_tr("Settings"),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            const Row(
+            Row(
               children: [
-                Icon(Icons.wb_sunny_outlined),
+                const Icon(Icons.wb_sunny_outlined),
                 SizedBox(width: 12),
-                Text('Theme'),
+                Text(_tr("Theme")),
               ],
             ),
             const SizedBox(height: 8),
             ListenableBuilder(
               listenable: widget.theme,
-              builder: (context, _) => SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  key: const Key('theme_selector'),
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.light,
-                      label: Text('Light'),
-                      icon: Icon(Icons.light_mode_outlined, size: 16),
+              builder: (context, _) => Wrap(
+                key: const Key('theme_selector'),
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final option in const [
+                    (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+                    (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+                    (ThemeMode.system, Icons.devices_outlined, 'Auto'),
+                  ])
+                    ChoiceChip(
+                      avatar: Icon(option.$2, size: 16),
+                      label: Text(_tr(option.$3)),
+                      selected: widget.theme.mode == option.$1,
+                      onSelected: (selected) { if (selected) _setTheme(option.$1); },
                     ),
-                    ButtonSegment(
-                      value: ThemeMode.dark,
-                      label: Text('Dark'),
-                      icon: Icon(Icons.dark_mode_outlined, size: 16),
-                    ),
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('Auto'),
-                      icon: Icon(Icons.devices_outlined, size: 16),
-                    ),
-                  ],
-                  selected: {widget.theme.mode},
-                  onSelectionChanged: (set) => _setTheme(set.first),
-                ),
+                ],
               ),
             ),
           ],
@@ -559,7 +607,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     return ListTile(
       key: key,
       leading: Icon(icon),
-      title: Text(title),
+      title: Text(_tr(title)),
       trailing:
           trailing ??
           Row(
@@ -601,11 +649,10 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             key: const Key('row_language'),
             icon: Icons.language,
             title: 'App Language',
-            value: 'English',
-            onTap: () => _info(
-              'App Language',
-              'English is the only language available right now.',
-            ),
+            value: AppLanguageController.names[AppLanguageController.normalize(
+              AppLanguageScope.maybeOf(context)?.value.languageCode ??
+                  widget.viewModel.preferences?.preferredLanguageCode)]!,
+            onTap: widget.viewModel.saving ? null : _chooseLanguage,
           ),
           _row(
             key: const Key('row_logout'),
@@ -621,9 +668,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               return ListTile(
                 key: const Key('row_helping_mode'),
                 leading: const Icon(Icons.support),
-                title: const Text('Helping Mode'),
+                title: Text(_tr("Helping Mode")),
                 subtitle: _helping.failure != null && mode == null
-                    ? const Text('Could not load')
+                    ? Text(_tr("Could not load"))
                     : null,
                 trailing: Switch(
                   key: const Key('switch_helping_mode'),
@@ -642,7 +689,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             key: const Key('row_location'),
             icon: Icons.location_on_outlined,
             title: 'Location',
-            value: 'Device setting',
+            value: _tr('Device setting'),
             onTap: () => _info(
               'Location',
               'SoloMate does not track your location in the background. '
@@ -669,7 +716,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 icon: Icons.phone_outlined,
                 title: 'Emergency Contact Number',
                 value: contacts.isEmpty
-                    ? 'Not set'
+                    ? _tr('Not set')
                     : contacts.first.phoneNumber,
                 onTap: _contacts,
               );
@@ -700,8 +747,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             title: 'Change Password',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    ChangePasswordScreen(onChange: widget.changePassword.change),
+                builder: (_) => ChangePasswordScreen(
+                  onChange: widget.changePassword.change,
+                ),
               ),
             ),
           ),
@@ -713,9 +761,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               return ListTile(
                 key: const Key('row_notifications'),
                 leading: const Icon(Icons.notifications_none),
-                title: const Text('Notifications'),
+                title: Text(_tr("Notifications")),
                 subtitle: _notify.failure != null && prefs == null
-                    ? const Text('Could not load')
+                    ? Text(_tr("Could not load"))
                     : null,
                 trailing: Switch(
                   key: const Key('switch_notifications'),

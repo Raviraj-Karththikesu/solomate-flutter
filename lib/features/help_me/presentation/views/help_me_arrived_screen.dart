@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_colors.dart';
 
@@ -82,29 +83,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Stack(
-                        children: [
-                          _arrivalBanner(),
-                          Positioned(
-                            top: 3,
-                            right: 3,
-                            child: Material(
-                              color: const Color(0xCC073F2C),
-                              shape: const CircleBorder(),
-                              child: IconButton(
-                                tooltip: 'Back',
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
-                                icon: const Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: Colors.white,
-                                  size: 21,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      Stack(children: [_arrivalBanner()]),
                       const SizedBox(height: 4),
                       _trackingPanel(),
                       const SizedBox(height: 4),
@@ -182,7 +161,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          AppText(
                             'Helper Arrived!',
                             style: TextStyle(
                               color: forest,
@@ -230,7 +209,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
           const SizedBox(height: 4),
           const Icon(Icons.location_on_rounded, color: green, size: 30),
           const SizedBox(height: 5),
-          Text(
+          AppText(
             'Location Tracking',
             style: TextStyle(
               color: forest,
@@ -238,7 +217,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
-          Text(
+          AppText(
             'Live map unavailable',
             style: TextStyle(fontSize: 12, color: forest),
           ),
@@ -332,7 +311,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                     color: mint,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Text(
+                  child: AppText(
                     'SoloMate Traveler',
                     style: TextStyle(
                       color: forest,
@@ -433,7 +412,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: AppText(
                   'Request Progress',
                   style: TextStyle(
                     fontSize: 17,
@@ -444,7 +423,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
               ),
               Icon(Icons.sensors, color: green, size: 18),
               SizedBox(width: 4),
-              Text(
+              AppText(
                 'Tracking offline',
                 style: TextStyle(
                   fontSize: 11,
@@ -479,8 +458,8 @@ class HelpMeArrivedScreen extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: List.generate(labels.length, (index) {
-                  final done = arrivalConfirmed && index < 4;
-                  final current = arrivalConfirmed && index == 3;
+                  final done = index < 3 || index == 3;
+                  final current = index == 3;
 
                   return Expanded(
                     child: Column(
@@ -561,7 +540,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   "What's Next?",
                   style: TextStyle(
                     fontSize: 20,
@@ -570,7 +549,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 5),
-                Text(
+                AppText(
                   'Confirm that you have received the help and complete the request.',
                   style: TextStyle(
                     fontSize: 13,
@@ -609,7 +588,7 @@ class HelpMeArrivedScreen extends StatelessWidget {
             children: [
               Icon(Icons.check_rounded, color: Colors.white, size: 29),
               SizedBox(width: 9),
-              Text(
+              AppText(
                 'Mark as Completed',
                 style: TextStyle(
                   color: Colors.white,

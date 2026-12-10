@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/network/api_client.dart';
@@ -152,7 +153,7 @@ final class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Change Password')),
+      appBar: AppBar(title: const AppText('Change Password')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -174,7 +175,7 @@ final class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               key: const Key('change_show'),
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Show passwords'),
+              title: const AppText('Show passwords'),
               value: _show,
               onChanged: _busy
                   ? null
@@ -199,7 +200,7 @@ final class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Change password'),
+                  : const AppText('Change password'),
             ),
           ],
         ),

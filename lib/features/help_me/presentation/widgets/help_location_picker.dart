@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../../trip_planning/presentation/trip_map.dart';
@@ -99,7 +100,7 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Where are you?', style: Theme.of(context).textTheme.titleSmall),
+        AppText('Where are you?', style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           key: const Key('use_my_location'),
@@ -189,7 +190,7 @@ final class _HelpLocationPickerState extends State<HelpLocationPicker> {
             key: const Key('place_dropdown'),
             initialValue: _place,
             decoration: InputDecoration(
-              labelText: 'Or choose the nearest place (not GPS)',
+              label: AppText('Or choose the nearest place (not GPS)'),
               helperText: widget.helperNote,
               helperMaxLines: 3,
             ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 
@@ -198,7 +199,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
           ),
           child: TextField(
             decoration: InputDecoration(
-              hintText: 'Search travelers',
+              hint: AppText('Search travelers'),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
                 tooltip: 'Search',
@@ -266,7 +267,7 @@ final class _DiscoverViewState extends State<_DiscoverView>
                 return const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text(
+                    child: AppText(
                       'No travelers with shared interests yet. Add interests in your profile to see matches.',
                       key: Key('discover_no_match'),
                       textAlign: TextAlign.center,
@@ -306,7 +307,11 @@ final class _DiscoverViewState extends State<_DiscoverView>
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TravelerAvatar(name: traveler.fullName, radius: 28),
+              TravelerAvatar(
+                name: traveler.fullName,
+                radius: 28,
+                userId: traveler.userId,
+              ),
               const SizedBox(width: SoloSpacing.md),
               Expanded(
                 child: Column(
@@ -535,9 +540,12 @@ final class _RequestsViewState extends State<_RequestsView>
                 child: Column(
                   children: [
                     ListTile(
-                      leading: TravelerAvatar(name: request.senderName),
+                      leading: TravelerAvatar(
+                        name: request.senderName,
+                        userId: request.senderId,
+                      ),
                       title: Text(request.senderName),
-                      subtitle: const Text('Wants to connect with you'),
+                      subtitle: const AppText('Wants to connect with you'),
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -560,7 +568,7 @@ final class _RequestsViewState extends State<_RequestsView>
                                   child: OutlinedButton.icon(
                                     key: Key('decline_${request.requestId}'),
                                     icon: const Icon(Icons.close),
-                                    label: const Text('Decline'),
+                                    label: const AppText('Decline'),
                                     onPressed: () => _act(
                                       request,
                                       () => repository.decline(request),
@@ -573,7 +581,7 @@ final class _RequestsViewState extends State<_RequestsView>
                                   child: FilledButton.icon(
                                     key: Key('accept_${request.requestId}'),
                                     icon: const Icon(Icons.check),
-                                    label: const Text('Accept'),
+                                    label: const AppText('Accept'),
                                     onPressed: () => _accept(request),
                                   ),
                                 ),
@@ -588,9 +596,12 @@ final class _RequestsViewState extends State<_RequestsView>
             for (final request in sent)
               Card(
                 child: ListTile(
-                  leading: TravelerAvatar(name: request.recipientName),
+                  leading: TravelerAvatar(
+                    name: request.recipientName,
+                    userId: request.recipientId,
+                  ),
                   title: Text(request.recipientName),
-                  subtitle: const Text('Waiting for a reply'),
+                  subtitle: const AppText('Waiting for a reply'),
                   trailing: TextButton(
                     onPressed: _busyId == request.requestId
                         ? null
@@ -599,7 +610,7 @@ final class _RequestsViewState extends State<_RequestsView>
                             () => repository.cancelRequest(request),
                             'Request cancelled.',
                           ),
-                    child: const Text('Cancel'),
+                    child: const AppText('Cancel'),
                   ),
                 ),
               ),
@@ -665,7 +676,7 @@ final class _BlockedScreenState extends State<_BlockedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Blocked travelers')),
+      appBar: AppBar(title: const AppText('Blocked travelers')),
       body: SafeArea(
         child: LoadableView<List<BlockedTraveler>>(
           source: _blocked,
@@ -684,7 +695,7 @@ final class _BlockedScreenState extends State<_BlockedScreen> {
                       await widget.repository.unblock(item.travelerId);
                       if (mounted) await _blocked.load();
                     },
-                    child: const Text('Unblock'),
+                    child: const AppText('Unblock'),
                   ),
                 ),
             ],

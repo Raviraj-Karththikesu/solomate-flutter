@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../core/theme/solo_palette.dart';
 import '../../../core/theme/solo_tokens.dart';
@@ -29,17 +31,38 @@ final class NotificationsScreen extends StatefulWidget {
 
 final class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _unreadOnly = false;
+  Timer? _refreshTimer;
+  bool _acting = false;
+  bool _historyExpanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !_acting && !_historyExpanded && !_page.isLoading &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _page.load();
+      }
+    });
+  }
   late final Loadable<NotificationPage> _page = Loadable(
-    () => widget.repository.inbox(unreadOnly: _unreadOnly),
+    () {
+      _historyExpanded = false;
+      return widget.repository.inbox(unreadOnly: _unreadOnly);
+    },
   );
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _page.dispose();
     super.dispose();
   }
 
   Future<void> _open(NotificationItem item) async {
+    if (_acting) return;
+    setState(() => _acting = true);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
@@ -48,11 +71,11 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
       final target = await widget.repository.target(item.id);
       await _page.load();
 
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (!target.available) {
         messenger.showSnackBar(
           const SnackBar(
-            content: Text(
+            content: AppText(
               'This is no longer available. It may have expired or been removed.',
             ),
           ),
@@ -67,12 +90,15 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
           SnackBar(content: Text(failureOf(error).userMessage)),
         );
       }
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
   Future<void> _readAll(NotificationPage page) async {
     final boundary = page.readAllBoundary;
-    if (boundary == null) return;
+    if (boundary == null || _acting) return;
+    setState(() => _acting = true);
 
     try {
       await widget.repository.markAllRead(boundary);
@@ -83,6 +109,32 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(failureOf(error).userMessage)));
       }
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _loadMore(NotificationPage page) async {
+    final cursor = page.nextCursor;
+    if (cursor == null || _acting || _page.isLoading) return;
+    final unreadOnly = _unreadOnly;
+    setState(() => _acting = true);
+    try {
+      final next = await widget.repository.inbox(unreadOnly: unreadOnly, cursor: cursor);
+      if (!mounted || _unreadOnly != unreadOnly || !identical(_page.data, page)) return;
+      final rows = <String, NotificationItem>{
+        for (final item in page.items) item.id: item,
+        for (final item in next.items) item.id: item,
+      };
+      _historyExpanded = true;
+      _page.replace(NotificationPage(items: rows.values.toList(), unreadCount: next.unreadCount,
+        nextCursor: next.nextCursor, readAllBoundary: page.readAllBoundary));
+    } on Object catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(failureOf(error).userMessage)),
+      );
+    } finally {
+      if (mounted) setState(() => _acting = false);
     }
   }
 
@@ -99,10 +151,10 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: const AppText('Notifications'),
         actions: [
           IconButton(
-            tooltip: 'Notification settings',
+            tooltip: appText(context, 'Notification settings'),
             icon: const Icon(Icons.tune),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -118,10 +170,10 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
               final page = _page.data;
 
               return TextButton(
-                onPressed: page == null || page.unreadCount == 0
+                onPressed: _acting || page == null || page.unreadCount == 0
                     ? null
                     : () => _readAll(page),
-                child: const Text('Read all'),
+                child: const AppText('Read all'),
               );
             },
           ),
@@ -134,11 +186,12 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
               padding: const EdgeInsets.all(SoloSpacing.sm),
               child: SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(value: false, label: Text('All')),
-                  ButtonSegment(value: true, label: Text('Unread')),
+                  ButtonSegment(value: false, label: AppText('All')),
+                  ButtonSegment(value: true, label: AppText('Unread')),
                 ],
                 selected: {_unreadOnly},
                 onSelectionChanged: (value) {
+                  if (_acting) return;
                   setState(() => _unreadOnly = value.first);
                   _page.load();
                 },
@@ -157,22 +210,28 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
                 builder: (context, page) => ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(SoloDimensions.screenPadding),
-                  itemCount: page.items.length,
+                  itemCount: page.items.length + (page.nextCursor == null ? 0 : 1),
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: SoloSpacing.xs),
                   itemBuilder: (context, index) {
+                    if (index == page.items.length) {
+                      return Center(child: TextButton(
+                        onPressed: _acting ? null : () => _loadMore(page),
+                        child: const AppText('Load more'),
+                      ));
+                    }
                     final item = page.items[index];
 
                     return Card(
                       margin: EdgeInsets.zero,
-                      color: item.isUnread ? SoloColors.surfaceMuted : null,
+                      color: item.isUnread ? Theme.of(context).colorScheme.primaryContainer : null,
                       child: ListTile(
-                        onTap: () => _open(item),
+                        onTap: _acting ? null : () => _open(item),
                         leading: Icon(
                           _icon(item.category),
-                          color: SoloColors.brand,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                        title: Text(
+                        title: AppText(
                           item.summary,
                           style: TextStyle(
                             fontWeight: item.isUnread
@@ -256,7 +315,7 @@ final class _NotificationPreferencesScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Notification settings')),
+      appBar: AppBar(title: const AppText('Notification settings')),
       body: SafeArea(
         child: LoadableView<NotificationPreferences>(
           source: _prefs,
@@ -264,9 +323,9 @@ final class _NotificationPreferencesScreenState
             padding: const EdgeInsets.all(SoloDimensions.screenPadding),
             children: [
               SwitchListTile(
-                title: const Text('Push notifications'),
-                subtitle: const Text(
-                  'Master switch. Your inbox history is kept even when this is off.',
+                title: const AppText('Notification alerts'),
+                subtitle: const AppText(
+                  'Control foreground alerts and push preferences. Inbox history is kept.',
                 ),
                 value: prefs.pushEnabled,
                 onChanged: _saving
@@ -275,21 +334,21 @@ final class _NotificationPreferencesScreenState
               ),
               const Divider(),
               SwitchListTile(
-                title: const Text('Connection requests'),
+                title: const AppText('Connection requests'),
                 value: prefs.connectMePush,
                 onChanged: _saving
                     ? null
                     : (value) => _save(prefs.copyWith(connectMePush: value)),
               ),
               SwitchListTile(
-                title: const Text('Chat messages'),
+                title: const AppText('Chat messages'),
                 value: prefs.chatPush,
                 onChanged: _saving
                     ? null
                     : (value) => _save(prefs.copyWith(chatPush: value)),
               ),
               SwitchListTile(
-                title: const Text('HelpMe updates'),
+                title: const AppText('HelpMe updates'),
                 value: prefs.helpMePush,
                 onChanged: _saving
                     ? null
@@ -297,9 +356,9 @@ final class _NotificationPreferencesScreenState
               ),
               Padding(
                 padding: EdgeInsets.all(SoloSpacing.md),
-                child: Text(
-                  'Delivery to your phone also needs your device notification permission and a push service. Until that is set up, alerts appear in your inbox.',
-                  style: TextStyle(fontSize: 12, color: SoloColors.textMuted),
+                child: AppText(
+                  'In-app alerts work while SoloMate is open. Background delivery requires a configured push service and device permission.',
+                  style: TextStyle(fontSize: 12, color: SoloPalette.mutedText),
                 ),
               ),
             ],

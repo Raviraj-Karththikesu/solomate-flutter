@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../widgets/help_me_search_header.dart';
 import '../widgets/help_me_search_radar.dart';
 import '../../../../core/theme/solo_colors.dart';
 
 class HelpMeSearchingScreen extends StatelessWidget {
-  const HelpMeSearchingScreen({super.key, this.onCancel});
+  const HelpMeSearchingScreen({super.key, this.onCancel, this.live = false});
 
   final VoidCallback? onCancel;
 
-  static Color get forest => SoloColors.brand;
+  /// True when this shows a real request; the preview wording is replaced.
+  final bool live;
+
+  static const forest = Color(0xFF073F2C);
   static const green = Color(0xFF00A65A);
   static const mint = Color(0xFFE4F6EC);
 
@@ -47,13 +51,13 @@ class HelpMeSearchingScreen extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.radar, color: green, size: 34),
-                          SizedBox(width: 10),
+                          const Icon(Icons.radar, color: green, size: 34),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
+                                const AppText(
                                   'Finding your helper...',
                                   style: TextStyle(
                                     fontSize: 21,
@@ -62,10 +66,12 @@ class HelpMeSearchingScreen extends StatelessWidget {
                                     height: 1.2,
                                   ),
                                 ),
-                                SizedBox(height: 6),
+                                const SizedBox(height: 6),
                                 Text(
-                                  'Nearby assistance search preview.',
-                                  style: TextStyle(
+                                  live
+                                      ? 'We are asking eligible travelers near you.'
+                                      : 'Nearby assistance search preview.',
+                                  style: const TextStyle(
                                     fontSize: 13,
                                     color: Color(0xFF53636A),
                                   ),
@@ -83,13 +89,17 @@ class HelpMeSearchingScreen extends StatelessWidget {
                       _progressItem(
                         icon: Icons.check_circle_outline,
                         title: 'Help Request Created',
-                        subtitle: 'Awaiting backend connection.',
+                        subtitle: live
+                            ? 'Your request was sent.'
+                            : 'Awaiting backend connection.',
                       ),
                       const SizedBox(height: 5),
                       _progressItem(
                         icon: Icons.radar,
                         title: 'Finding Nearby Helpers',
-                        subtitle: 'Live search is not connected.',
+                        subtitle: live
+                            ? 'Looking for nearby helpers now.'
+                            : 'Live search is not connected.',
                         highlighted: true,
                       ),
                       const SizedBox(height: 5),
@@ -111,7 +121,7 @@ class HelpMeSearchingScreen extends StatelessWidget {
                         onPressed:
                             onCancel ?? () => Navigator.of(context).maybePop(),
                         icon: const Icon(Icons.close_rounded),
-                        label: const Text(
+                        label: const AppText(
                           'Cancel Request',
                           style: TextStyle(
                             fontSize: 17,

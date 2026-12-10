@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../view_models/reset_password_view_model.dart';
 
@@ -98,11 +99,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: const AppText('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Return to Login'),
+            child: const AppText('Return to Login'),
           ),
         ],
       ),
@@ -155,7 +156,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           : null,
       style: const TextStyle(color: _navy, fontSize: 15),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: appText(context, label),
         labelStyle: const TextStyle(color: _navy, fontSize: 15),
         errorText: error,
         errorMaxLines: 2,
@@ -238,7 +239,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         const SizedBox(height: 8),
         Wrap(
           children: [
-            const Text(
+            const AppText(
               'Password strength: ',
               style: TextStyle(color: _navy, fontSize: 14),
             ),
@@ -365,7 +366,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    const Text(
+                                    const AppText(
                                       'Create a New Password',
                                       style: TextStyle(
                                         color: _navy,
@@ -377,7 +378,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
                                     const SizedBox(height: 8),
 
-                                    const Text(
+                                    const AppText(
                                       'Choose a new password that you have not used before.',
                                       style: TextStyle(
                                         color: _navy,
@@ -486,7 +487,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                             mainAxisAlignment:
                                                 MainAxisAlignment.center,
                                             children: [
-                                              Text(
+                                              AppText(
                                                 'Reset Password',
                                                 style: TextStyle(
                                                   fontSize: 18,

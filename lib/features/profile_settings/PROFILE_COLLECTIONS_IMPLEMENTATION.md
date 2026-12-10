@@ -16,7 +16,7 @@ ProfileCollectionsViewModel(
 
 Then navigate locally to `ProfileCollectionsHubView(viewModel: collectionsViewModel)` from an approved feature entry point. Do not create `ApiClient`, `SessionStore` or HTTP transports inside these feature modules. Do not activate public login, external services or auth from the preview.
 
-`profile_collections_preview.dart` is an isolated visual-only preview with empty fixture data. It must not be mistaken for live backend behavior.
+The collections screens always read live backend data; there is no separate fixture preview.
 
 ### Current server capabilities
 

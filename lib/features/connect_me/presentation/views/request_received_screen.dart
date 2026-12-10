@@ -1,7 +1,10 @@
 import 'dart:ui';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/profile_photo_avatar.dart';
+
+import '../../../../shared/widgets/api_image.dart';
 
 import '../connect_me_controller.dart';
 import '../widgets/traveler_card.dart';
@@ -26,7 +29,7 @@ class RequestReceivedScreen extends StatelessWidget {
       return AssetImage(photo);
     }
 
-    return NetworkImage(photo);
+    return apiImage(photo);
   }
 
   String get countryFlag {
@@ -103,11 +106,11 @@ class RequestReceivedScreen extends StatelessWidget {
                 color: SoloColors.surface,
                 shape: BoxShape.circle,
               ),
-              child: ProfilePhotoAvatar(
-                own: true,
+              // The signed-in traveler (you). No stock photo of a stranger.
+              child: CircleAvatar(
                 radius: 48,
                 backgroundColor: sage,
-                child: Icon(Icons.person_outline, color: forest, size: 48),
+                child: Icon(Icons.person_rounded, color: forest, size: 52),
               ),
             ),
           ),
@@ -123,7 +126,10 @@ class RequestReceivedScreen extends StatelessWidget {
                 travelerId: traveler.id,
                 radius: 48,
                 backgroundColor: sage,
-                previewImage: travelerPhoto,
+                foregroundImage: travelerPhoto,
+                onForegroundImageError: travelerPhoto == null
+                    ? null
+                    : (_, _) {},
                 child: Icon(
                   Icons.person_rounded,
                   color: forest,
@@ -228,7 +234,10 @@ class RequestReceivedScreen extends StatelessWidget {
                     travelerId: traveler.id,
                     radius: 32,
                     backgroundColor: sage,
-                    previewImage: travelerPhoto,
+                    foregroundImage: travelerPhoto,
+                    onForegroundImageError: travelerPhoto == null
+                        ? null
+                        : (_, _) {},
                     child: const Icon(Icons.person_outline),
                   ),
                   if (traveler.isOnline)
@@ -493,7 +502,7 @@ class RequestReceivedScreen extends StatelessWidget {
               );
             },
             icon: const Icon(Icons.check_rounded, size: 25),
-            label: const Text('Accept Request'),
+            label: const AppText('Accept Request'),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
@@ -535,7 +544,7 @@ class RequestReceivedScreen extends StatelessWidget {
               color: Color(0xFFD32F2F),
               size: 25,
             ),
-            label: const Text('Decline'),
+            label: const AppText('Decline'),
             style: OutlinedButton.styleFrom(
               backgroundColor: cream,
               foregroundColor: forest,
@@ -634,7 +643,7 @@ class RequestReceivedScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Center(
-                                child: Text(
+                                child: AppText(
                                   'Connection Request Received!',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(

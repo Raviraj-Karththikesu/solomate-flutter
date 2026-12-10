@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import '../../../../core/theme/solo_tokens.dart';
 import '../../../../shared/state/loadable.dart';
@@ -93,7 +94,7 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Travel interests')),
+      appBar: AppBar(title: const AppText('Travel interests')),
       body: SafeArea(
         child: _selected == null
             ? const SoloLoadingIndicator(message: 'Loading your interests...')

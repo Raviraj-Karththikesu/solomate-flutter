@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/solo_colors.dart';
+import 'package:solomate_flutter/core/theme/solo_colors.dart';
+import 'package:solomate_flutter/core/localization/app_language.dart';
+
+import '../../../shared/widgets/api_image.dart';
 
 /// A country flag emoji from an ISO code or a country name we know. Unknown
 /// values return an empty string rather than a guess.
@@ -36,7 +39,15 @@ String flagFor(String? country) {
 /// Profile photos are not stored yet, so travelers get a coloured initial that
 /// is stable per name.
 final class TravelerAvatar extends StatelessWidget {
-  const TravelerAvatar({super.key, required this.name, this.radius = 26});
+  const TravelerAvatar({
+    super.key,
+    required this.name,
+    this.radius = 26,
+    this.userId,
+  });
+
+  /// When set, the traveler's profile photo is shown over the initial.
+  final String? userId;
 
   final String name;
   final double radius;
@@ -53,12 +64,18 @@ final class TravelerAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = name.trim();
-    final color = _colors[trimmed.codeUnits.fold<int>(0, (a, b) => a + b) %
-        _colors.length];
+    final color =
+        _colors[trimmed.codeUnits.fold<int>(0, (a, b) => a + b) %
+            _colors.length];
+    final image = userId == null
+        ? null
+        : apiImage("/api/v1/users/$userId/photo");
 
     return CircleAvatar(
       radius: radius,
       backgroundColor: color,
+      foregroundImage: image,
+      onForegroundImageError: image == null ? null : (_, _) {},
       child: Text(
         trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase(),
         style: TextStyle(
@@ -88,7 +105,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
               child: Icon(Icons.send, size: 32, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Send Connection Request?',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -115,7 +132,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
                 key: const Key('send_request_confirm'),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 icon: const Icon(Icons.send, size: 18),
-                label: const Text('Send Request'),
+                label: const AppText('Send Request'),
               ),
             ),
             const SizedBox(height: 8),
@@ -124,7 +141,7 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
               child: OutlinedButton(
                 key: const Key('send_request_cancel'),
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: const AppText('Cancel'),
               ),
             ),
           ],
@@ -153,7 +170,7 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
               child: Icon(Icons.check, size: 36, color: Color(0xFF159447)),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Connection Request Sent!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -191,7 +208,7 @@ Future<void> showRequestSentDialog(BuildContext context, String name) {
               child: FilledButton(
                 key: const Key('request_sent_back'),
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Back to Connect Me'),
+                child: const AppText('Back to Connect Me'),
               ),
             ),
           ],
@@ -224,7 +241,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(
+            const AppText(
               'Connection Request Accepted!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
@@ -241,7 +258,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
                 key: const Key('accepted_start_chat'),
                 onPressed: () => Navigator.pop(dialogContext, true),
                 icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                label: const Text('Start Chat'),
+                label: const AppText('Start Chat'),
               ),
             ),
             const SizedBox(height: 8),
@@ -250,7 +267,7 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
               child: OutlinedButton(
                 key: const Key('accepted_later'),
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Not now'),
+                child: const AppText('Not now'),
               ),
             ),
           ],

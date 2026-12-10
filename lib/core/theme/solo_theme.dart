@@ -3,6 +3,16 @@ import 'package:flutter/material.dart';
 import 'solo_palette.dart';
 import 'solo_tokens.dart';
 
+/// Shared appearance for existing local action feedback (not inbox events).
+SnackBarThemeData feedbackSnackBarTheme(ColorScheme colors) => SnackBarThemeData(
+  behavior: SnackBarBehavior.floating,
+  backgroundColor: colors.inverseSurface,
+  contentTextStyle: TextStyle(color: colors.onInverseSurface, fontSize: 14),
+  actionTextColor: colors.inversePrimary,
+  elevation: 6,
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+);
+
 abstract final class SoloTheme {
   static ThemeData get light {
     final scheme =
@@ -58,6 +68,7 @@ abstract final class SoloTheme {
         centerTitle: false,
       ),
 
+      snackBarTheme: feedbackSnackBarTheme(scheme),
       cardTheme: CardThemeData(
         color: SoloPalette.white,
         surfaceTintColor: Colors.transparent,
@@ -214,6 +225,7 @@ abstract final class SoloTheme {
         elevation: 0,
         centerTitle: false,
       ),
+      snackBarTheme: feedbackSnackBarTheme(scheme),
       cardTheme: CardThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,
