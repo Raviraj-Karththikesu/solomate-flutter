@@ -1,3 +1,4 @@
+import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_transport.dart';
 import '../../../shared/api/json_reader.dart';
@@ -82,4 +83,24 @@ final class LocalLensApiRepository {
         latitude: Json.number(json, 'latitude'),
         longitude: Json.number(json, 'longitude'),
       );
+
+  /// Opens (or reopens) a chat with the business behind a published service.
+  /// Messages then use the normal Connect Me chat with the returned ids.
+  Future<ProviderChatStart> startChat(String listingId) async {
+    final body = await _api.request(ApiMethod.post, [
+      'v1',
+      'local-lens',
+      'listings',
+      listingId,
+      'chat',
+    ]);
+    if (body is! Map<String, Object?>) {
+      throw const ApiFailure(ApiErrorKind.invalidResponse);
+    }
+    return ProviderChatStart(
+      connectionId: Json.string(body, 'connectionId'),
+      chatUserId: Json.string(body, 'chatUserId'),
+      displayName: Json.string(body, 'displayName'),
+    );
+  }
 }

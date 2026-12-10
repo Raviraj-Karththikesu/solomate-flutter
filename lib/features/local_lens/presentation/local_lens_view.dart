@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
+import '../../../app/solo_services_scope.dart';
+import '../../../core/auth/solo_session_scope.dart';
+import '../../../core/errors/api_failure.dart';
 import '../../../shared/state/loadable.dart';
+import '../../connect_me/infrastructure/connect_me_api_repository.dart';
+import '../../connect_me/presentation/chat_screen.dart';
 import '../domain/local_lens_models.dart';
 import '../infrastructure/local_lens_api_repository.dart';
 import 'local_lens_map.dart';
@@ -263,11 +268,31 @@ final class _ListingCard extends StatelessWidget {
   }
 }
 
+/// Opens the conversation with a service's business (see [LocalLensDetailScreen]).
+typedef ProviderChatStarter = Future<ProviderChatStart> Function(String listingId);
+
+/// Shows the opened conversation; [draft] is pre-filled in the message box.
+typedef ProviderChatOpener = Future<void> Function(
+  BuildContext context,
+  ProviderChatStart chat,
+  String draft,
+);
+
 /// One experience in full.
 final class LocalLensDetailScreen extends StatelessWidget {
-  const LocalLensDetailScreen({super.key, required this.listing});
+  const LocalLensDetailScreen({
+    super.key,
+    required this.listing,
+    this.startChat,
+    this.openChat,
+  });
 
   final LocalLensListing listing;
+
+  /// Test seams. By default the chat is started with the signed-in session's API
+  /// and opened in the normal Connect Me chat screen.
+  final ProviderChatStarter? startChat;
+  final ProviderChatOpener? openChat;
 
   @override
   Widget build(BuildContext context) {
@@ -334,14 +359,140 @@ final class LocalLensDetailScreen extends StatelessWidget {
             LocalLensMap(listing: listing),
           ],
           const SizedBox(height: 24),
-          Text(
-            'Booking and contact with local businesses are not available in '
-            'the app yet.',
-            key: const Key('lens_detail_note'),
-            style: textTheme.bodySmall,
+          _ChatWithProvider(
+            listing: listing,
+            startChat: startChat,
+            openChat: openChat,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Chat with provider": opens a chat with the business behind the service, using
+/// the normal Connect Me chat (text, photos, PDFs and location). Any failure shows a
+/// message and leaves the screen as it was.
+final class _ChatWithProvider extends StatefulWidget {
+  const _ChatWithProvider({
+    required this.listing,
+    required this.startChat,
+    required this.openChat,
+  });
+
+  final LocalLensListing listing;
+  final ProviderChatStarter? startChat;
+  final ProviderChatOpener? openChat;
+
+  @override
+  State<_ChatWithProvider> createState() => _ChatWithProviderState();
+}
+
+final class _ChatWithProviderState extends State<_ChatWithProvider> {
+  bool _opening = false;
+
+  ProviderChatStarter? _starter(BuildContext context) {
+    final injected = widget.startChat;
+    if (injected != null) return injected;
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<SoloServicesScope>();
+    if (scope == null) return null;
+    return LocalLensApiRepository(scope.services.protectedApi).startChat;
+  }
+
+  Future<void> _defaultOpen(
+    BuildContext context,
+    ProviderChatStart chat,
+    String draft,
+  ) async {
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<SoloServicesScope>();
+    if (scope == null) throw const ApiFailure(ApiErrorKind.unavailable);
+    String myUserId;
+    try {
+      myUserId = SoloSessionScope.of(context).identity?.userId ?? '';
+    } on StateError {
+      myUserId = '';
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(
+          connectionId: chat.connectionId,
+          travelerId: chat.chatUserId,
+          title: chat.displayName,
+          repository: ConnectMeApiRepository(scope.services.protectedApi),
+          myUserId: myUserId,
+          initialDraft: draft,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open(ProviderChatStarter start) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final chat = await start(widget.listing.id);
+      if (!mounted) return;
+      final draft =
+          'Hi! I\'d like to know more about “${widget.listing.title}”.';
+      final open = widget.openChat ?? _defaultOpen;
+      await open(context, chat, draft);
+    } on ApiFailure catch (failure) {
+      messenger?.showSnackBar(SnackBar(content: Text(_message(failure))));
+    } on Object {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Chat is not available right now. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  static String _message(ApiFailure failure) => switch (failure.statusCode) {
+        404 => 'This service is no longer available for chat.',
+        403 => 'You cannot message this provider right now.',
+        401 => 'Please sign in again to chat with this provider.',
+        _ => 'Chat is not available right now. Please try again.',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final start = _starter(context);
+    final textTheme = Theme.of(context).textTheme;
+    if (start == null) {
+      return Text(
+        'Contact with local businesses is not available right now.',
+        key: const Key('lens_detail_note'),
+        style: textTheme.bodySmall,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          key: const Key('lens_chat_button'),
+          onPressed: _opening ? null : () => _open(start),
+          icon: _opening
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.chat_bubble_outline),
+          label: Text(_opening ? 'Opening chat...' : 'Chat with provider'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Ask ${widget.listing.businessName} about prices, dates and '
+          'bookings. You can share photos, documents and your location.',
+          key: const Key('lens_detail_note'),
+          style: textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }

@@ -31,6 +31,7 @@ final class ChatScreen extends StatefulWidget {
     required this.title,
     required this.repository,
     required this.myUserId,
+    this.initialDraft,
   });
 
   final String connectionId;
@@ -38,6 +39,10 @@ final class ChatScreen extends StatefulWidget {
   final String title;
   final ConnectMeApiRepository repository;
   final String myUserId;
+
+  /// Text placed in the message box when the chat opens (the traveler can edit or
+  /// delete it before sending), e.g. a question about a Local Lens service.
+  final String? initialDraft;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -60,6 +65,8 @@ final class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    final draft = widget.initialDraft;
+    if (draft != null && draft.isNotEmpty) _composer.text = draft;
     _refresh(initial: true);
     // Fallback: every 4 s without the hub, a safety net every 32 s with it.
     _poll = Timer.periodic(const Duration(seconds: 4), (_) {

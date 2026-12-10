@@ -91,3 +91,16 @@ final class LocalLensPage {
 
   bool get hasMore => page * pageSize < total;
 }
+
+/// The conversation a traveler opened with a Local Lens business.
+final class ProviderChatStart {
+  const ProviderChatStart({
+    required this.connectionId,
+    required this.chatUserId,
+    required this.displayName,
+  });
+
+  final String connectionId;
+  final String chatUserId;
+  final String displayName;
+}
