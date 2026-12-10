@@ -18,6 +18,8 @@
 	<string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>When you ask, SoloMate uses your location for HelpMe. In Pack Checker, it can record where you updated your belongings and warn you about items left at a location while the feature is open.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to send in a chat or use as your profile picture.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select a photo to identify a belonging in your packing list.</string>
 	<key>CFBundleName</key>

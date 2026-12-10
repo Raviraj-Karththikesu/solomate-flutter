@@ -55,8 +55,9 @@ final class AuthenticatedApiTransport implements ApiTransport {
       throw const ApiFailure(ApiErrorKind.invalidRequest);
     }
 
+    // Renews an expired access token first when the session allows it.
+    final token = await _session.freshAccessToken();
     final generation = _session.generation;
-    final token = _session.accessTokenForRequest();
 
     if (token == null) {
       throw const ApiFailure(ApiErrorKind.unauthorized);
