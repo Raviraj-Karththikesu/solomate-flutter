@@ -304,8 +304,8 @@ final class LocalLensDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (listing.imageMediaId != null) ...[
-            LocalLensImage(listing: listing, height: 200),
+          if (listing.images.isNotEmpty) ...[
+            LocalLensGallery(listing: listing, height: 220),
             const SizedBox(height: 16),
           ],
           Text(

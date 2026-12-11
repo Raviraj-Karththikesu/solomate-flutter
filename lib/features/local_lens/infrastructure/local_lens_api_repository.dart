@@ -32,6 +32,9 @@ final class LocalLensApiRepository {
     int page = 1,
     int pageSize = 20,
     String? attractionId,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
   }) async {
     final query = <String, String>{
       if (attractionId != null && attractionId.isNotEmpty)
@@ -41,6 +44,11 @@ final class LocalLensApiRepository {
       if (categorySlug != null && categorySlug.isNotEmpty)
         'category': categorySlug,
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      if (latitude != null && longitude != null) ...{
+        'latitude': '$latitude',
+        'longitude': '$longitude',
+        'radiusKm': ?radiusKm?.toString(),
+      },
     };
 
     final json = Json.map(
@@ -82,6 +90,12 @@ final class LocalLensApiRepository {
         imageMediaId: Json.stringOrNull(json, 'imageMediaId'),
         latitude: Json.number(json, 'latitude'),
         longitude: Json.number(json, 'longitude'),
+        mediaIds: [
+          if (json['mediaIds'] case final List<Object?> ids)
+            for (final id in ids)
+              if (id is String && id.isNotEmpty) id,
+        ],
+        distanceKm: Json.number(json, 'distanceKm'),
       );
 
   /// Opens (or reopens) a chat with the business behind a published service.
