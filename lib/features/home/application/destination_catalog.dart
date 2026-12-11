@@ -21,6 +21,9 @@ final class DestinationCatalog {
 
   final TripPlanningApiRepository _trips;
 
+  /// For live Google places where the catalogue has none.
+  TripPlanningApiRepository get trips => _trips;
+
   List<CatalogueItem>? _districts;
   final Map<String, List<Destination>> _byDistrict = {};
 

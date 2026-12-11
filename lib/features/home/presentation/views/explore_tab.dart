@@ -7,6 +7,7 @@ import '../../../local_lens/presentation/local_lens_view.dart';
 import '../../../trip_planning/domain/trip_models.dart';
 import '../../application/destination_catalog.dart';
 import '../../application/saved_places_store.dart';
+import '../../../trip_planning/presentation/live_places_panel.dart';
 import '../../../trip_planning/presentation/trip_map.dart';
 import '../widgets/destination_photo.dart';
 import '../widgets/destination_widgets.dart';
@@ -70,6 +71,20 @@ final class _ExploreTabState extends State<ExploreTab> {
     if (name == null) return;
     setState(() => _district = name);
     widget.districtRequest?.value = null;
+  }
+
+  /// The district to look up on Google when the catalogue has nothing: the one
+  /// picked above (with no other search text), or the one typed in the search.
+  CatalogueItem? _liveDistrict(String needle) {
+    final all = _districts.data ?? const <CatalogueItem>[];
+    if (needle.isEmpty) {
+      return all.where((d) => d.name == _district).firstOrNull;
+    }
+    if (needle.length < 3) return null;
+    final typed = all
+        .where((d) => d.name.toLowerCase().startsWith(needle))
+        .firstOrNull;
+    return _district == null || typed?.name == _district ? typed : null;
   }
 
   @override
@@ -174,7 +189,7 @@ final class _ExploreTabState extends State<ExploreTab> {
             ),
             Expanded(
               child: ListenableBuilder(
-                listenable: _all,
+                listenable: Listenable.merge([_all, _districts]),
                 builder: (context, _) {
                   final data = _all.data;
 
@@ -208,6 +223,29 @@ final class _ExploreTabState extends State<ExploreTab> {
                   ];
 
                   if (shown.isEmpty) {
+                    final live = _liveDistrict(needle);
+                    final anchor = live == null
+                        ? null
+                        : TripAnchor.forDistrict(live.name);
+                    if (live != null && anchor != null) {
+                      return ListView(
+                        key: const Key('explore_live'),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                        children: [
+                          LivePlacesPanel(
+                            key: ValueKey('explore_live_${live.id}'),
+                            repository: widget.catalog.trips,
+                            district: live,
+                            origin: anchor,
+                            radiusKm: 30,
+                            interests: const [],
+                            browseOnly: true,
+                            isSelected: (_) => false,
+                            onToggle: (_) {},
+                          ),
+                        ],
+                      );
+                    }
                     return const Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),

@@ -62,6 +62,7 @@ class LivePlacesPanel extends StatefulWidget {
     this.search,
     this.referenceLayout = false,
     this.recommendedOnly = false,
+    this.browseOnly = false,
     this.deviceCenter,
     this.onRadiusChanged,
   });
@@ -73,6 +74,9 @@ class LivePlacesPanel extends StatefulWidget {
   final String? search;
   final bool referenceLayout;
   final bool recommendedOnly;
+
+  /// Look only: no "Add" button, for screens where no trip is being planned.
+  final bool browseOnly;
   final (double, double)? deviceCenter;
   final ValueChanged<double>? onRadiusChanged;
   final bool Function(Attraction) isSelected;
@@ -268,8 +272,10 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
             '${rows.length} matching places • $_providerCount provider results checked',
             style: const TextStyle(fontSize: 12),
           ),
-          const Text(
-            'Search centred on the selected public town. Results may cross district borders. Google places can be selected and saved in a supported trip.',
+          Text(
+            widget.browseOnly
+                ? 'Search centred on the town. Results may cross district borders.'
+                : 'Search centred on the selected public town. Results may cross district borders. Google places can be selected and saved in a supported trip.',
             style: TextStyle(fontSize: 12),
           ),
           for (final row in rows) _tile(row),
@@ -549,7 +555,7 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
           district: widget.district.name,
           origin: widget.origin,
           selected: place != null && widget.isSelected(place),
-          canSelect: place != null && MapsConfig.hasGoogleKey,
+          canSelect: !widget.browseOnly && place != null && MapsConfig.hasGoogleKey,
         ),
       ),
     );
@@ -627,17 +633,19 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
                 label: const AppText('View'),
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: place == null ? null : () => _toggle(place),
-                icon: Icon(picked ? Icons.check : Icons.add, size: 17),
-                label: AppText(picked ? 'Added' : 'Add'),
+            if (!widget.browseOnly) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: place == null ? null : () => _toggle(place),
+                  icon: Icon(picked ? Icons.check : Icons.add, size: 17),
+                  label: AppText(picked ? 'Added' : 'Add'),
+                ),
               ),
-            ),
+            ],
           ],
         ),
-        if (place == null)
+        if (place == null && !widget.browseOnly)
           const Text(
             'Update the backend to enable selection.',
             style: TextStyle(fontSize: 11),
