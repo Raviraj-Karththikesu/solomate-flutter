@@ -189,7 +189,8 @@ class LoginViewModel extends ChangeNotifier {
   String _failureMessage(LoginFailureReason reason) {
     return switch (reason) {
       LoginFailureReason.invalidCredentials =>
-        'Email or username or password is incorrect.',
+        'That email and password do not match. Tap the eye icon to check what '
+            'you typed, or tap Forgot Password? to set a new one.',
       LoginFailureReason.accountRestricted =>
         'This account is currently restricted.',
       LoginFailureReason.verificationRequired =>
