@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -106,8 +107,8 @@ final class _HomeExploreSectionState extends State<HomeExploreSection> {
       // Roll back: success is shown only after the server confirms.
       if (mounted) {
         setState(() => wasSaved ? _saved.add(id) : _saved.remove(id));
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.error, 
             content: Text('Could not update your saved places. Try again.'),
           ),
         );

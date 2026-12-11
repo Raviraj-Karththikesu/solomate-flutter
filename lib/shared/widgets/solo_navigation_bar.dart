@@ -103,7 +103,7 @@ final class SoloNavigationBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 66,
+          height: 68.0 + (MediaQuery.textScalerOf(context).scale(11.5) - 11.5).clamp(0.0, 30.0).toDouble() * 2.4,
           child: Row(
             children: [
               for (var i = 0; i < destinations.length; i++)
@@ -171,7 +171,7 @@ final class _NavItem extends StatelessWidget {
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              width: selected ? 56 : 40,
+              width: selected ? 52 : 40,
               height: 30,
               decoration: BoxDecoration(
                 color: selected ? pillColor : Colors.transparent,
@@ -182,18 +182,17 @@ final class _NavItem extends StatelessWidget {
             const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.1,
-                    letterSpacing: .1,
-                    color: color,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.1,
+                  letterSpacing: .05,
+                  color: color,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),

@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -66,7 +67,7 @@ class _HelpMeRequestFlowState extends State<HelpMeRequestFlow> {
 
   void _say(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    SoloNotice.of(context).show(NoticeMessage(content: Text(text)));
   }
 
   Future<void> _act(Future<Object?> Function() action) async {

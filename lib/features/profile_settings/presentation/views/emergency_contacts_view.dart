@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -52,8 +53,8 @@ final class _EmergencyContactsViewState extends State<EmergencyContactsView> {
     final message =
         widget.viewModel.mutationError?.userMessage ??
         'Could not delete contact.';
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    SoloNotice.of(context)
+        .show(NoticeMessage(content: Text(message)));
   }
 
   @override

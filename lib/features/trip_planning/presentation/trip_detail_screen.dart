@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -134,8 +135,8 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
       /* show a clear failure below */
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open Google Maps.')),
+    SoloNotice.of(context).show(
+      const NoticeMessage(kind: NoticeKind.error, content: Text('Could not open Google Maps.')),
     );
   }
 
@@ -250,21 +251,23 @@ final class _TripDetailScreenState extends State<TripDetailScreen> {
 
     setState(() => _busy = true);
     String? message;
+    var kind = NoticeKind.success;
 
     try {
       await action();
       message = success;
     } on Object catch (error) {
       message = _explain(failureOf(error));
+      kind = NoticeKind.error;
       leaveAfter = false;
     }
 
     if (!mounted) return;
 
     if (message != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: AppText(message)));
+      SoloNotice.of(context)
+        ..hide()
+        ..show(NoticeMessage(kind: kind, content: AppText(message)));
     }
 
     if (leaveAfter) {

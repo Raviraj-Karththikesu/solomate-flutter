@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -36,8 +37,8 @@ class HelpMeArrivedScreen extends StatelessWidget {
   static const mint = Color(0xFFDFF5D5);
 
   void _notice(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('This feature is not connected yet.')),
+    SoloNotice.of(context).show(
+      const NoticeMessage(kind: NoticeKind.error, content: Text('This feature is not connected yet.')),
     );
   }
 

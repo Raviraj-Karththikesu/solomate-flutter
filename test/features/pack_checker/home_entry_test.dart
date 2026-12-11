@@ -44,16 +44,22 @@ void main() {
             GetHomeDashboard(HomeDashboardApiRepository(api)),
           ),
           saved = SavedPlacesStore(ProfileCollectionsApiRepository(api));
+      var menuOpens = 0;
       await tester.pumpWidget(
         SoloSessionScope(
           session: session,
           child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
             home: Scaffold(
               body: HomeScreen(
                 viewModel: model,
                 catalog: DestinationCatalog(TripPlanningApiRepository(api)),
                 saved: saved,
                 unreadNotifications: 0,
+                onOpenMenu: () => menuOpens++,
                 onOpenProfile: () {},
                 onOpenNotifications: () {},
                 onOpenExplore: () {},
@@ -70,15 +76,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final card = find.text('Explore Pack Checker');
+      await tester.tap(find.byKey(const Key('home_menu')));
+      expect(menuOpens, 1);
+      expect(tester.takeException(), isNull);
+      final card = find.byKey(const Key('home_pack_checker'));
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.text('Popular Destinations')).dy,
-        lessThan(tester.getTopLeft(find.text('Upcoming Trip')).dy),
+        tester.getTopLeft(find.text('Upcoming Trip')).dy,
+        lessThan(tester.getTopLeft(find.text('Popular Destinations')).dy),
       );
       expect(
-        tester.getTopLeft(find.text('Upcoming Trip')).dy,
+        tester.getTopLeft(find.text('Popular Destinations')).dy,
         lessThan(tester.getTopLeft(card).dy),
       );
       await tester.tap(card);

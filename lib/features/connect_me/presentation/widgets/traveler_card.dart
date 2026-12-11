@@ -50,23 +50,17 @@ class TravelerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final green = SoloColors.brand;
-    final dark = SoloColors.brand;
+    final dark = colors.primary;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(11),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: SoloColors.background,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFEDE8DD)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF463D2B).withValues(alpha: 0.09),
-            blurRadius: 13,
-            offset: const Offset(0, 5),
-          ),
-        ],
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -76,7 +70,7 @@ class TravelerCard extends StatelessWidget {
           final photo = ProfilePhotoAvatar(
             travelerId: travelerId,
             radius: narrow ? 24 : (compact ? 27 : 30),
-            backgroundColor: const Color(0xFFE8F2E5),
+            backgroundColor: colors.primaryContainer,
             previewImage: photoUrl == null || photoUrl!.isEmpty
                 ? null
                 : photoUrl!.startsWith('assets/')
@@ -99,7 +93,7 @@ class TravelerCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF18241E),
+                        color: colors.onSurface,
                       ),
                     ),
                   ),
@@ -136,7 +130,7 @@ class TravelerCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: const Color(0xFF47544A),
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -164,9 +158,9 @@ class TravelerCard extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       '($reviewCount)',
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF47544A),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -180,17 +174,17 @@ class TravelerCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEAF5D4),
+                    color: colors.primaryContainer,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     tripLabel!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF274C28),
+                      color: colors.onPrimaryContainer,
                     ),
                   ),
                 ),
@@ -209,8 +203,8 @@ class TravelerCard extends StatelessWidget {
                   child: Container(
                     width: compact ? 23 : 26,
                     height: compact ? 23 : 26,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF0F8DC),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -228,10 +222,10 @@ class TravelerCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: green,
               foregroundColor: Colors.white,
-              minimumSize: const Size(62, 34),
+              minimumSize: const Size(62, 44),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               shape: const StadiumBorder(),
-              elevation: 2,
+              elevation: 0,
             ),
             child: const Row(
               mainAxisSize: MainAxisSize.min,
@@ -246,25 +240,20 @@ class TravelerCard extends StatelessWidget {
             ),
           );
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              photo,
-              const SizedBox(width: 9),
-              Expanded(child: details),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: compact ? 70 : 88,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (interests.isNotEmpty) interestIcons,
-                    const SizedBox(height: 9),
-                    Align(alignment: Alignment.centerRight, child: viewButton),
-                  ],
-                ),
-              ),
+              Row(children: [
+                photo,
+                const SizedBox(width: 12),
+                Expanded(child: details),
+              ]),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: interestIcons),
+                const SizedBox(width: 8),
+                viewButton,
+              ]),
             ],
           );
         },

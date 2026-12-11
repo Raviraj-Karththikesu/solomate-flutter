@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,6 @@ import '../domain/help_models.dart';
 import '../../../core/theme/solo_colors.dart';
 
 const _green = Color(0xFF159447);
-Color get _forest => SoloColors.brand;
 const _lime = Color(0xFFC9EC74);
 
 /// Picks an icon for a directory entry from its name. Only the icon is chosen
@@ -189,8 +190,8 @@ final class EmergencyDetailScreen extends StatelessWidget {
     }
 
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open the dialler. Call $number.')),
+      SoloNotice.of(context).show(
+        NoticeMessage(kind: NoticeKind.error, content: Text('Could not open the dialler. Call $number.')),
       );
     }
   }
@@ -253,8 +254,8 @@ final class EmergencyDetailScreen extends StatelessWidget {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: number));
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: AppText('Number copied.')),
+                  SoloNotice.of(context).show(
+                    const NoticeMessage(kind: NoticeKind.success, content: AppText('Number copied.')),
                   );
                 }
               },
@@ -291,140 +292,123 @@ final class EmergencyDetailScreen extends StatelessWidget {
   }
 }
 
-/// H2: "Searching for a Nearby Helper" with a pulsing radar and the three
-/// checklist steps. No distance or count is shown because none is known.
+/// H2: Search status and request expiry, not a predicted helper arrival.
 final class SearchingPanel extends StatefulWidget {
   const SearchingPanel({super.key, required this.status, this.expiresAt});
 
   final DateTime? expiresAt;
-
   final int status;
 
   @override
   State<SearchingPanel> createState() => _SearchingPanelState();
 }
 
-final class _SearchingPanelState extends State<SearchingPanel>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  )..repeat();
+final class _SearchingPanelState extends State<SearchingPanel> {
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncClock();
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchingPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiresAt != widget.expiresAt) _syncClock();
+  }
+
+  void _syncClock() {
+    _clock?.cancel();
+    if (widget.expiresAt == null || !widget.expiresAt!.isAfter(DateTime.now())) return;
+    _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      setState(() {});
+      if (!widget.expiresAt!.isAfter(DateTime.now())) timer.cancel();
+    });
+  }
 
   @override
   void dispose() {
-    _pulse.dispose();
+    _clock?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final waiting = widget.status == HelpStatus.waitingAcceptance;
+    final remainingMs = widget.expiresAt?.difference(DateTime.now()).inMilliseconds;
+    final seconds = remainingMs == null ? null : (remainingMs <= 0 ? 0 : (remainingMs + 999) ~/ 1000);
+    final deadlineReached = seconds == 0;
 
-    Widget step(String label, _StepState state) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            switch (state) {
-              _StepState.done => const Icon(Icons.check_circle, color: _green),
-              _StepState.active => const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              _StepState.todo => const Icon(
-                Icons.radio_button_unchecked,
-                color: Colors.grey,
-              ),
-            },
-            const SizedBox(width: 12),
-            Expanded(child: Text(label)),
-          ],
-        ),
-      );
-    }
+    Widget step(String label, _StepState state) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(children: [
+        switch (state) {
+          _StepState.done => const Icon(Icons.check_circle, color: _green, size: 20),
+          _StepState.active => SizedBox(width: 20, height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary)),
+          _StepState.todo => Icon(Icons.radio_button_unchecked, color: colors.onSurfaceVariant, size: 20),
+        },
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: TextStyle(fontSize: 13,
+          fontWeight: state == _StepState.active ? FontWeight.w700 : FontWeight.w400,
+          color: state == _StepState.todo ? colors.onSurfaceVariant : colors.onSurface))),
+      ]),
+    );
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 112,
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) => CustomPaint(
-              painter: _RadarPainter(_pulse.value),
-              child: Center(
-                child: CircleAvatar(
-                  radius: 24,
-                  backgroundColor: _forest,
-                  child: Icon(Icons.volunteer_activism, color: Colors.white),
-                ),
-              ),
-            ),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 52, height: 52,
+            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(16)),
+            child: Icon(Icons.volunteer_activism, color: colors.onPrimaryContainer, size: 26),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          waiting ? 'Waiting for acceptance' : 'Searching for a nearby helper',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'We are asking eligible nearby travelers. The request expires '
-          'automatically if nobody accepts.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13),
-        ),
-        if (widget.expiresAt != null) ...[
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(waiting ? 'Waiting for acceptance' : 'Searching for a nearby helper',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: colors.onSurface)),
+            const SizedBox(height: 4),
+            Text(deadlineReached ? 'Checking server status…' : 'We are asking eligible nearby travelers.',
+              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
+          ])),
+        ]),
+        if (seconds != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.schedule, color: colors.primary, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(child: AppText('Search time remaining')),
+                Text('${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+                  key: const Key('help_search_countdown'),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: colors.onSurface)),
+              ]),
+              const SizedBox(height: 4),
+              Text(deadlineReached ? 'Search deadline reached. Checking server status…' : 'The request expires automatically if nobody accepts.',
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+            ]),
+          ),
+        ] else ...[
           const SizedBox(height: 8),
-          AnimatedBuilder(animation: _pulse, builder: (context, _) {
-            final remaining = widget.expiresAt!.difference(DateTime.now()).inSeconds;
-            final seconds = remaining < 0 ? 0 : remaining;
-            return Text(seconds == 0 ? 'Search deadline reached. Checking server status…' : 'Search time remaining: ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600));
-          }),
+          Text('The request expires automatically if nobody accepts.', style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant)),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         step('Help Request Created', _StepState.done),
-        step(
-          'Finding Nearby Helpers',
-          waiting ? _StepState.done : _StepState.active,
-        ),
-        step(
-          'Waiting for Acceptance',
-          waiting ? _StepState.active : _StepState.todo,
-        ),
+        step('Finding Nearby Helpers', waiting ? _StepState.done : _StepState.active),
+        step('Waiting for Acceptance', waiting ? _StepState.active : _StepState.todo),
       ],
     );
   }
 }
 
 enum _StepState { done, active, todo }
-
-final class _RadarPainter extends CustomPainter {
-  _RadarPainter(this.t);
-
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final max = size.shortestSide / 2;
-
-    for (var i = 0; i < 3; i++) {
-      final phase = (t + i / 3) % 1;
-      canvas.drawCircle(
-        center,
-        max * (0.25 + 0.75 * phase),
-        Paint()
-          ..color = _green.withValues(alpha: 0.35 * (1 - phase))
-          ..style = PaintingStyle.fill,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RadarPainter old) => old.t != t;
-}
 
 /// "Request Progress": Request Sent, Accepted by Helper, On the Way, Arrived,
 /// Completed. Mapped only from the server's status.

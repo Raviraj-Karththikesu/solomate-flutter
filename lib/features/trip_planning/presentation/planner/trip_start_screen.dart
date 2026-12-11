@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -115,10 +116,10 @@ final class _TripStartScreenState extends State<TripStartScreen> {
     }
   }
 
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message, {NoticeKind kind = NoticeKind.info}) {
+    SoloNotice.of(context)
+      ..hide()
+      ..show(NoticeMessage(kind: kind, content: Text(message)));
   }
 
   String _explain(Object error) {
@@ -162,13 +163,13 @@ final class _TripStartScreenState extends State<TripStartScreen> {
     try {
       await action(trip);
       if (!mounted) return;
-      _say(success);
+      _say(success, kind: NoticeKind.success);
       if (leave) {
         Navigator.of(context).pop();
         return;
       }
     } on Object catch (error) {
-      if (mounted) _say(_explain(error));
+      if (mounted) _say(_explain(error), kind: NoticeKind.error);
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -248,7 +249,7 @@ final class _TripStartScreenState extends State<TripStartScreen> {
       'https://www.google.com/maps/dir/?api=1&destination=$destination&travelmode=driving',
     );
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) _say('Could not open Google Maps on this device.');
+    if (!opened && mounted) _say('Could not open Google Maps on this device.', kind: NoticeKind.error);
   }
 
   Future<void> _edit() async {

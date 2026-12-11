@@ -1,15 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
-import '../../infrastructure/notifications_api_repository.dart';
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 
-/// A non-blocking, safe-area-aware foreground banner. Never shows private
-/// chat text or location; the server supplies a generic event summary.
+import '../../infrastructure/notifications_api_repository.dart';
+import '../../application/chat_alert_preview.dart';
+
+/// Foreground notification: retain the generic server summary and authorized
+/// inbox action, using the same card as local operation feedback.
 final class NotificationPopup extends StatelessWidget {
-  const NotificationPopup({super.key, required this.item,
-    required this.onOpen, required this.onDismiss});
+  const NotificationPopup({
+    super.key,
+    required this.item,
+    required this.onOpen,
+    required this.onDismiss,
+    this.actionLabel = 'Open notifications',
+    this.chatPreview,
+  });
+
   final NotificationItem item;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
+  final String actionLabel;
+  final Future<ChatAlertPreview?>? chatPreview;
 
   static String heading(String category) => switch (category.toLowerCase()) {
     'help_me' => 'Help Me',
@@ -18,76 +30,58 @@ final class NotificationPopup extends StatelessWidget {
     _ => 'Notifications',
   };
 
-  static IconData categoryIcon(String category) => switch (category.toLowerCase()) {
-    'help_me' => Icons.volunteer_activism_outlined,
-    'connect_me' => Icons.people_outline,
-    'chat' => Icons.chat_bubble_outline,
-    _ => Icons.notifications_none,
-  };
+  static IconData categoryIcon(String category) =>
+      switch (category.toLowerCase()) {
+        'help_me' => Icons.volunteer_activism_outlined,
+        'connect_me' => Icons.people_outline,
+        'chat' => Icons.chat_bubble_outline,
+        _ => Icons.notifications_none,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return SafeArea(
-      bottom: false,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Material(
-              elevation: 8,
-              shadowColor: Colors.black26,
-              color: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-                side: BorderSide(color: colors.outlineVariant),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(color: colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(12)),
-                          child: Padding(padding: const EdgeInsets.all(10),
-                            child: Icon(categoryIcon(item.category),
-                              color: colors.onPrimaryContainer)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AppText(heading(item.category), style: theme.textTheme.titleSmall?.copyWith(
-                              color: colors.primary, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            AppText(item.summary, style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurface)),
-                          ],
-                        )),
-                        IconButton(
-                          tooltip: appText(context, 'Dismiss'),
-                          onPressed: onDismiss, icon: const Icon(Icons.close),
-                        ),
-                      ]),
-                      Align(alignment: Alignment.centerRight, child: TextButton(
-                        onPressed: onOpen, child: const AppText('Open notifications'),
-                      )),
-                    ],
-                  ),
-                ),
-              ),
+    final colors = Theme.of(context).colorScheme;
+    final accent = switch (item.category.toLowerCase()) {
+      'help_me' => colors.error,
+      'chat' => colors.tertiary,
+      _ => colors.primary,
+    };
+    return SoloNoticeCard(
+      title: heading(item.category),
+      content: chatPreview == null
+          ? AppText(item.summary)
+          : FutureBuilder<ChatAlertPreview?>(
+              future: chatPreview,
+              builder: (context, snapshot) {
+                final preview = snapshot.data;
+                if (preview == null) return AppText(item.summary);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      preview.sender,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      preview.isLabel
+                          ? appText(context, preview.body)
+                          : preview.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                );
+              },
             ),
-          ),
-        ),
-      ),
+      accent: accent,
+      icon: categoryIcon(item.category),
+      duration: const Duration(seconds: 8),
+      onDismiss: onDismiss,
+      onCardTap: onOpen,
     );
   }
 }

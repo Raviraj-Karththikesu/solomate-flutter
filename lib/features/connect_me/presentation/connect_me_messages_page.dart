@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import '../../../shared/widgets/profile_photo_avatar.dart';
@@ -69,9 +70,9 @@ final class ConnectMeMessagesPage extends StatelessWidget {
   Widget _page(BuildContext context, ConnectMeController live) {
     void say(String message) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      SoloNotice.of(context)
+        ..hide()
+        ..show(NoticeMessage(content: Text(message)));
     }
 
     Future<void> run(Future<void> Function() action, String done) async {
@@ -331,9 +332,9 @@ Widget _empty(IconData icon, String title, String message) => Center(
 
 void _fail(BuildContext context, Object error) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(
+  SoloNotice.of(
     context,
-  ).showSnackBar(SnackBar(content: Text(ConnectMeController.explain(error))));
+  ).show(NoticeMessage(kind: NoticeKind.error, content: Text(ConnectMeController.explain(error))));
 }
 
 /// Chats the traveler archived; they can be opened or moved back to Chats.

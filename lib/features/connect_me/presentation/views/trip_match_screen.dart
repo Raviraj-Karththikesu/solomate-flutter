@@ -130,16 +130,27 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
     final state = _state;
     final results = _results;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final active = state?.sharedTripId != null;
     return Scaffold(
       appBar: AppBar(title: const AppText('Trip Match'), actions: [
         IconButton(tooltip: 'Refresh matches', onPressed: _busy ? null : _refresh,
           icon: const Icon(Icons.refresh)),
       ]),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Find travelers planning a similar trip', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        const Text('Only travelers who explicitly opt in for a saved trip can match. Sharing lasts up to two hours and resets on backend restart.'),
+      body: SafeArea(child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.travel_explore, size: 32, color: colors.onPrimaryContainer),
+            const SizedBox(height: 12),
+            Text('Find travelers planning a similar trip', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: colors.onPrimaryContainer)),
+            const SizedBox(height: 8),
+            Text('Only travelers who explicitly opt in for a saved trip can match. Sharing lasts up to two hours and resets on backend restart.', style: theme.textTheme.bodyMedium?.copyWith(color: colors.onPrimaryContainer)),
+          ]),
+        ),
         if (_busy) const LinearProgressIndicator(),
         if (_live == null) const Padding(padding: EdgeInsets.symmetric(vertical: 20),
           child: Text('Connect Me is unavailable.')),
@@ -157,11 +168,17 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
             AppText('Choose your saved trip', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             for (final trip in state.trips)
-              Card(child: ListTile(
-                enabled: !_busy,
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                elevation: 0,
+                color: _selected == trip.id ? colors.primaryContainer : colors.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: _selected == trip.id ? colors.primary : colors.outlineVariant)),
+                child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                enabled: !_busy && !active,
                 selected: _selected == trip.id,
                 leading: Icon(_selected == trip.id ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                title: Text(trip.title),
+                title: Text(trip.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 subtitle: Text('${trip.district}\n${trip.start} – ${trip.end}'),
                 isThreeLine: true,
                 onTap: _busy || active ? null : () => setState(() => _selected = trip.id),
@@ -169,12 +186,20 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
           ],
           const SizedBox(height: 12),
           if (active) ...[
-            Text('Sharing enabled until ${state.expiresAt?.toLocal().toString().split('.').first ?? 'expiry'}. Stop sharing before selecting another trip.'),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(14)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.verified_user_outlined, color: colors.onPrimaryContainer),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Sharing enabled until ${state.expiresAt?.toLocal().toString().split('.').first ?? 'expiry'}. Stop sharing before selecting another trip.', style: TextStyle(color: colors.onPrimaryContainer))),
+              ]),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(onPressed: _busy ? null : _disable,
               icon: const Icon(Icons.visibility_off_outlined), label: const AppText('Stop sharing')),
           ] else if (state.discoveryEnabled && state.trips.isNotEmpty)
-            FilledButton.icon(onPressed: _busy || _selected == null ? null : _enable,
+            FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(0, 52)), onPressed: _busy || _selected == null ? null : _enable,
               icon: const Icon(Icons.travel_explore), label: const AppText('Enable Trip Match')),
         ],
         if (results != null) ...[
@@ -183,7 +208,7 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
           const SizedBox(height: 8),
           if (results.travelers.isEmpty) const Text('No matching travelers yet. Both travelers must opt in with saved trips in the same district and overlapping dates.'),
           for (final person in results.travelers)
-            Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            Card(margin: const EdgeInsets.only(bottom: 12), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: colors.outlineVariant)), child: Padding(padding: const EdgeInsets.all(16), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   ProfilePhotoAvatar(travelerId: person.id, radius: 26,
@@ -194,7 +219,7 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
                     Text(person.name, style: theme.textTheme.titleMedium),
                     Text('${person.country}${person.verified ? ' · Verified email' : ''}'),
                   ])),
-                  Text('${person.score}%', style: theme.textTheme.titleLarge),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(12)), child: Text('${person.score}%', style: theme.textTheme.titleMedium?.copyWith(color: colors.onPrimaryContainer, fontWeight: FontWeight.w800))),
                 ]),
                 const SizedBox(height: 12),
                 const Text('Same destination · Overlapping travel dates'),
@@ -206,7 +231,7 @@ class _TripMatchScreenState extends State<TripMatchScreen> {
             ))),
           if (results.hasMore) const Text('Showing the top 50 matches.'),
         ],
-      ])),
+      ])))),
     );
   }
 }

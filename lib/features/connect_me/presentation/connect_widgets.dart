@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/theme/solo_colors.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
@@ -153,69 +154,13 @@ Future<bool> showSendRequestDialog(BuildContext context, String name) async {
   return result == true;
 }
 
-/// Journey step 4: "Connection Request Sent!" with the three-step progress.
-Future<void> showRequestSentDialog(BuildContext context, String name) {
-  return showDialog<void>(
-    context: context,
-    builder: (dialogContext) => Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 34,
-              backgroundColor: SoloColors.surfaceMuted,
-              child: Icon(Icons.check, size: 36, color: Color(0xFF159447)),
-            ),
-            const SizedBox(height: 16),
-            const AppText(
-              'Connection Request Sent!',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your request to connect with $name has been sent successfully.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            const _Steps(active: 1),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: SoloColors.surfaceMuted,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "We'll notify you once $name responds to your request.",
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const Key('request_sent_back'),
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const AppText('Back to Connect Me'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+/// Show confirmation only after the request was accepted by the server.
+Future<void> showRequestSentDialog(BuildContext context, String name) async {
+  SoloNotice.of(context).show(NoticeMessage(
+    kind: NoticeKind.success,
+    title: 'Connection Request Sent!',
+    content: Text("Your request to connect with $name has been sent. We'll notify you when they respond."),
+  ));
 }
 
 /// Journey step 6: "Connection Request Accepted!". Returns true for Start Chat.
@@ -277,56 +222,4 @@ Future<bool> showAcceptedDialog(BuildContext context, String name) async {
   );
 
   return result == true;
-}
-
-final class _Steps extends StatelessWidget {
-  const _Steps({required this.active});
-
-  /// 0 = Request Sent, 1 = Pending Response, 2 = Connected.
-  final int active;
-
-  @override
-  Widget build(BuildContext context) {
-    const labels = ['Request Sent', 'Pending Response', 'Connected'];
-
-    return Row(
-      children: [
-        for (var i = 0; i < labels.length; i++) ...[
-          if (i > 0)
-            Expanded(
-              child: Container(
-                height: 2,
-                color: i <= active
-                    ? const Color(0xFF159447)
-                    : SoloColors.border,
-              ),
-            ),
-          Column(
-            children: [
-              CircleAvatar(
-                radius: 12,
-                backgroundColor: i <= active
-                    ? const Color(0xFF159447)
-                    : SoloColors.border,
-                child: Icon(
-                  i < active ? Icons.check : Icons.circle,
-                  size: i < active ? 14 : 8,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: 64,
-                child: Text(
-                  labels[i],
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
 }

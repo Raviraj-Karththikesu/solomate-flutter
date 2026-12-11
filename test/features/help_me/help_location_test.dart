@@ -131,7 +131,7 @@ void main() {
       await tester.pump();
 
       expect(provider.calls, 0);
-      expect(latest?.isGps, isFalse);
+      expect(latest, isNull);
       expect(find.byKey(const Key('place_dropdown')), findsOneWidget);
     });
 
@@ -152,7 +152,7 @@ void main() {
       expect(find.byKey(const Key('location_problem')), findsOneWidget);
       expect(find.textContaining('permission was not given'), findsOneWidget);
       expect(find.byKey(const Key('place_dropdown')), findsOneWidget);
-      expect(latest?.isGps, isFalse);
+      expect(latest, isNull);
     });
 
     testWidgets('a GPS fix is confirmed with accuracy and reported upward', (

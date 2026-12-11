@@ -11,99 +11,33 @@ import 'pack_style.dart';
 class PackFeatureCard extends StatelessWidget {
   const PackFeatureCard({super.key, required this.onOpen});
   final VoidCallback onOpen;
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xFF0B3D2E),
+    borderRadius: BorderRadius.circular(20),
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: const [
-        BoxShadow(
-          blurRadius: 14,
-          offset: Offset(0, 5),
-          color: Color(0x22064e3b),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        Positioned.fill(child: Image.asset(heroImage, fit: BoxFit.cover)),
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xfb064e3b),
-                  Color(0xd0007055),
-                  Color(0x88103d31),
-                ],
-              ),
-            ),
+    child: InkWell(
+      key: const Key('home_pack_checker'),
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Container(
+            width: 48, height: 48,
+            decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.backpack_outlined, color: gold, size: 28),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.backpack_outlined, color: gold, size: 32),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: gold,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'NEW',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: forest,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const AppText(
-                'Pack Checker',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 28,
-                ),
-              ),
-              const Text(
-                'Never Leave Your Belongings Behind.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Track, pack, and protect your travel essentials.',
-                style: TextStyle(color: Colors.white),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: onOpen,
-                icon: const Icon(Icons.arrow_forward),
-                label: const AppText('Explore Pack Checker'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: gold,
-                  foregroundColor: forest,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const AppText('Pack Checker', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 19)),
+            const SizedBox(height: 4),
+            const AppText('Explore Pack Checker', style: TextStyle(color: Color(0xFFDDEFE4), fontSize: 13)),
+          ])),
+          const SizedBox(width: 8),
+          const Icon(Icons.arrow_forward_rounded, color: gold),
+        ]),
+      ),
     ),
   );
 }

@@ -113,16 +113,53 @@ class _NearbyHelpMapState extends State<NearbyHelpMap> {
     final raw = _data?['helpers'];
     final helpers = raw is List ? raw.whereType<Map>().toList() : <Map>[];
     final areas = <LatLng>{for (final h in helpers) if (_point(h['area']) != null) _point(h['area'])!}.toList();
+    final colors = Theme.of(context).colorScheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 14),
       Row(children: [const Expanded(child: AppText('Available helpers nearby', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))), IconButton(onPressed: _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh helpers')]),
-      if (_failed) const AppText('Helper map is temporarily unavailable.')
-      else if (_data == null) const LinearProgressIndicator()
+      if (_failed) Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: colors.errorContainer, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.info_outline, color: colors.onErrorContainer, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: AppText('Helper map is temporarily unavailable. Use refresh to try again.', style: TextStyle(color: colors.onErrorContainer))),
+        ]),
+      )
+      else if (_data == null) ...[
+        const LinearProgressIndicator(),
+        const SizedBox(height: 6),
+        const AppText('Loading nearby helpers…'),
+      ]
       else ...[
         if (center != null) _SessionMap(key: ValueKey('$center:${areas.join(',')}'), center: center, you: center, youLabel: 'Request point', areas: areas, height: 210),
-        const SizedBox(height: 6),
-        const Text('Blue: your selected request point. Shaded areas are approximate, not helper GPS pins. Only the assigned pair can share precise live locations.', style: TextStyle(fontSize: 12)),
-        if (helpers.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: AppText('No eligible helper found yet. We are still searching.')),
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.location_on, color: _blue, size: 18),
+          const SizedBox(width: 6),
+          Expanded(child: Text('Your selected request point', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant))),
+        ]),
+        const SizedBox(height: 4),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.shield_outlined, color: colors.primary, size: 18),
+          const SizedBox(width: 6),
+          Expanded(child: Text('Shaded areas are approximate, not helper GPS pins. Only the assigned pair can share precise live locations.', style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant))),
+        ]),
+        if (helpers.isEmpty) Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.person_search, color: colors.primary, size: 24),
+            const SizedBox(width: 10),
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              AppText('No eligible helper found yet', style: TextStyle(fontWeight: FontWeight.w700)),
+              SizedBox(height: 4),
+              AppText('We are still searching.', style: TextStyle(fontSize: 13)),
+            ])),
+          ]),
+        ),
         for (final h in helpers.take(12)) ListTile(contentPadding: EdgeInsets.zero,
           leading: ProfilePhotoAvatar(travelerId: h['helperUserId']?.toString(), radius: 20, backgroundColor: const Color(0xffe4efe7), child: Icon(Icons.person, color: _green)),
           title: Text(h['displayName']?.toString() ?? 'Helper'),

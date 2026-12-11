@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/shared/widgets/solo_logo_badge.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
@@ -16,7 +17,6 @@ import '../domain/trip_models.dart';
 import '../infrastructure/trip_planning_api_repository.dart';
 import 'trip_map.dart';
 import 'trip_draft.dart';
-import 'trip_saved_screen.dart';
 import 'trip_ui.dart';
 import 'live_places_panel.dart';
 import 'place_detail_screen.dart';
@@ -227,9 +227,9 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       if (_startingTrip) setState(() => _startingTrip = false);
       final failure = _draft.saveFailure;
       if (failure != null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(_saveMessage(failure))));
+        SoloNotice.of(context)
+          ..hide()
+          ..show(NoticeMessage(kind: NoticeKind.error, content: Text(_saveMessage(failure))));
       }
       return;
     }
@@ -238,8 +238,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       try {
         await widget.repository.start(trip.tripId, trip.rowVersion);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: AppText('Trip started.')),
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.success, content: AppText('Trip started.')),
         );
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
@@ -253,8 +253,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       } on Object {
         if (!mounted) return;
         setState(() => _startingTrip = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.warning, 
             content: Text(
               'Trip saved, but starting failed. Open My Trips and try Start Trip again.',
             ),
@@ -264,19 +264,22 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
     }
     if (_savedEditor) {
       // Return to the caller (My Trips or Trip Details), which refreshes its data.
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: AppText('Trip changes saved.')));
+      SoloNotice.of(context)
+          .show(const NoticeMessage(kind: NoticeKind.success, content: AppText('Trip changes saved.')));
       Navigator.of(context).pop();
       return;
     }
+    if (!startAfterSave) {
+      SoloNotice.of(context).show(const NoticeMessage(
+        kind: NoticeKind.success,
+        content: AppText('Trip Plan Created!'),
+      ));
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => TripSavedScreen(
-          trip: trip,
+        builder: (_) => TripDetailScreen(
+          tripId: trip.tripId,
           repository: widget.repository,
-          wasEdit: widget.editing != null,
-          returnToMyTrips: widget.returnToMyTrips,
-          startFailed: startAfterSave,
         ),
       ),
     );
@@ -742,7 +745,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Location services are disabled.');
       }
-      var permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
+
       if (permission != LocationPermission.always &&
           permission != LocationPermission.whileInUse) {
         throw StateError('Location permission not granted.');
@@ -778,8 +782,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
   void _toggleLivePlace(Attraction place) {
     if (!mounted || _draft.district?.id != place.districtId) return;
     if (!_draft.isPicked(place) && _draft.stops.length >= 25) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.warning, 
           content: Text('Choose at most 25 places for Google routing.'),
         ),
       );
@@ -795,7 +799,7 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
       return;
     }
     if (_draft.stops.length >= 25) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      SoloNotice.of(context).show(const NoticeMessage(kind: NoticeKind.warning, 
         content: Text('Choose at most 25 places for Google routing.')));
       return;
     }
@@ -805,8 +809,8 @@ final class _TripWizardScreenState extends State<TripWizardScreen> {
           .firstOrNull;
       if (district == null) return;
       if (_draft.stops.isNotEmpty && _draft.district?.id != district.id) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+        SoloNotice.of(context).show(
+          const NoticeMessage(kind: NoticeKind.warning, 
             content: Text(
               'Select places in one district per trip. Remove the other selected places first.',
             ),

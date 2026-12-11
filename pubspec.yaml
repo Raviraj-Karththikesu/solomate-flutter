@@ -74,6 +74,9 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
   assets:
+    - assets/fonts/solomate_ui/OFL-Manrope.txt
+    - assets/fonts/solomate_ui/OFL-NotoSansTamil.txt
+    - assets/fonts/solomate_ui/OFL-NotoSansSinhala.txt
     - assets/authentication/
     - assets/branding/logo/
     - assets/images/home/
@@ -86,6 +89,42 @@ flutter:
     - assets/fonts/OFL-DancingScript.txt
 
   fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/solomate_ui/Manrope-400.ttf
+          weight: 400
+        - asset: assets/fonts/solomate_ui/Manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/solomate_ui/Manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/solomate_ui/Manrope-700.ttf
+          weight: 700
+        - asset: assets/fonts/solomate_ui/Manrope-800.ttf
+          weight: 800
+    - family: NotoSansTamil
+      fonts:
+        - asset: assets/fonts/solomate_ui/NotoSansTamil-400.ttf
+          weight: 400
+        - asset: assets/fonts/solomate_ui/NotoSansTamil-500.ttf
+          weight: 500
+        - asset: assets/fonts/solomate_ui/NotoSansTamil-600.ttf
+          weight: 600
+        - asset: assets/fonts/solomate_ui/NotoSansTamil-700.ttf
+          weight: 700
+        - asset: assets/fonts/solomate_ui/NotoSansTamil-800.ttf
+          weight: 800
+    - family: NotoSansSinhala
+      fonts:
+        - asset: assets/fonts/solomate_ui/NotoSansSinhala-400.ttf
+          weight: 400
+        - asset: assets/fonts/solomate_ui/NotoSansSinhala-500.ttf
+          weight: 500
+        - asset: assets/fonts/solomate_ui/NotoSansSinhala-600.ttf
+          weight: 600
+        - asset: assets/fonts/solomate_ui/NotoSansSinhala-700.ttf
+          weight: 700
+        - asset: assets/fonts/solomate_ui/NotoSansSinhala-800.ttf
+          weight: 800
     - family: SoloMateDancingScript
       fonts:
         - asset: assets/fonts/solomate_onboarding.ttf

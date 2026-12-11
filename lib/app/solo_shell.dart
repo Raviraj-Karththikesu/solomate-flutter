@@ -1,5 +1,7 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/auth/solo_session_scope.dart';
@@ -9,8 +11,7 @@ import '../core/routing/solo_router.dart';
 import '../core/theme/theme_controller.dart';
 import '../core/localization/app_language.dart';
 import '../features/connect_me/infrastructure/connect_me_api_repository.dart';
-import '../features/connect_me/presentation/chat_inbox_view.dart';
-import '../features/connect_me/presentation/chat_screen.dart';
+import '../features/connect_me/presentation/connect_me_entry_screen.dart';
 import '../features/connect_me/presentation/connect_me_home.dart';
 import '../features/help_me/infrastructure/help_me_api_repository.dart';
 import '../features/help_me/presentation/help_me_tab.dart';
@@ -24,6 +25,8 @@ import '../features/home/presentation/views/explore_tab.dart';
 import '../features/home/presentation/views/home_screen.dart';
 import '../features/permissions_notifications/infrastructure/notifications_api_repository.dart';
 import '../features/permissions_notifications/application/notification_popup_policy.dart';
+import '../features/permissions_notifications/application/live_alert_tracker.dart';
+import '../features/permissions_notifications/application/chat_alert_preview.dart';
 import '../features/permissions_notifications/presentation/widgets/notification_popup.dart';
 import '../features/permissions_notifications/presentation/notifications_screen.dart';
 import '../features/profile_settings/application/use_cases/profile_collections_use_cases.dart';
@@ -40,6 +43,9 @@ import '../features/trip_planning/presentation/trip_detail_screen.dart';
 import '../features/trip_planning/presentation/trip_wizard_screen.dart';
 import '../features/trip_planning/presentation/trips_tab.dart';
 import '../shared/widgets/solo_navigation_bar.dart';
+import '../shared/widgets/solo_home_drawer.dart';
+import '../features/pack_checker/pack_checker_screen.dart';
+import '../features/profile_settings/presentation/views/saved_places_view.dart';
 import 'solo_services_scope.dart';
 
 /// The signed-in traveler experience: Home, Explore, Connect Me, Trip Planning
@@ -65,7 +71,9 @@ final class SoloShell extends StatefulWidget {
   State<SoloShell> createState() => _SoloShellState();
 }
 
-final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver {
+final class _SoloShellState extends State<SoloShell>
+    with WidgetsBindingObserver {
+  final _shellScaffoldKey = GlobalKey<ScaffoldState>();
   static const _routes = [
     SoloRoutes.home,
     SoloRoutes.explore,
@@ -97,8 +105,11 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
   int _unread = 0;
   Timer? _unreadTimer;
   Timer? _popupTimer;
-  OverlayEntry? _popup;
+  Object? _popup;
+  SoloNotice? _noticeHost;
   final _popupPolicy = NotificationPopupPolicy();
+  final _liveAlerts = LiveAlertTracker();
+  final _helperTabRequest = ValueNotifier<int>(0);
   final List<NotificationItem> _pendingPopups = [];
   late SessionStore _notificationSession;
   late int _notificationGeneration;
@@ -108,13 +119,21 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
   bool _inboxOpen = false;
   bool _foreground = true;
 
-  bool get _canNotify => mounted && _foreground &&
+  // On web, an unfocused but visible window is inactive, not hidden.
+  bool _isVisible(AppLifecycleState? state) =>
+      state == null ||
+      state == AppLifecycleState.resumed ||
+      (kIsWeb && state == AppLifecycleState.inactive);
+
+  bool get _canNotify =>
+      mounted &&
+      _foreground &&
       _notificationSession.isAuthenticated &&
       _notificationSession.generation == _notificationGeneration;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = _isVisible(state);
     if (!_foreground) {
       _clearPopups();
     } else if (_ready) {
@@ -139,11 +158,12 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     _help = HelpMeApiRepository(api);
     _localLens = LocalLensApiRepository(api);
     _notifications = NotificationsApiRepository(api);
+    _noticeHost = SoloNotice.maybeOf(context);
     _notificationSession = SoloSessionScope.of(context);
     _notificationGeneration = _notificationSession.generation;
     _notificationSession.addListener(_onNotificationSessionChanged);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _foreground = _isVisible(lifecycle);
     WidgetsBinding.instance.addObserver(this);
     _collections = ProfileCollectionsApiRepository(api);
     _catalog = DestinationCatalog(_trips);
@@ -163,7 +183,7 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     _restoreTheme();
     _refreshUnread();
     _unreadTimer = Timer.periodic(
-      const Duration(seconds: 12),
+      const Duration(seconds: 5),
       (_) => _refreshUnread(),
     );
 
@@ -186,6 +206,7 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
       _profileCollections.dispose();
       _saved.dispose();
       _districtRequest.dispose();
+      _helperTabRequest.dispose();
     }
     super.dispose();
   }
@@ -213,40 +234,143 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     }
   }
 
+  // These read-only feeds already power the feature screens. They are
+  // independent of the worker that creates persisted notification rows.
   Future<void> _refreshUnread() async {
     if (!_canNotify || _pollingNotifications) return;
     _pollingNotifications = true;
     try {
-      final page = await _notifications.inbox(unreadOnly: true);
-      if (!_canNotify) return;
-      if (page.unreadCount != _unread) setState(() => _unread = page.unreadCount);
-      // Use the same persisted alert preferences as the existing settings.
-      // If preference lookup fails, fail closed for popups, not inbox history.
       NotificationPreferences? prefs;
-      try { prefs = await _notifications.preferences(); } on Object { }
+      try {
+        prefs = await _notifications.preferences();
+      } on Object catch (error) {
+        debugPrint('[SoloNotifications] Preferences failed: ${error.runtimeType}');
+      }
       if (!_canNotify) return;
       _popupPreferences = prefs;
-      final unreadIds = page.items.where((item) => item.isUnread).map((item) => item.id).toSet();
-      _pendingPopups.removeWhere((item) => !unreadIds.contains(item.id) ||
-          !NotificationPopupPolicy.allows(item.category, prefs));
+      if (prefs == null) {
+        // Do not consume event IDs when settings could not be read.
+        _clearPopups();
+        await _refreshNotificationInbox(null, const <String>{});
+        return;
+      }
+      _pendingPopups.removeWhere(
+        (item) => !NotificationPopupPolicy.allows(item.category, prefs),
+      );
       final active = _activePopup;
-      if (active != null && (!unreadIds.contains(active.id) ||
-          !NotificationPopupPolicy.allows(active.category, prefs))) {
+      if (active != null && !NotificationPopupPolicy.allows(active.category, prefs)) {
         _removePopup();
       }
-      final fresh = _popupPolicy.observe(page, prefs, suppress: _inboxOpen);
-      if (!_inboxOpen) {
-        _pendingPopups.addAll(fresh);
-        if (_pendingPopups.length > 3) {
-          _pendingPopups.removeRange(0, _pendingPopups.length - 3);
-        }
-        _showNextPopup();
-      }
-    } on Object {
-      // Keep the last bell count when connectivity is lost.
+      final healthy = await Future.wait<String?>([
+        _pollLive('help_me', () async {
+          final offers = await _help.offers();
+          return [for (final offer in offers) if (offer.isPending)
+            NotificationItem(
+              id: 'live:help_me:${offer.offerId}',
+              category: 'help_me',
+              summary: 'A traveler nearby needs help.',
+              createdAt: offer.sentAt,
+            ),
+          ];
+        }, prefs, showInitial: true),
+        _pollLive('connect_me', () async {
+          final requests = await _connect.requests();
+          return [for (final request in requests)
+            if (request.isPending && request.recipientId == _notificationSession.identity?.userId)
+              NotificationItem(
+                id: 'live:connect_me:${request.requestId}',
+                category: 'connect_me',
+                summary: 'You have a new connection request.',
+                createdAt: request.createdAt,
+              ),
+          ];
+        }, prefs),
+        _pollLive('chat', () async {
+          final chats = await _connect.inbox();
+          return [for (final chat in chats)
+            if (chat.unreadCount > 0 && !chat.isMuted && !chat.isBlocked &&
+                !chat.isArchived && chat.lastMessageAt != null)
+              NotificationItem(
+                id: 'live:chat:${chat.connectionId}:${chat.lastMessageAt!.millisecondsSinceEpoch}',
+                category: 'chat',
+                summary: 'You have a new message.',
+                createdAt: chat.lastMessageAt!,
+              ),
+          ];
+        }, prefs),
+      ]);
+      if (!_canNotify) return;
+      await _refreshNotificationInbox(prefs, healthy.whereType<String>().toSet());
+    } on Object catch (error) {
+      debugPrint('[SoloNotifications] Refresh failed: ${error.runtimeType}');
     } finally {
       _pollingNotifications = false;
     }
+  }
+
+  Future<String?> _pollLive(
+    String category,
+    Future<List<NotificationItem>> Function() fetch,
+    NotificationPreferences prefs, {
+    bool showInitial = false,
+  }) async {
+    try {
+      final items = await fetch();
+      if (!_canNotify) return null;
+      final ids = items.map((item) => item.id).toSet();
+      bool stale(NotificationItem item) =>
+          LiveAlertTracker.isLive(item) && item.category == category && !ids.contains(item.id);
+      _pendingPopups.removeWhere(stale);
+      final active = _activePopup;
+      if (active != null && stale(active)) _removePopup();
+      final fresh = _liveAlerts.observe(category, items,
+        showInitial: showInitial,
+        allowed: NotificationPopupPolicy.allows(category, prefs),
+        suppress: _inboxOpen,
+      );
+      debugPrint('[SoloNotifications] live $category pending=${items.length} fresh=${fresh.length} enabled=${NotificationPopupPolicy.allows(category, prefs)}');
+      _queuePopups(fresh);
+      return category;
+    } on Object catch (error) {
+      debugPrint('[SoloNotifications] live $category failed: ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  Future<void> _refreshNotificationInbox(
+    NotificationPreferences? prefs, Set<String> healthy,
+  ) async {
+    try {
+      final page = await _notifications.inbox(unreadOnly: true);
+      if (!_canNotify) return;
+      if (page.unreadCount != _unread) setState(() => _unread = page.unreadCount);
+      if (prefs == null) return;
+      final unreadIds = page.items.where((item) => item.isUnread).map((item) => item.id).toSet();
+      bool stale(NotificationItem item) => !LiveAlertTracker.isLive(item) &&
+          (!unreadIds.contains(item.id) ||
+           LiveAlertTracker.coveredByLiveFeed(item, healthy));
+      _pendingPopups.removeWhere(stale);
+      final active = _activePopup;
+      if (active != null && stale(active)) _removePopup();
+      final fresh = _popupPolicy.observe(page, prefs, suppress: _inboxOpen)
+          .where((item) => !LiveAlertTracker.coveredByLiveFeed(item, healthy));
+      debugPrint('[SoloNotifications] inbox unread=${page.unreadCount} fresh=${fresh.length} push=${prefs.pushEnabled} help=${prefs.helpMePush} connect=${prefs.connectMePush} chat=${prefs.chatPush}');
+      _queuePopups(fresh);
+    } on Object catch (error) {
+      debugPrint('[SoloNotifications] Inbox failed: ${error.runtimeType}');
+    }
+  }
+
+  void _queuePopups(Iterable<NotificationItem> items) {
+    if (!_canNotify || _inboxOpen) return;
+    _pendingPopups.addAll(items);
+    // Help offers expire, so show them before less time-sensitive events.
+    _pendingPopups.sort((a, b) {
+      final priority = (b.category == 'help_me' ? 1 : 0).compareTo(a.category == 'help_me' ? 1 : 0);
+      return priority != 0 ? priority : b.createdAt.compareTo(a.createdAt);
+    });
+    if (_pendingPopups.length > 6) _pendingPopups.removeRange(6, _pendingPopups.length);
+    _showNextPopup();
   }
 
   void _removePopup() {
@@ -255,7 +379,7 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     final entry = _popup;
     _popup = null;
     _activePopup = null;
-    if (entry != null) { entry.remove(); entry.dispose(); }
+    if (entry != null) _noticeHost?.clearIncoming(entry);
   }
 
   void _clearPopups() {
@@ -263,30 +387,89 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     _removePopup();
   }
 
+  Future<ChatAlertPreview?> _loadChatPreview(NotificationItem item, Object token) async {
+    final id = ChatAlertPreview.connectionId(item);
+    if (id == null) return null;
+    bool stillVisible() => _canNotify && identical(_popup, token) &&
+        NotificationPopupPolicy.allows('chat', _popupPreferences);
+    try {
+      if (!stillVisible()) return null;
+      final chats = await _connect.inbox().timeout(const Duration(seconds: 2));
+      if (!stillVisible()) return null;
+      for (final chat in chats) {
+        if (chat.connectionId != id || !ChatAlertPreview.eligible(chat)) continue;
+        if (chat.lastMessageAt?.millisecondsSinceEpoch !=
+            item.createdAt.millisecondsSinceEpoch) return null;
+        final messages = await _connect.messages(id).timeout(const Duration(seconds: 2));
+        if (!stillVisible()) return null;
+        return ChatAlertPreview.resolve(item: item, chat: chat,
+          myUserId: _notificationSession.identity?.userId ?? '', messages: messages);
+      }
+    } on Object {
+      // Generic alert remains usable when message details cannot be verified.
+    }
+    return null;
+  }
+
   void _showNextPopup() {
-    if (!_canNotify || _inboxOpen || _popup != null || _pendingPopups.isEmpty) return;
+    if (!_canNotify || _inboxOpen || _popup != null || _pendingPopups.isEmpty)
+      return;
+    final host = _noticeHost;
+    if (host == null) return;
     final item = _pendingPopups.removeAt(0);
     if (!NotificationPopupPolicy.allows(item.category, _popupPreferences)) {
       _showNextPopup();
       return;
     }
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) return;
+    final token = Object();
     _activePopup = item;
-    final entry = OverlayEntry(builder: (_) => Positioned(
-      left: 0, right: 0, top: 0,
-      child: NotificationPopup(
-        item: item,
-        onDismiss: () { _removePopup(); _showNextPopup(); },
-        onOpen: () { _clearPopups(); if (_canNotify) _openNotifications(); },
-      ),
+    _popup = token;
+    debugPrint('[SoloNotifications] Displaying ${item.category} popup');
+    host.showIncoming(token, NotificationPopup(
+      key: ObjectKey(token),
+      item: item,
+      chatPreview: ChatAlertPreview.connectionId(item) == null
+          ? null : _loadChatPreview(item, token),
+      onDismiss: () { _removePopup(); _showNextPopup(); },
+      actionLabel: LiveAlertTracker.isLive(item) ? switch (item.category) {
+        'help_me' => 'Help Me',
+        'connect_me' => 'Connect Me',
+        _ => 'Messages',
+      } : 'Open notifications',
+      onOpen: () {
+        _clearPopups();
+        if (!_canNotify) return;
+        if (LiveAlertTracker.isLive(item)) {
+          _openLiveTarget(item);
+        } else {
+          _openNotifications();
+        }
+      },
     ));
-    _popup = entry;
-    overlay.insert(entry);
     _popupTimer = Timer(const Duration(seconds: 8), () {
       _removePopup();
       _showNextPopup();
     });
+  }
+
+  void _openLiveTarget(NotificationItem item) {
+    final shellRoute = ModalRoute.of(context);
+    if (shellRoute != null) {
+      Navigator.of(context).popUntil((route) => route == shellRoute || route.isFirst);
+    }
+    if (!_canNotify) return;
+    switch (item.category) {
+      case 'help_me':
+        _helperTabRequest.value++;
+        _go(SoloRoutes.helpMe);
+        break;
+      case 'connect_me':
+        _go(SoloRoutes.connectMe);
+        break;
+      case 'chat':
+        unawaited(_openNotificationConversation(ChatAlertPreview.connectionId(item)));
+        break;
+    }
   }
 
   void _go(String route) {
@@ -315,11 +498,17 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
               } else if (lower.contains('help')) {
                 _go(SoloRoutes.helpMe);
                 final shellRoute = ModalRoute.of(context);
-                if (shellRoute != null) Navigator.of(context).popUntil((route) => route == shellRoute || route.isFirst);
+                if (shellRoute != null)
+                  Navigator.of(
+                    context,
+                  ).popUntil((route) => route == shellRoute || route.isFirst);
               } else if (lower.contains('connection')) {
                 _go(SoloRoutes.connectMe);
                 final shellRoute = ModalRoute.of(context);
-                if (shellRoute != null) Navigator.of(context).popUntil((route) => route == shellRoute || route.isFirst);
+                if (shellRoute != null)
+                  Navigator.of(
+                    context,
+                  ).popUntil((route) => route == shellRoute || route.isFirst);
               }
             },
           ),
@@ -332,37 +521,28 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
   }
 
   Future<void> _openNotificationConversation(String? id) async {
-    if (id != null) {
-      // Use the authorized conversation list; never fabricate a traveler ID.
-      try {
-        final active = await _connect.inbox();
-        if (!_canNotify) return;
-        final conversations = active.any((chat) => chat.connectionId == id)
-            ? active : await _connect.inbox(archived: true);
-        if (!_canNotify) return;
-        for (final chat in conversations) {
-          if (chat.connectionId != id) continue;
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(
-            connectionId: chat.connectionId, travelerId: chat.travelerId,
-            title: chat.fullName, repository: _connect, myUserId: _myUserId,
-          )));
-          return;
-        }
-      } on Object { /* open the authorized inbox instead */ }
-    }
-    if (_canNotify) await _openMessages();
+    if (!_canNotify) return;
+    final userId = _myUserId;
+    if (userId.isEmpty) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ConnectMeEntryScreen(
+          repository: _connect,
+          session: _notificationSession,
+          myUserId: userId,
+          connectionId: id,
+          loadTrips: _trips.trips,
+        ),
+      ),
+    );
   }
 
-  Future<void> _openMessages() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          ChatInboxScreen(repository: _connect, myUserId: _myUserId),
-    ),
-  );
+  Future<void> _openMessages() => _openNotificationConversation(null);
 
-  Future<void> _openProfile() => Navigator.of(context).push(
+  Future<void> _openProfile({ProfileScreenSection section = ProfileScreenSection.profile}) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (profileContext) => ProfileScreen(
+          section: section,
         viewModel: _profile,
         collections: _profileCollections,
         saved: _saved,
@@ -422,6 +602,7 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
           catalog: _catalog,
           saved: _saved,
           unreadNotifications: _unread,
+          onOpenMenu: () => _shellScaffoldKey.currentState?.openDrawer(),
           onOpenProfile: _openProfile,
           onOpenNotifications: _openNotifications,
           onOpenExplore: () => _go(SoloRoutes.explore),
@@ -453,7 +634,11 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
           loadTrips: _trips.trips,
         );
       default:
-        return HelpMeTab(repository: _help, active: _route == SoloRoutes.helpMe);
+        return HelpMeTab(
+          repository: _help,
+          active: _route == SoloRoutes.helpMe,
+          helperTabRequest: _helperTabRequest,
+        );
     }
   }
 
@@ -462,6 +647,28 @@ final class _SoloShellState extends State<SoloShell> with WidgetsBindingObserver
     final index = _routes.indexOf(_route);
 
     return Scaffold(
+      key: _shellScaffoldKey,
+      drawerEnableOpenDragGesture: false,
+      drawer: _route == SoloRoutes.home ? ListenableBuilder(
+        listenable: _home,
+        builder: (_, _) {
+          final traveler = _home.dashboard?.traveler;
+          return SoloHomeDrawer(
+            name: traveler?.fullName ?? '', photoUrl: traveler?.photoUrl,
+            unread: _unread,
+            onProfile: _openProfile,
+            onSaved: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SavedPlacesView(viewModel: _profileCollections),
+            )),
+            onPack: () => openPackChecker(context),
+            onMessages: _openMessages,
+            onNotifications: _openNotifications,
+            onSettings: () => _openProfile(section: ProfileScreenSection.settings),
+            onSafety: () => _openProfile(section: ProfileScreenSection.safety),
+            onSupport: () => _openProfile(section: ProfileScreenSection.support),
+          );
+        },
+      ) : null,
       body: IndexedStack(
         index: index,
         children: [for (final route in _routes) _tab(route)],

@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/foundation.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
@@ -59,7 +60,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       // Refresh the row version before any later profile details update.
       if (!mounted || !sameSession()) return;
       await widget.viewModel.load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: AppText('Profile photo updated.')));
+      if (mounted) SoloNotice.of(context).show(const NoticeMessage(kind: NoticeKind.success, content: AppText('Profile photo updated.')));
     } on FormatException {
       if (mounted) setState(() => _error = 'Choose a smaller JPEG, PNG or WebP photo (up to 512 KB).');
     } on Object {

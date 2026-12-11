@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -50,16 +51,16 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
     super.dispose();
   }
 
-  void _notice(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  void _notice(String message, {NoticeKind kind = NoticeKind.info}) {
+    SoloNotice.of(context)
+        .show(NoticeMessage(kind: kind, content: Text(message)));
   }
 
   Future<void> _submit() async {
     if (_submitting || _submitted) return;
 
     if (_rating == 0) {
-      _notice('Please select a star rating.');
+      _notice('Please select a star rating.', kind: NoticeKind.warning);
       return;
     }
 
@@ -76,10 +77,10 @@ class _HelpMeCompletedScreenState extends State<HelpMeCompletedScreen> {
       if (!mounted) return;
 
       setState(() => _submitted = true);
-      _notice('Thank you for your feedback.');
+      _notice('Thank you for your feedback.', kind: NoticeKind.success);
     } catch (_) {
       if (!mounted) return;
-      _notice('Unable to submit feedback. Please try again.');
+      _notice('Unable to submit feedback. Please try again.', kind: NoticeKind.error);
     } finally {
       if (mounted) {
         setState(() => _submitting = false);

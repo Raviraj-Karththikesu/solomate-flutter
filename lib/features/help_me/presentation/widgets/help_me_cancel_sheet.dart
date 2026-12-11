@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -65,8 +66,8 @@ class _HelpMeCancelSheetState extends State<HelpMeCancelSheet> {
 
     final selected = _selected;
     if (selected == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a reason for cancelling.')),
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.warning, content: Text('Choose a reason for cancelling.')),
       );
       return;
     }

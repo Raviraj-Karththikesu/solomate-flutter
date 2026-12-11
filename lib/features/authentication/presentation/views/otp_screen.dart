@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -113,9 +114,9 @@ class _OtpScreenState extends State<OtpScreen> {
   bool _busy = false;
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    SoloNotice.of(context)
+      ..hide()
+      ..show(NoticeMessage(content: Text(message)));
   }
 
   Future<void> _resend() async {
@@ -158,8 +159,8 @@ class _OtpScreenState extends State<OtpScreen> {
     }
 
     if (widget.onPreviewContinue == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('OTP verification is not connected yet.')),
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.error, content: Text('OTP verification is not connected yet.')),
       );
       return;
     }

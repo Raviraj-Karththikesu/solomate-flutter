@@ -1,4 +1,6 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../shared/widgets/profile_photo_avatar.dart';
 
 import '../../../../shared/widgets/api_image.dart';
@@ -23,6 +25,8 @@ import '../../../../core/theme/solo_colors.dart';
 
 /// The Profile screen from the approved design. Every row is wired to a real
 /// feature or says plainly that it is not available yet; nothing is faked.
+enum ProfileScreenSection { profile, settings, safety, support }
+
 final class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
@@ -38,6 +42,7 @@ final class ProfileScreen extends StatefulWidget {
     required this.onSignOut,
     required this.onOpenInterests,
     this.myUserId = '',
+    this.section = ProfileScreenSection.profile,
   });
 
   final ProfileSettingsViewModel viewModel;
@@ -54,6 +59,7 @@ final class ProfileScreen extends StatefulWidget {
 
   /// The signed-in traveler, used by the support chat to tell own messages apart.
   final String myUserId;
+  final ProfileScreenSection section;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -100,9 +106,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
 
   String _tr(String text) => appText(context, text);
 
-  void _say(String text) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(_tr(text))));
+  void _say(String text) => SoloNotice.of(context)
+    ..hide()
+    ..show(NoticeMessage(kind: NoticeKind.error, content: Text(_tr(text))));
 
   Future<void> _info(String title, String body) => showDialog<void>(
     context: context,
@@ -122,7 +128,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     if (widget.viewModel.saving) return;
     final controller = AppLanguageScope.maybeOf(context);
     final selected = AppLanguageController.normalize(
-      controller?.value.languageCode ?? widget.viewModel.preferences?.preferredLanguageCode,
+      controller?.value.languageCode ??
+          widget.viewModel.preferences?.preferredLanguageCode,
     );
     final choice = await showDialog<String>(
       context: context,
@@ -132,19 +139,32 @@ final class _ProfileScreenState extends State<ProfileScreen> {
           for (final entry in AppLanguageController.names.entries)
             ListTile(
               key: Key('language_${entry.key}'),
-              leading: Icon(entry.key == selected ? Icons.radio_button_checked : Icons.radio_button_off),
+              leading: Icon(
+                entry.key == selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_off,
+              ),
               title: Text(entry.value),
               onTap: () => Navigator.of(dialogContext).pop(entry.key),
             ),
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(_tr('Cancel'))),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(_tr('Cancel')),
+          ),
         ],
       ),
     );
-    if (!mounted || choice == null || choice == selected || widget.viewModel.saving) return;
-    if (widget.viewModel.preferences == null) await widget.viewModel.loadPreferences();
+    if (!mounted ||
+        choice == null ||
+        choice == selected ||
+        widget.viewModel.saving)
+      return;
+    if (widget.viewModel.preferences == null)
+      await widget.viewModel.loadPreferences();
     if (!mounted) return;
     final preferences = widget.viewModel.preferences;
-    if (preferences == null || !await widget.viewModel.savePreferences(choice, preferences.theme)) {
+    if (preferences == null ||
+        !await widget.viewModel.savePreferences(choice, preferences.theme)) {
       if (mounted) _say('Could not save your language. Try again.');
       return;
     }
@@ -159,8 +179,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     if (mode == previous) return;
 
     widget.theme.setMode(mode);
-    final language = AppLanguageScope.maybeOf(context)?.value.languageCode ??
-        AppLanguageController.normalize(widget.viewModel.preferences?.preferredLanguageCode);
+    final language =
+        AppLanguageScope.maybeOf(context)?.value.languageCode ??
+        AppLanguageController.normalize(
+          widget.viewModel.preferences?.preferredLanguageCode,
+        );
     final saved = await widget.viewModel.savePreferences(
       language,
       widget.theme.preferenceValue,
@@ -192,16 +215,22 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     if (mounted) setState(() => _helpingBusy = false);
   }
 
-  Future<void> _toggleNotifications(bool enabled) async {
+  Future<void> _toggleNotifications(
+    bool enabled, {
+    String category = 'master',
+  }) async {
     final current = _notify.data;
     if (current == null || _notifyBusy) return;
 
     setState(() => _notifyBusy = true);
     try {
       _notify.replace(
-        await widget.notifications.savePreferences(
-          current.copyWith(pushEnabled: enabled),
-        ),
+        await widget.notifications.savePreferences(switch (category) {
+          'help' => current.copyWith(helpMePush: enabled),
+          'connect' => current.copyWith(connectMePush: enabled),
+          'chat' => current.copyWith(chatPush: enabled),
+          _ => current.copyWith(pushEnabled: enabled),
+        }),
       );
     } on Object {
       if (mounted) {
@@ -284,7 +313,12 @@ final class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_tr("Profile")),
+        title: Text(_tr(switch (widget.section) {
+          ProfileScreenSection.profile => 'Profile',
+          ProfileScreenSection.settings => 'Settings',
+          ProfileScreenSection.safety => 'Safety',
+          ProfileScreenSection.support => 'Help & support',
+        })),
         leading: const BackButton(key: Key('profile_back')),
       ),
       body: SafeArea(
@@ -292,6 +326,18 @@ final class _ProfileScreenState extends State<ProfileScreen> {
           listenable: widget.viewModel,
           builder: (context, _) {
             final profile = widget.viewModel.profile;
+            if (widget.section != ProfileScreenSection.profile) {
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  if (widget.section == ProfileScreenSection.settings) ...[
+                    _settings(context),
+                    const SizedBox(height: 12),
+                  ],
+                  _more(context, profile),
+                ],
+              );
+            }
 
             if (widget.viewModel.status == ProfileScreenStatus.failed) {
               return Center(
@@ -337,7 +383,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                       backgroundColor: Color(0xFFC9EC74),
                       child: Icon(Icons.edit, color: SoloColors.brand),
                     ),
-                    title: Text(_tr("Profile Editing Options"),
+                    title: Text(
+                      _tr("Profile Editing Options"),
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(_tr("Update your name, bio and details")),
@@ -345,8 +392,6 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: _edit,
                   ),
                 ]),
-                const SizedBox(height: 12),
-                _settings(context),
                 const SizedBox(height: 12),
                 _more(context, profile),
               ],
@@ -409,7 +454,13 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   const Icon(Icons.person_outline, size: 16),
                   SizedBox(width: 4),
-                  Flexible(child: Text(_tr("Solo Traveler"), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                  Flexible(
+                    child: Text(
+                      _tr("Solo Traveler"),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 2),
@@ -470,7 +521,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(_tr(label), style: const TextStyle(fontSize: 12), textAlign: TextAlign.center),
+              Text(
+                _tr(label),
+                style: const TextStyle(fontSize: 12),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
@@ -542,18 +597,32 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               },
             ),
           ];
-          return LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < 460 &&
-                Localizations.localeOf(context).languageCode != 'en';
-            if (!compact && constraints.maxWidth >= 280) {
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats);
-            }
-            return Column(children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats.take(2).toList()),
-              const Divider(height: 1),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: stats.skip(2).toList()),
-            ]);
-          });
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  constraints.maxWidth < 460 &&
+                  Localizations.localeOf(context).languageCode != 'en';
+              if (!compact && constraints.maxWidth >= 280) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: stats,
+                );
+              }
+              return Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: stats.take(2).toList(),
+                  ),
+                  const Divider(height: 1),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: stats.skip(2).toList(),
+                  ),
+                ],
+              );
+            },
+          );
         },
       ),
     );
@@ -571,7 +640,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 const Icon(Icons.settings_outlined),
                 SizedBox(width: 12),
-                Text(_tr("Settings"),
+                Text(
+                  _tr("Settings"),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ],
@@ -601,7 +671,9 @@ final class _ProfileScreenState extends State<ProfileScreen> {
                       avatar: Icon(option.$2, size: 16),
                       label: Text(_tr(option.$3)),
                       selected: widget.theme.mode == option.$1,
-                      onSelected: (selected) { if (selected) _setTheme(option.$1); },
+                      onSelected: (selected) {
+                        if (selected) _setTheme(option.$1);
+                      },
                     ),
                 ],
               ),
@@ -645,12 +717,10 @@ final class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _more(BuildContext context, ProfileDetails profile) {
-    final flag = _flag(profile.countryCode);
-
-    return Column(
-      children: [
-        _card([
+  Widget _more(BuildContext context, ProfileDetails? profile) {
+    final countryCode = profile?.countryCode ?? '';
+    final flag = _flag(countryCode);
+    return _sectionCard([
           _row(
             key: const Key('row_terms'),
             icon: Icons.description_outlined,
@@ -665,9 +735,11 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             key: const Key('row_language'),
             icon: Icons.language,
             title: 'App Language',
-            value: AppLanguageController.names[AppLanguageController.normalize(
-              AppLanguageScope.maybeOf(context)?.value.languageCode ??
-                  widget.viewModel.preferences?.preferredLanguageCode)]!,
+            value:
+                AppLanguageController.names[AppLanguageController.normalize(
+                  AppLanguageScope.maybeOf(context)?.value.languageCode ??
+                      widget.viewModel.preferences?.preferredLanguageCode,
+                )]!,
             onTap: widget.viewModel.saving ? null : _chooseLanguage,
           ),
           _row(
@@ -677,6 +749,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             onTap: _confirmLogout,
           ),
           ListenableBuilder(
+            key: const Key('row_helping_group'),
             listenable: _helping,
             builder: (context, _) {
               final mode = _helping.data;
@@ -698,9 +771,7 @@ final class _ProfileScreenState extends State<ProfileScreen> {
               );
             },
           ),
-        ]),
-        const SizedBox(height: 12),
-        _card([
+        
           _row(
             key: const Key('row_location'),
             icon: Icons.location_on_outlined,
@@ -718,11 +789,12 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             icon: Icons.flag_outlined,
             title: 'Country',
             value:
-                '$flag ${_countries[profile.countryCode] ?? profile.countryCode}'
+                '$flag ${_countries[countryCode] ?? countryCode}'
                     .trim(),
             onTap: _edit,
           ),
           ListenableBuilder(
+            key: const Key('row_emergency_group'),
             listenable: widget.collections,
             builder: (context, _) {
               final contacts = widget.collections.contacts;
@@ -770,29 +842,82 @@ final class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           ListenableBuilder(
+            key: const Key('row_notification_group'),
             listenable: _notify,
             builder: (context, _) {
               final prefs = _notify.data;
-
-              return ListTile(
-                key: const Key('row_notifications'),
-                leading: const Icon(Icons.notifications_none),
-                title: Text(_tr("Notifications")),
-                subtitle: _notify.failure != null && prefs == null
-                    ? Text(_tr("Could not load"))
-                    : null,
-                trailing: Switch(
-                  key: const Key('switch_notifications'),
-                  value: prefs?.pushEnabled ?? false,
-                  onChanged: prefs == null || _notifyBusy
-                      ? null
-                      : _toggleNotifications,
-                ),
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    key: const Key('row_notifications'),
+                    leading: const Icon(Icons.notifications_none),
+                    title: Text(_tr("Notifications")),
+                    subtitle: _notify.failure != null && prefs == null
+                        ? Text(_tr("Could not load"))
+                        : null,
+                    trailing: Switch(
+                      key: const Key('switch_notifications'),
+                      value: prefs?.pushEnabled ?? false,
+                      onChanged: prefs == null || _notifyBusy
+                          ? null
+                          : _toggleNotifications,
+                    ),
+                  ),
+                  SwitchListTile(
+                    key: const Key('switch_help_me_notifications'),
+                    secondary: const Icon(Icons.volunteer_activism_outlined),
+                    title: Text(_tr('HelpMe notifications')),
+                    value: prefs?.helpMePush ?? false,
+                    onChanged:
+                        prefs == null || !prefs.pushEnabled || _notifyBusy
+                        ? null
+                        : (enabled) =>
+                              _toggleNotifications(enabled, category: 'help'),
+                  ),
+                  SwitchListTile(
+                    key: const Key('switch_connect_me_notifications'),
+                    secondary: const Icon(Icons.people_outline),
+                    title: Text(_tr('ConnectMe notifications')),
+                    value: prefs?.connectMePush ?? false,
+                    onChanged:
+                        prefs == null || !prefs.pushEnabled || _notifyBusy
+                        ? null
+                        : (enabled) => _toggleNotifications(
+                            enabled,
+                            category: 'connect',
+                          ),
+                  ),
+                  SwitchListTile(
+                    key: const Key('switch_chat_notifications'),
+                    secondary: const Icon(Icons.chat_bubble_outline),
+                    title: Text(_tr('Chat notifications')),
+                    value: prefs?.chatPush ?? false,
+                    onChanged:
+                        prefs == null || !prefs.pushEnabled || _notifyBusy
+                        ? null
+                        : (enabled) =>
+                              _toggleNotifications(enabled, category: 'chat'),
+                  ),
+                ],
               );
             },
           ),
-        ]),
-      ],
-    );
+            ]);
+  }
+
+  // Keep a single owner for each preference and preserve its existing API action.
+  Widget _sectionCard(List<Widget> rows) {
+    final keys = switch (widget.section) {
+      ProfileScreenSection.profile => const {'row_country', 'row_interests'},
+      ProfileScreenSection.settings => const {'row_language', 'row_password', 'row_notification_group', 'row_logout'},
+      ProfileScreenSection.safety => const {'row_helping_group', 'row_location', 'row_emergency_group'},
+      ProfileScreenSection.support => const {'row_support', 'row_terms'},
+    };
+    final byKey = <String, Widget>{
+      for (final row in rows)
+        if (row.key is ValueKey<String>) (row.key as ValueKey<String>).value: row,
+    };
+    return _card([for (final key in keys) if (byKey.containsKey(key)) byKey[key]!]);
   }
 }

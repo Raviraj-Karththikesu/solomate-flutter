@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -64,8 +65,8 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
             .map((interest) => interest.interestId)
             .toSet());
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reloaded interests if available. Please check your selection and try again.')),
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.warning, content: Text('Reloaded interests if available. Please check your selection and try again.')),
       );
       return;
     }
@@ -80,8 +81,8 @@ final class _InterestPickerScreenState extends State<InterestPickerScreen> {
     if (saved) {
       Navigator.of(context).pop();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+      SoloNotice.of(context).show(
+        NoticeMessage(kind: NoticeKind.error, 
           content: Text(
             widget.viewModel.mutationError?.userMessage ??
                 'Unable to save interests.',

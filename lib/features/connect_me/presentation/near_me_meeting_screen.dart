@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +20,8 @@ Future<Position> _currentFix() async {
       interactive: true,
     );
     if (!await Geolocator.isLocationServiceEnabled()) throw StateError('Location disabled');
-    var permission = await Geolocator.checkPermission();
+    var permission = await Geolocator.checkPermission();
+
     if (permission != LocationPermission.always && permission != LocationPermission.whileInUse) {
       throw StateError('Location permission denied');
     }
@@ -112,7 +114,7 @@ class _NearMeMeetingsScreenState extends State<NearMeMeetingsScreen> {
     finally { refreshing=false; }
     _maybeOpenRoute();
   }
-  void _notice(String text) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text))); }
+  void _notice(String text) { if(mounted) SoloNotice.of(context).show(NoticeMessage(content: Text(text))); }
   Future<void> change(String id,String action) async {
     if(busy || refreshing) return;
     setState(()=>busy=true);

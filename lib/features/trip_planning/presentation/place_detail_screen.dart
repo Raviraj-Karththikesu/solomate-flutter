@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:math' as math;
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -24,9 +25,9 @@ Future<void> openTripLink(BuildContext context, Uri uri) async {
     /* Display a friendly failure below. */
   }
   if (context.mounted) {
-    ScaffoldMessenger.of(
+    SoloNotice.of(
       context,
-    ).showSnackBar(const SnackBar(content: AppText('Unable to open this link.')));
+    ).show(const NoticeMessage(kind: NoticeKind.error, content: AppText('Unable to open this link.')));
   }
 }
 

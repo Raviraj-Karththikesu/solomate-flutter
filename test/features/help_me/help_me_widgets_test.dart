@@ -74,7 +74,7 @@ void main() {
       host(const SearchingPanel(status: HelpStatus.searching)),
     );
 
-    expect(find.text('Searching for a Nearby Helper'), findsOneWidget);
+    expect(find.text('Searching for a nearby helper'), findsOneWidget);
     expect(find.text('Help Request Created'), findsOneWidget);
     expect(find.text('Waiting for Acceptance'), findsOneWidget);
   });

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ final class HomeScreen extends StatefulWidget {
     required this.catalog,
     required this.saved,
     required this.unreadNotifications,
+    this.onOpenMenu,
     required this.onOpenProfile,
     required this.onOpenNotifications,
     required this.onOpenExplore,
@@ -47,6 +49,7 @@ final class HomeScreen extends StatefulWidget {
   final DestinationCatalog catalog;
   final SavedPlacesStore saved;
   final int unreadNotifications;
+  final VoidCallback? onOpenMenu;
   final VoidCallback onOpenProfile;
   final VoidCallback onOpenNotifications;
   final VoidCallback onOpenExplore;
@@ -146,92 +149,100 @@ final class _HomeScreenState extends State<HomeScreen>
     final scheme = Theme.of(context).colorScheme;
     final searching = _query.text.trim().isNotEmpty;
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: [
-          _Hero(
-            viewModel: widget.viewModel,
-            unread: widget.unreadNotifications,
-            onProfile: widget.onOpenProfile,
-            onBell: widget.onOpenNotifications,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Transform.translate(
-                  offset: const Offset(0, -26),
-                  child: _ShortcutRow(
-                    onTrips: widget.onOpenTripPlanning,
-                    onConnect: widget.onOpenConnectMe,
-                    onHelp: widget.onOpenHelpMe,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1080),
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: _Hero(
+                    viewModel: widget.viewModel,
+                    unread: widget.unreadNotifications,
+                    onMenu: widget.onOpenMenu,
+                    onProfile: widget.onOpenProfile,
+                    onBell: widget.onOpenNotifications,
                   ),
                 ),
-                _SearchBar(
-                  controller: _query,
-                  scope: _scope,
-                  onChanged: _onQuery,
-                  onScope: (scope) {
-                    setState(() => _scope = scope);
-                    _runSearch();
-                  },
-                  onClear: () {
-                    _query.clear();
-                    _runSearch();
-                  },
-                ),
-                const SizedBox(height: 16),
-                if (searching)
-                  _SearchResults(
-                    places: _results,
-                    districts: _districtResults,
-                    saved: widget.saved,
-                    onDestination: widget.onOpenDestination,
-                    onDistrict: widget.onOpenDistrict,
-                  )
-                else ...[
-                  _ExploreBanner(onTap: widget.onOpenExplore),
-                  const SizedBox(height: 20),
-                  _SectionHeader(
-                    title: 'Popular Destinations',
-                    action: 'Explore',
-                    onAction: widget.onOpenExplore,
-                  ),
-                  const SizedBox(height: 10),
-                  _PopularRow(
-                    popular: _popular,
-                    catalog: widget.catalog,
-                    saved: widget.saved,
-                    onOpen: widget.onOpenDestination,
-                  ),
-                  const SizedBox(height: 20),
-                  AppText(
-                    'Upcoming Trip',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: _UpcomingTrip(
-                      viewModel: widget.viewModel,
-                      onOpenTrip: widget.onOpenTrip,
-                      onPlanTrip: widget.onPlanTrip,
-                      onRefresh: _refresh,
-                      color: scheme.primary,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SearchBar(
+                      controller: _query,
+                      scope: _scope,
+                      onChanged: _onQuery,
+                      onScope: (scope) {
+                        setState(() => _scope = scope);
+                        _runSearch();
+                      },
+                      onClear: () {
+                        _query.clear();
+                        _runSearch();
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  PackFeatureCard(onOpen: () => openPackChecker(context)),
-                ],
-              ],
-            ),
+                    const SizedBox(height: 16),
+                    if (searching)
+                      _SearchResults(
+                        places: _results,
+                        districts: _districtResults,
+                        saved: widget.saved,
+                        onDestination: widget.onOpenDestination,
+                        onDistrict: widget.onOpenDistrict,
+                      )
+                    else ...[
+                      _ShortcutRow(
+                        onTrips: widget.onOpenTripPlanning,
+                        onConnect: widget.onOpenConnectMe,
+                        onHelp: widget.onOpenHelpMe,
+                      ),
+                      const SizedBox(height: 24),
+                      _SectionHeader(
+                        title: 'Upcoming Trip',
+                        action: 'Trip Planning',
+                        actionKey: const Key('home_all_trips'),
+                        onAction: widget.onOpenTripPlanning,
+                      ),
+                      const SizedBox(height: 8),
+                      _UpcomingTrip(
+                        viewModel: widget.viewModel,
+                        onOpenTrip: widget.onOpenTrip,
+                        onPlanTrip: widget.onPlanTrip,
+                        onRefresh: _refresh,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(height: 24),
+                      _ExploreBanner(onTap: widget.onOpenExplore),
+                      const SizedBox(height: 24),
+                      _SectionHeader(
+                        title: 'Popular Destinations',
+                        action: 'Explore',
+                        onAction: widget.onOpenExplore,
+                      ),
+                      const SizedBox(height: 8),
+                      _PopularRow(
+                        popular: _popular,
+                        catalog: widget.catalog,
+                        saved: widget.saved,
+                        onOpen: widget.onOpenDestination,
+                      ),
+                      const SizedBox(height: 24),
+                      PackFeatureCard(onOpen: () => openPackChecker(context)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -241,147 +252,181 @@ final class _Hero extends StatelessWidget {
   const _Hero({
     required this.viewModel,
     required this.unread,
+    required this.onMenu,
     required this.onProfile,
     required this.onBell,
   });
 
   final HomeDashboardViewModel viewModel;
   final int unread;
+  final VoidCallback? onMenu;
   final VoidCallback onProfile;
   final VoidCallback onBell;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 270,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/images/home/home_hero.jpg',
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            excludeFromSemantics: true,
-            errorBuilder: (context, error, stack) =>
-                ColoredBox(color: SoloColors.brand),
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x99000000),
-                  Color(0x22000000),
-                  Color(0xAA073F2C),
-                ],
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Row(
+            children: [
+              if (onMenu != null) ...[
+                _CircleButton(
+                  buttonKey: const Key('home_menu'),
+                  label: appText(context, 'Menu'),
+                  icon: Icons.menu_rounded,
+                  onTap: onMenu!,
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  'SoloMate',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                  ),
+                ),
               ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Text(
-                        'SoloMate',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
+              _CircleButton(
+                buttonKey: const Key('home_bell'),
+                label: unread > 0
+                    ? 'Notifications, $unread unread'
+                    : 'Notifications',
+                icon: Icons.notifications_none,
+                showDot: unread > 0,
+                onTap: onBell,
+              ),
+              const SizedBox(width: 8),
+              ListenableBuilder(
+                listenable: viewModel,
+                builder: (context, _) {
+                  final traveler = viewModel.dashboard?.traveler;
+                  final photo = traveler?.photoUrl;
+                  if (traveler == null || photo == null) {
+                    return _CircleButton(
+                      buttonKey: const Key('home_profile_button'),
+                      label: 'My profile',
+                      icon: Icons.person_outline,
+                      onTap: onProfile,
+                    );
+                  }
+                  return Semantics(
+                    button: true,
+                    label: 'My profile',
+                    child: InkWell(
+                      key: const Key('home_profile_button'),
+                      customBorder: const CircleBorder(),
+                      onTap: onProfile,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          shape: BoxShape.circle,
+                        ),
+                        child: SoloAvatar(
+                          name: traveler.fullName,
+                          photoUrl: photo,
+                          radius: 20,
                         ),
                       ),
-                      const Spacer(),
-                      _CircleButton(
-                        buttonKey: const Key('home_bell'),
-                        label: unread > 0
-                            ? 'Notifications, $unread unread'
-                            : 'Notifications',
-                        icon: Icons.notifications_none,
-                        showDot: unread > 0,
-                        onTap: onBell,
-                      ),
-                      const SizedBox(width: 8),
-                      ListenableBuilder(
-                        listenable: viewModel,
-                        builder: (context, _) {
-                          final traveler = viewModel.dashboard?.traveler;
-                          final photo = traveler?.photoUrl;
-                          if (traveler == null || photo == null) {
-                            return _CircleButton(
-                              buttonKey: const Key('home_profile_button'),
-                              label: 'My profile',
-                              icon: Icons.person_outline,
-                              onTap: onProfile,
-                            );
-                          }
-                          return Semantics(
-                            button: true,
-                            label: 'My profile',
-                            child: InkWell(
-                              key: const Key('home_profile_button'),
-                              customBorder: const CircleBorder(),
-                              onTap: onProfile,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: SoloAvatar(
-                                  name: traveler.fullName,
-                                  photoUrl: photo,
-                                  radius: 20,
-                                ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        ClipRRect(
+          key: const Key('home_hero_card'),
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/home/home_hero.jpg',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  excludeFromSemantics: true,
+                  errorBuilder: (context, error, stack) =>
+                      ColoredBox(color: SoloColors.brand),
+                ),
+              ),
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xB0000000),
+                        Color(0x18000000),
+                        Color(0xD9073022),
+                      ],
+                      stops: [0, .42, 1],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: MediaQuery.sizeOf(context).width >= 700
+                          ? 162
+                          : 122,
+                    ),
+                    ListenableBuilder(
+                      listenable: viewModel,
+                      builder: (context, _) {
+                        final traveler = viewModel.dashboard?.traveler;
+                        final first = (traveler?.fullName ?? '')
+                            .trim()
+                            .split(RegExp(r'\s+'))
+                            .first;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              first.isEmpty ? 'Hello!' : 'Hello, $first!',
+                              key: const Key('home_greeting'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  ListenableBuilder(
-                    listenable: viewModel,
-                    builder: (context, _) {
-                      final traveler = viewModel.dashboard?.traveler;
-                      final first = (traveler?.fullName ?? '')
-                          .trim()
-                          .split(RegExp(r'\s+'))
-                          .first;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            first.isEmpty ? 'Hello!' : 'Hello, $first!',
-                            key: const Key('home_greeting'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
+                            const SizedBox(height: 4),
+                            const AppText(
+                              'Where would you like to go next?',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          const AppText(
-                            'Where would you like to go next?',
-                            style: TextStyle(color: Colors.white, fontSize: 15),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 40),
-                ],
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -403,11 +448,12 @@ final class _CircleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       label: label,
       child: Material(
-        color: Colors.white24,
+        color: scheme.surfaceContainerHighest,
         shape: const CircleBorder(),
         child: InkWell(
           key: buttonKey,
@@ -419,7 +465,7 @@ final class _CircleButton extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(icon, color: Colors.white),
+                Icon(icon, color: scheme.onSurface),
                 if (showDot)
                   Positioned(
                     top: 10,
@@ -431,7 +477,7 @@ final class _CircleButton extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFFF4D4F),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: scheme.surface, width: 1.5),
                       ),
                     ),
                   ),
@@ -490,67 +536,84 @@ final class _ShortcutRow extends StatelessWidget {
       ),
     ];
 
-    return Row(
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 3,
-              color: items[i].cardColor,
-              shadowColor: Colors.black.withValues(alpha: 0.18),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(
-                  color: items[i].iconBackground.withValues(alpha: 0.55),
-                ),
-              ),
-              child: InkWell(
-                key: Key(items[i].key),
-                borderRadius: BorderRadius.circular(16),
-                onTap: items[i].tap,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 8,
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: dark
+                    ? Color.alphaBlend(
+                        items[i].iconColor.withValues(alpha: .13),
+                        scheme.surface,
+                      )
+                    : items[i].cardColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(
+                    color: dark
+                        ? scheme.outlineVariant
+                        : items[i].iconBackground.withValues(alpha: 0.65),
                   ),
-                  child: Column(
-                    children: [
-                      ShortcutAnimatedArt(
-                        index: i,
-                        fallbackIcon: items[i].icon,
-                        fallbackColor: items[i].iconColor,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        items[i].title,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                ),
+                child: InkWell(
+                  key: Key(items[i].key),
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: items[i].tap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 6,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ShortcutAnimatedArt(
+                          index: i,
+                          fallbackIcon: items[i].icon,
+                          fallbackColor: items[i].iconColor,
                         ),
-                      ),
-                      Text(
-                        items[i].sub,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        const SizedBox(height: 8),
+                        Text(
+                          appText(context, items[i].title),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: dark
+                                ? scheme.onSurface
+                                : const Color(0xFF153B2C),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                    ],
+                        Text(
+                          appText(context, items[i].sub),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: dark
+                                ? scheme.onSurfaceVariant
+                                : const Color(0xFF43594D),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -581,7 +644,29 @@ final class _SearchBar extends StatelessWidget {
             onChanged: onChanged,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hint: AppText('Search places or districts'),
+              hintText: appText(context, 'Search places or districts'),
+              filled: true,
+              fillColor: Theme.of(context).colorScheme.surface,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 16,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 1.5,
+                ),
+              ),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: controller.text.isEmpty
                   ? null
@@ -608,8 +693,8 @@ final class _SearchBar extends StatelessWidget {
             ),
           ],
           child: Container(
-            width: 52,
-            height: 52,
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
               color: SoloColors.brand,
               borderRadius: BorderRadius.circular(14),
@@ -711,51 +796,55 @@ final class _ExploreBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.primaryContainer,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: const Key('home_explore_banner'),
         onTap: onTap,
-        child: SizedBox(
-          height: 120,
-          child: Stack(
-            fit: StackFit.expand,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
             children: [
-              Image.asset(
-                'assets/images/home/home_explore_banner.jpg',
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                errorBuilder: (context, error, stack) =>
-                    const ColoredBox(color: Color(0xFF159447)),
-              ),
-              const DecoratedBox(
+              Container(
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xCC073F2C), Color(0x00073F2C)],
-                  ),
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.explore_outlined,
+                  color: colors.primary,
+                  size: 28,
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.all(16),
+              const SizedBox(width: 14),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     AppText(
                       'Explore Sri Lanka',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
+                        color: colors.onPrimaryContainer,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     AppText(
                       'Discover places, district by district',
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(color: colors.onPrimaryContainer),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_rounded,
+                color: colors.onPrimaryContainer,
               ),
             ],
           ),
@@ -784,15 +873,15 @@ final class _SectionHeader extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+            appText(context, title),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800, fontSize: 19),
           ),
         ),
         TextButton(
           key: actionKey,
           onPressed: onAction,
-          child: Text(action),
+          child: Text(appText(context, action)),
         ),
       ],
     );
@@ -843,7 +932,7 @@ final class _PopularRow extends StatelessWidget {
         }
 
         return SizedBox(
-          height: PopularDestinationCard.heightFor(context),
+          height: PopularDestinationCard.heightFor(context, items),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
@@ -965,50 +1054,127 @@ final class _UpcomingTrip extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final trip in recent)
-              _tripCard(trip),
-            Align(alignment: Alignment.centerRight, child: TextButton.icon(
-              key: const Key('home_trips_refresh'),
-              onPressed: onRefresh,
-              icon: const Icon(Icons.refresh, size: 16),
-              label: const AppText('Refresh'),
-            )),
+            for (final trip in recent) ...[
+              _tripCard(context, trip),
+              const SizedBox(height: 12),
+            ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('home_trips_refresh'),
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const AppText('Refresh'),
+              ),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _tripCard(HomeUpcomingTrip trip) {
+  Widget _tripCard(BuildContext context, HomeUpcomingTrip trip) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final active = trip.statusLabel.toLowerCase() == 'in progress';
+    final statusColor = active
+        ? colors.primary
+        : (dark ? const Color(0xFFFFD78A) : const Color(0xFF80520C));
+    final statusBackground = active
+        ? colors.primary.withValues(alpha: .12)
+        : (dark ? const Color(0xFF49371B) : const Color(0xFFFFF0CF));
     final days = trip.endDate.difference(trip.startDate).inDays + 1;
     final district = trip.districtName;
     final owner = viewModel.dashboard?.traveler.userId;
     final revision = trip.updatedAtUtc?.toIso8601String() ?? '';
     return Card(
       key: ValueKey('home_trip_${trip.tripId}'),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: () => onOpenTrip(trip.tripId),
         child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            SizedBox(width: 100, child: HomeTripCoverView(
-              key: ValueKey('$owner:${trip.tripId}:$revision'),
-              tripId: trip.tripId, viewModel: viewModel,
-            )),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(trip.tripName, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (district != null && district.isNotEmpty) Text(district),
-              Text('${_date(trip.startDate)} – ${_date(trip.endDate)}',
-                style: const TextStyle(fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('$days ${days == 1 ? 'day' : 'days'} · ${trip.statusLabel}',
-                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
-            ])),
-            const Icon(Icons.chevron_right),
-          ]),
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: MediaQuery.sizeOf(context).width < 360 ? 88 : 100,
+                child: HomeTripCoverView(
+                  key: ValueKey('$owner:${trip.tripId}:$revision'),
+                  tripId: trip.tripId,
+                  viewModel: viewModel,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBackground,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        appText(context, trip.statusLabel),
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      trip.tripName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    if (district != null && district.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        district,
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    ],
+                    const SizedBox(height: 5),
+                    Text(
+                      '${_date(trip.startDate)} – ${_date(trip.endDate)}',
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$days ${appText(context, days == 1 ? 'day' : 'days')}',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: colors.onSurfaceVariant,
+                size: 20,
+              ),
+            ],
+          ),
         ),
       ),
     );

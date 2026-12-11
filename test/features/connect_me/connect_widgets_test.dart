@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:solomate_flutter/features/connect_me/presentation/connect_widgets.dart';
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 
 void main() {
   Future<void> launch(
@@ -10,6 +11,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => SoloNoticeHost(child: child!),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -20,8 +22,13 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('go'));
-    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w.runtimeType == Text && (w as Text).data == 'go',
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
   }
 
   test('flags come only from known countries', () {
@@ -39,29 +46,57 @@ void main() {
       result = await showSendRequestDialog(context, 'Tharushi Silva');
     });
 
-    expect(find.text('Send Connection Request?'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.runtimeType == Text &&
+            (w as Text).data == 'Send Connection Request?',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('send_request_confirm')));
     await tester.pumpAndSettle();
     expect(result, isTrue);
 
-    await tester.tap(find.text('go'));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w.runtimeType == Text && (w as Text).data == 'go',
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('send_request_cancel')));
     await tester.pumpAndSettle();
     expect(result, isFalse);
   });
 
-  testWidgets('sent dialog shows the three progress steps', (tester) async {
+  testWidgets('sent confirmation is a non-modal header popup', (tester) async {
     await launch(tester, (context) => showRequestSentDialog(context, 'Nimal'));
-
-    expect(find.text('Connection Request Sent!'), findsOneWidget);
-    expect(find.text('Request Sent'), findsOneWidget);
-    expect(find.text('Pending Response'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('request_sent_back')));
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.runtimeType == Text &&
+            (w as Text).data == 'Connection Request Sent!',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(SoloNoticeCard), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w.runtimeType == Text && (w as Text).data == 'go',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('solo_notice_dismiss')));
     await tester.pumpAndSettle();
-    expect(find.text('Connection Request Sent!'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.runtimeType == Text &&
+            (w as Text).data == 'Connection Request Sent!',
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('accepted dialog offers Start Chat', (tester) async {
@@ -70,7 +105,14 @@ void main() {
       chat = await showAcceptedDialog(context, 'Nimal');
     });
 
-    expect(find.text('Connection Request Accepted!'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w.runtimeType == Text &&
+            (w as Text).data == 'Connection Request Accepted!',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('accepted_start_chat')));
     await tester.pumpAndSettle();
     expect(chat, isTrue);

@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 import 'package:geolocator/geolocator.dart';
@@ -203,9 +204,9 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
       /* report below */
     }
     if (mounted)
-      ScaffoldMessenger.of(
+      SoloNotice.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Could not open the link.')));
+      ).show(const NoticeMessage(kind: NoticeKind.error, content: Text('Could not open the link.')));
   }
 
   @override
@@ -510,8 +511,8 @@ class _LivePlacesPanelState extends State<LivePlacesPanel> {
 
   void _toggle(Attraction place) {
     if (!MapsConfig.hasGoogleKey) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+      SoloNotice.of(context).show(
+        const NoticeMessage(kind: NoticeKind.warning, 
           content: Text('Enable Google Maps before adding live Google places.'),
         ),
       );

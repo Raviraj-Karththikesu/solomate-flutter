@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../core/localization/app_language.dart';
@@ -163,7 +164,9 @@ class _SoloAppState extends State<SoloApp> {
                 ? _theme.mode
                 : ThemeMode.light,
             builder: (context, child) => SoloColorsScope(
-              child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+              child: SoloNoticeHost(
+                child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+              ),
             ),
             navigatorKey: soloNavigatorKey,
             initialRoute: SoloRoutes.root,
@@ -259,9 +262,9 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
 
   void backToLogin(BuildContext context, String message) {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    ScaffoldMessenger.of(loginContext)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    SoloNotice.of(loginContext)
+      ..hide()
+      ..show(NoticeMessage(content: Text(message)));
   }
 
   Widget emailLinkScreen(
@@ -293,8 +296,8 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
                 );
                 if (!context.mounted) return;
                 if (result.value != null) flow.challenge = result.value;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
+                SoloNotice.of(context).show(
+                  NoticeMessage(
                     content: Text(
                       result.message ?? 'Check your email for the latest link.',
                     ),
@@ -367,10 +370,10 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
             final result = await repository.resendVerification(email: email);
             if (!loginContext.mounted) return;
             if (result.value == null) {
-              ScaffoldMessenger.of(loginContext)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
+              SoloNotice.of(loginContext)
+                ..hide()
+                ..show(
+                  NoticeMessage(kind: NoticeKind.error, 
                     content: Text(result.message ?? 'Please try again.'),
                   ),
                 );
@@ -526,7 +529,8 @@ Widget _buildAuthenticationEntry(BuildContext loginContext) {
 /// back to sign-in with a short explanation, instead of a dead end.
 void _sessionEnded(BuildContext context) {
   final navigator = Navigator.of(context);
-  final messenger = ScaffoldMessenger.maybeOf(context);
+  final messenger = SoloNotice.maybeOf(context);
+  messenger?.clear();
   navigator.pushAndRemoveUntil<void>(
     MaterialPageRoute<void>(
       builder: (loginContext) => _buildAuthenticationEntry(loginContext),
@@ -534,9 +538,9 @@ void _sessionEnded(BuildContext context) {
     (_) => false,
   );
   messenger
-    ?..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(
+    ?..hide()
+    ..show(
+      const NoticeMessage(kind: NoticeKind.warning, 
         content: Text('You have been signed out. Please sign in again.'),
       ),
     );
@@ -548,6 +552,7 @@ void _sessionEnded(BuildContext context) {
 void _signOut(BuildContext context) {
   final services = SoloServicesScope.of(context);
   final navigator = Navigator.of(context);
+  SoloNotice.maybeOf(context)?.clear();
 
   if (_apiConfigured) {
     AuthenticationApiRepository(

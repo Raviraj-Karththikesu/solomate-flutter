@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:solomate_flutter/core/localization/app_language.dart';
@@ -63,7 +64,7 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _open(NotificationItem item) async {
     if (_acting) return;
     setState(() => _acting = true);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = SoloNotice.of(context);
     final navigator = Navigator.of(context);
 
     try {
@@ -73,8 +74,8 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
 
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (!target.available) {
-        messenger.showSnackBar(
-          const SnackBar(
+        messenger.show(
+          const NoticeMessage(kind: NoticeKind.warning, 
             content: AppText(
               'This is no longer available. It may have expired or been removed.',
             ),
@@ -86,8 +87,8 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
       }
     } on Object catch (error) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(failureOf(error).userMessage)),
+        messenger.show(
+          NoticeMessage(kind: NoticeKind.error, content: Text(failureOf(error).userMessage)),
         );
       }
     } finally {
@@ -105,9 +106,9 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
       await _page.load();
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        SoloNotice.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(failureOf(error).userMessage)));
+        ).show(NoticeMessage(kind: NoticeKind.error, content: Text(failureOf(error).userMessage)));
       }
     } finally {
       if (mounted) setState(() => _acting = false);
@@ -130,8 +131,8 @@ final class _NotificationsScreenState extends State<NotificationsScreen> {
       _page.replace(NotificationPage(items: rows.values.toList(), unreadCount: next.unreadCount,
         nextCursor: next.nextCursor, readAllBoundary: page.readAllBoundary));
     } on Object catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failureOf(error).userMessage)),
+      if (mounted) SoloNotice.of(context).show(
+        NoticeMessage(kind: NoticeKind.error, content: Text(failureOf(error).userMessage)),
       );
     } finally {
       if (mounted) setState(() => _acting = false);
@@ -300,8 +301,8 @@ final class _NotificationPreferencesScreenState
       _prefs.replace(await widget.repository.savePreferences(next));
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        SoloNotice.of(context).show(
+          NoticeMessage(kind: NoticeKind.error, 
             content: Text('Could not save. ${failureOf(error).userMessage}'),
           ),
         );

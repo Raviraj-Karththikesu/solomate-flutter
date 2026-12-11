@@ -1,3 +1,4 @@
+import 'package:solomate_flutter/shared/widgets/solo_notice.dart';
 import 'dart:async';
 import 'package:solomate_flutter/core/localization/app_language.dart';
 
@@ -126,9 +127,9 @@ final class _DiscoverViewState extends State<_DiscoverView>
       _prefs.replace(saved);
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
+        SoloNotice.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(failureOf(error).userMessage)));
+        ).show(NoticeMessage(kind: NoticeKind.error, content: Text(failureOf(error).userMessage)));
       }
     }
     if (mounted) setState(() => _savingPrefs = false);
@@ -437,13 +438,13 @@ final class _RequestsViewState extends State<_RequestsView>
     try {
       await action();
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(done)));
+        SoloNotice.of(context)
+            .show(NoticeMessage(kind: NoticeKind.success, content: Text(done)));
       }
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        SoloNotice.of(context).show(
+          NoticeMessage(kind: NoticeKind.error, 
             content: Text(
               failureOf(error).kind.name == 'conflict'
                   ? 'This request was already answered or changed.'
@@ -467,8 +468,8 @@ final class _RequestsViewState extends State<_RequestsView>
       accepted = true;
     } on Object catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+        SoloNotice.of(context).show(
+          NoticeMessage(kind: NoticeKind.error, 
             content: Text(
               failureOf(error).kind.name == 'conflict'
                   ? 'This request was already answered or changed.'
