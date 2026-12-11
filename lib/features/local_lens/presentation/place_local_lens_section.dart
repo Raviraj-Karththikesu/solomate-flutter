@@ -54,7 +54,13 @@ class LocalLensImage extends StatelessWidget {
         height: height,
         width: double.infinity,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+        // A photo that cannot load keeps its space, so cards never look broken.
+        errorBuilder: (context, error, stack) => Container(
+          height: height,
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image_not_supported_outlined),
+        ),
       ),
     );
   }
