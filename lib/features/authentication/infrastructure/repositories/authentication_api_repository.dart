@@ -20,6 +20,9 @@ final class AuthenticationApiRepository implements AuthenticationRepository {
   final ApiClient _api;
   final SessionStore _session;
 
+  Future<bool>? _refresh;
+  String? _refreshToken;
+
   @override
   Future<LoginResult> login({
     required String identifier,
@@ -122,11 +125,26 @@ final class AuthenticationApiRepository implements AuthenticationRepository {
   }
 
   @override
-  Future<bool> refreshSession() async {
+  Future<bool> refreshSession() {
     final refreshToken = _session.refreshTokenForRotation();
     if (refreshToken == null) {
-      return false;
+      return Future.value(false);
     }
+    // A refresh token works once. The server treats a second use as theft and
+    // ends the session, so callers asking at the same time share one request.
+    final running = _refresh;
+    if (running != null && _refreshToken == refreshToken) {
+      return running;
+    }
+    _refreshToken = refreshToken;
+    late final Future<bool> started;
+    started = _rotate(refreshToken).whenComplete(() {
+      if (identical(_refresh, started)) _refresh = null;
+    });
+    return _refresh = started;
+  }
+
+  Future<bool> _rotate(String refreshToken) async {
     final generation = _session.generation;
 
     final Object? body;

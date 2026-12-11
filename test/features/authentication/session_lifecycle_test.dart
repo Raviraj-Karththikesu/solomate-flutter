@@ -15,10 +15,12 @@ import 'package:solomate_flutter/features/authentication/presentation/views/otp_
 final class _ScriptedTransport implements ApiTransport {
   final List<ApiRequest> requests = [];
   final List<ApiResponse> responses = [];
+  Duration delay = Duration.zero;
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     return responses.removeAt(0);
   }
 }
@@ -99,6 +101,57 @@ void main() {
       final s = setup();
       expect(s.session.rotateAuthentication(_grant('r' * 43)), isFalse);
     });
+  });
+
+  test('refreshes asked for at the same time share one request', () async {
+    final s = setup();
+    s.transport.responses.add(
+      ApiResponse(statusCode: 200, body: jsonEncode(_dto('n' * 43))),
+    );
+
+    expect(
+      await Future.wait([s.repo.refreshSession(), s.repo.refreshSession()]),
+      [true, true],
+    );
+    expect(s.transport.requests, hasLength(1));
+    expect(s.session.isAuthenticated, isTrue);
+    expect(s.session.refreshTokenForRotation(), 'n' * 43);
+
+    // The next one is a new request with the new token.
+    s.transport.responses.add(
+      ApiResponse(statusCode: 200, body: jsonEncode(_dto('m' * 43))),
+    );
+    expect(await s.repo.refreshSession(), isTrue);
+    expect(s.transport.requests.last.body, contains('n' * 43));
+  });
+
+  testWidgets('reopening with an expired access token refreshes only once', (
+    tester,
+  ) async {
+    final session = SessionStore(keepWhileRenewable: true);
+    final transport = _ScriptedTransport()
+      ..delay = const Duration(milliseconds: 300);
+    transport.responses.add(
+      ApiResponse(statusCode: 200, body: jsonEncode(_dto('n' * 43))),
+    );
+    final repo = AuthenticationApiRepository(
+      publicApi: ApiClient(config: config, transport: transport),
+      session: session,
+    );
+    session.renew = repo.refreshSession;
+    final keepAlive = SessionKeepAlive(session: session, repository: repo);
+    session.restore(
+      _grant('r' * 43, access: const Duration(minutes: -5)),
+    );
+    final token = session.freshAccessToken();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(await token, isNotNull);
+    expect(transport.requests, hasLength(1));
+    expect(session.isAuthenticated, isTrue);
+    keepAlive.dispose();
+    session.dispose();
   });
 
   test(
